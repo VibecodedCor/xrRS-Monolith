@@ -40,7 +40,7 @@ it did not, nothing was done. Checked with the unit tests and a check of the Win
 
 ## Drawing on several threads (#976), designed anew
 
-Not carried over from the C++. With `r2_mt_render 1` (off by default) other threads write down with deferred
+Not carried over from the C++. With `r2_mt_render 1` (the default) other threads write down with deferred
 contexts of Direct3D 11 what is drawn of the level, and the thread that draws executes it where it would have drawn it itself.
 
 - `graphics/backend/recorder.rs`: a thread with a recorder has its own state of the graphics card, so all that draws works there as

@@ -30,8 +30,8 @@ The aim is the same game. These are the differences:
 - **Gone:** the DX8, DX9 and DX10 renderers, and the old multiplayer modes (deathmatch, team deathmatch, artefact hunt, capture the artefact).
 - **Repaired:** crashes and mistakes of the old engine that turned up during the translation, listed in [docs/engine-fixes.md](docs/engine-fixes.md).
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
-- **Drawing on several threads (DX11):** designed anew for this engine, and off at first. The console command `r2_mt_render 1` turns it on, or the
-  row in the Modded Exes options under Optimizations. If the picture looks wrong with it, set it back to 0.
+- **Drawing on several threads (DX11):** designed anew for this engine, and on by default. If the picture flickers or looks wrong, turn it off with
+  `r2_mt_render 0` in the console, or in the Modded Exes options under Optimizations.
 - **Off:** a first version of ray tracing is in the program. It is switched off, has no place in the menu, and is not supported.
 
 Everything else that the Modded Exes offer (DLTX, DXML, the shader bus, script functions, console commands) is described in

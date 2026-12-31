@@ -439,7 +439,7 @@ settings! {
     opt_dynamic: i32 = 2 => c"r__optimize_dynamic_geom" int(0, 4);
     ps_pfx_volumetric_mode: i32 = 0 => c"pfx_volumetric_mode" int(0, 1);
     // Other threads write down what is drawn: see `renderer/recording.rs`
-    ps_r2_mt_render: i32 = 0 => c"r2_mt_render" int(0, 1); // all of it
+    ps_r2_mt_render: i32 = 1 => c"r2_mt_render" int(0, 1); // all of it
     ps_r2_mt_render_static: i32 = 1 => c"r2_mt_render_static" int(0, 1); // the level in the picture
     ps_r2_mt_render_static_workers: i32 = 3 => c"r2_mt_render_static_workers" int(2, 5);
     ps_r2_mt_render_sun_task: i32 = 1 => c"r2_mt_render_sun_task" int(0, 1); // the level in the shadow maps of the sun

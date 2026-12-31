@@ -149,7 +149,7 @@ The original engine is used in S.T.A.L.K.E.R. Call of Pripyat game released by G
 ## Changelog
 **2026.12.31**
 
-_In the Rust engine MT Rendering has a form of its own: `r2_mt_render 1` turns it on. See [what was taken over](update-2026.12.31.md)._
+_In the Rust engine MT Rendering has a form of its own: `r2_mt_render 0` turns it off. See [what was taken over](update-2026.12.31.md)._
 
 * MT Rendering: Port of OpenXRay's deferred contexts to Anomaly with expansion (https://github.com/themrdemonized/xray-monolith/pull/976)
 * Predictive GC budget for parallel Lua GC to reduce GC lag at the end of frame
