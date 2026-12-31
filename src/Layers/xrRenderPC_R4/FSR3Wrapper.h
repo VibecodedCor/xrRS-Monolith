@@ -15,10 +15,7 @@ public:
     ~FSR3Wrapper();
 
     int FSR3publicid = 0;
-    bool IsAvailable()
-    {
-        return m_bFsrInit;
-    }
+    bool IsAvailable() { return m_bFsrInit; }
 
 private:
     inline static std::string ResultToString(FfxErrorCode result)
@@ -62,30 +59,30 @@ private:
         }
     }
 
-private:
-    FfxFsr3Context m_context = {};
-    FfxFsr3ContextDescription m_contextDesc = {};
-    void* m_scratchBuffer = nullptr;
+    private:
 
-    bool m_bFsrInit = false;
-    bool tryagain_done = false;
+        FfxFsr3Context m_context = {};
+        FfxFsr3ContextDescription m_contextDesc = {};
 
-    inline static void FfxLogCallback(FfxMsgType type, const wchar_t* message)
-    {
-        std::wstring string(message);
-        Msg("FSR Runtime: {%s}", string.c_str());
-    }
+        bool m_bFsrInit = false;
+        bool tryagain_done = false;
 
-    FfxResource ffxGetResource(ID3D11Resource* dx11Resource, wchar_t const* ffxResName,
-                               FfxResourceStates state = FFX_RESOURCE_STATE_COMPUTE_READ)
-    {
-        FfxResource resource = {};
-        resource.resource = reinterpret_cast<void*>(const_cast<ID3D11Resource*>(dx11Resource));
-        resource.state = state;
-        resource.description = GetFfxResourceDescriptionDX11(dx11Resource);
+        inline static void FfxLogCallback(FfxMsgType type, const wchar_t* message)
+        {
+            std::wstring string(message);
+            Msg("FSR Runtime: {%s}", string.c_str());
+        }
 
-        return resource;
-    }
+        FfxResource ffxGetResource(ID3D11Resource* dx11Resource, wchar_t const* ffxResName,
+            FfxResourceStates state = FFX_RESOURCE_STATE_COMPUTE_READ)
+        {
+            FfxResource resource = {};
+            resource.resource = reinterpret_cast<void*>(const_cast<ID3D11Resource*>(dx11Resource));
+            resource.state = state;
+            resource.description = GetFfxResourceDescriptionDX11(dx11Resource);
+
+            return resource;
+        }
 };
 
 extern FSR3Wrapper g_FSR3Wrapper;

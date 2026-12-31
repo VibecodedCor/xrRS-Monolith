@@ -5,14 +5,13 @@ class CUIArtefactDetectorSimple;
 
 class CSimpleDetector : public CCustomDetector
 {
-    typedef CCustomDetector inherited;
-
+	typedef CCustomDetector inherited;
 public:
-    CSimpleDetector();
-    virtual ~CSimpleDetector();
+	CSimpleDetector();
+	virtual ~CSimpleDetector();
 
 protected:
-    virtual void UpdateAf();
-    virtual void CreateUI();
-    CUIArtefactDetectorSimple& ui();
+	virtual void UpdateAf();
+	virtual void CreateUI();
+	CUIArtefactDetectorSimple& ui();
 };

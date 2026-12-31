@@ -3,13 +3,13 @@
 #include "weaponmagazined.h"
 #include "script_export_space.h"
 
-class CWeaponVintorez : public CWeaponMagazined
+class CWeaponVintorez :
+	public CWeaponMagazined
 {
-    typedef CWeaponMagazined inherited;
-
+	typedef CWeaponMagazined inherited;
 public:
-    CWeaponVintorez(void);
-    virtual ~CWeaponVintorez(void);
+	CWeaponVintorez(void);
+	virtual ~CWeaponVintorez(void);
 
-    DECLARE_SCRIPT_REGISTER_FUNCTION
+DECLARE_SCRIPT_REGISTER_FUNCTION
 };

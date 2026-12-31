@@ -3,13 +3,13 @@
 #include "weaponpistol.h"
 #include "script_export_space.h"
 
-class CWeaponUSP45 : public CWeaponPistol
+class CWeaponUSP45 :
+	public CWeaponPistol
 {
-    typedef CWeaponPistol inherited;
-
+	typedef CWeaponPistol inherited;
 public:
-    CWeaponUSP45();
-    virtual ~CWeaponUSP45();
+	CWeaponUSP45();
+	virtual ~CWeaponUSP45();
 
-    DECLARE_SCRIPT_REGISTER_FUNCTION
+DECLARE_SCRIPT_REGISTER_FUNCTION
 };

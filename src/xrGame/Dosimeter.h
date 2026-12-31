@@ -6,12 +6,12 @@ class CUIDosimeter;
 
 class CDosimeter : public CCustomDevice
 {
-    typedef CCustomDevice inherited;
-
+	typedef CCustomDevice inherited;
 public:
-    void render_item_3d_ui();
+
+	void render_item_3d_ui();
 
 protected:
-    void CreateUI();
-    CUIDosimeter& ui();
+	void CreateUI();
+	CUIDosimeter& ui();
 };

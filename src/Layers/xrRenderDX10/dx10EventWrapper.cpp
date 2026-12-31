@@ -1,7 +1,6 @@
 #include "stdafx.h"
 #pragma hdrstop
 #include "dx10EventWrapper.h"
-#include "../xrRender/R_Backend.h"
 #include "dx10GpuTimeline.h"
 #include "../xrRender/HW.h"
 #include "../../xrEngine/renderdoc_integration.h"
@@ -30,10 +29,7 @@ namespace
             status = reinterpret_cast<pfn_perf_get_status>(GetProcAddress(d3d9, "D3DPERF_GetStatus"));
         }
 
-        bool hooked() const
-        {
-            return begin && end && status && status() != 0;
-        }
+        bool hooked() const { return begin && end && status && status() != 0; }
     };
 
     const dx10_perf_markers& dx10_perf()
@@ -72,13 +68,10 @@ namespace
     }
 }
 
-dxPixEventWrapper::dxPixEventWrapper(CBackend& cmd_list, LPCWSTR wszName, u32 color)
-    : annotation(nullptr), perf_event(false),
-      gpu_scope(ps_r__gpu_timeline && cmd_list.context_id == CHW::IMM_CTX_ID
-                    ? gpu_timeline::scope_begin(wszName)
-                    : gpu_timeline::no_scope)
+dxPixEventWrapper::dxPixEventWrapper(LPCWSTR wszName, u32 color) : annotation(nullptr), perf_event(false),
+    gpu_scope(ps_r__gpu_timeline ? gpu_timeline::scope_begin(wszName) : gpu_timeline::no_scope)
 {
-    ID3DUserDefinedAnnotation* const listener = cmd_list.pAnnotation;
+    ID3DUserDefinedAnnotation* const listener = HW.pAnnotation;
     if (!listener)
         return;
 
@@ -122,7 +115,7 @@ void dx10_annotate_frame()
         return;
 
     const Fvector4 shader_params[] = {ps_dev_param_1, ps_dev_param_2, ps_dev_param_3, ps_dev_param_4,
-                                      ps_dev_param_5, ps_dev_param_6, ps_dev_param_7, ps_dev_param_8};
+        ps_dev_param_5, ps_dev_param_6, ps_dev_param_7, ps_dev_param_8};
 
     renderdoc_annotate_frame(shader_params, u32(std::size(shader_params)));
 }

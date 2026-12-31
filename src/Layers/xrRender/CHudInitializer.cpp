@@ -4,76 +4,70 @@
 
 void CHudInitializer::set(int setup)
 {
-    b_auto_setup = setup;
+	b_auto_setup = setup;
 
-    mView_saved = cmd_list.get_xform_view();
-    mProject_saved = cmd_list.get_xform_project();
-    mFullTransform_saved.mul(mProject_saved, mView_saved);
-    mFullTransform_current = mFullTransform_saved;
+	mView_saved = Device.mView;
+	mProject_saved = Device.mProject;
+	mFullTransform_saved = Device.mFullTransform;
 }
 
-CHudInitializer::CHudInitializer(CBackend& cmd_list_in, bool setup)
-    : cmd_list(cmd_list_in)
+CHudInitializer::CHudInitializer(bool setup)
 {
-    set(setup);
-    if (!b_auto_setup)
-        return;
+	set(setup);
+	if (!b_auto_setup) return;
 
-    SetHudMode();
+	SetHudMode();
 }
 
-CHudInitializer::CHudInitializer(CBackend& cmd_list_in, int setup)
-    : cmd_list(cmd_list_in)
+CHudInitializer::CHudInitializer(int setup)
 {
-    set(setup);
-    if (!b_auto_setup)
-        return;
+	set(setup);
+	if (!b_auto_setup) return;
 
-    switch (b_auto_setup)
-    {
-    case 1:
-        SetHudMode();
-        break;
-    case 2:
-        SetCamMode();
-        break;
-    }
+	switch (b_auto_setup)
+	{
+		case 1:
+			SetHudMode();
+			break;
+		case 2:
+			SetCamMode();
+			break;
+	}
 }
 
 CHudInitializer::~CHudInitializer()
 {
-    if (!b_auto_setup)
-        return;
+	if (!b_auto_setup) return;
 
-    SetDefaultMode();
+	SetDefaultMode();
 }
 
 void CHudInitializer::SetHudMode()
 {
-    mFullTransform_current.set(Device.mFullTransformHud);
+	Device.mView.set(Device.mViewHud);
+	Device.mProject.set(Device.mProjectHud);
+	Device.mFullTransform.set(Device.mFullTransformHud);
 
-    cmd_list.set_xform_view(Device.mViewHud);
-    cmd_list.set_xform_project(Device.mProjectHud);
-    cmd_list.set_xform_view_prev(Device.mViewHud_prev);
-    cmd_list.set_xform_project_prev(Device.mProjectHud_prev);
+	Device.m_pRender->SetCacheXform(Device.mView, Device.mProject);
+	Device.m_pRender->SetCacheXform_prev(Device.mViewHud_prev, Device.mProjectHud_prev);
 }
 
 void CHudInitializer::SetCamMode()
 {
-    mFullTransform_current.set(Device.mFullTransformCam);
+	Device.mView.set(Device.mViewCam);
+	Device.mProject.set(Device.mProjectCam);
+	Device.mFullTransform.set(Device.mFullTransformCam);
 
-    cmd_list.set_xform_view(Device.mViewCam);
-    cmd_list.set_xform_project(Device.mProjectCam);
-    cmd_list.set_xform_view_prev(Device.mViewCam_prev);
-    cmd_list.set_xform_project_prev(Device.mProjectCam_prev);
+	Device.m_pRender->SetCacheXform(Device.mView, Device.mProject);
+	Device.m_pRender->SetCacheXform_prev(Device.mViewCam_prev, Device.mProjectCam_prev);
 }
 
 void CHudInitializer::SetDefaultMode()
 {
-    mFullTransform_current.set(mFullTransform_saved);
+	Device.mView.set(mView_saved);
+	Device.mProject.set(mProject_saved);
+	Device.mFullTransform.set(mFullTransform_saved);
 
-    cmd_list.set_xform_view(mView_saved);
-    cmd_list.set_xform_project(mProject_saved);
-    cmd_list.set_xform_view_prev(Device.mView_prev);
-    cmd_list.set_xform_project_prev(Device.mProject_prev);
+	Device.m_pRender->SetCacheXform(Device.mView, Device.mProject);
+	Device.m_pRender->SetCacheXform_prev(Device.mView_prev, Device.mProject_prev);
 }

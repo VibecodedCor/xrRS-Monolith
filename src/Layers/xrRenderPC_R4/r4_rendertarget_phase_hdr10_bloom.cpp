@@ -2,21 +2,17 @@
 
 static void PushFSQ(FVF::TL* pv, float w, float h)
 {
-    u32 C = color_rgba(0, 0, 0, 255);
+    u32   C   = color_rgba(0, 0, 0, 255);
     float d_Z = EPS_S;
     float d_W = 1.0f;
 
-    pv->set(0, h, d_Z, d_W, C, 0.0f, 1.0f);
-    pv++;
-    pv->set(0, 0, d_Z, d_W, C, 0.0f, 0.0f);
-    pv++;
-    pv->set(w, h, d_Z, d_W, C, 1.0f, 1.0f);
-    pv++;
-    pv->set(w, 0, d_Z, d_W, C, 1.0f, 0.0f);
-    pv++;
+    pv->set(0, h, d_Z, d_W, C, 0.0f, 1.0f); pv++;
+    pv->set(0, 0, d_Z, d_W, C, 0.0f, 0.0f); pv++;
+    pv->set(w, h, d_Z, d_W, C, 1.0f, 1.0f); pv++;
+    pv->set(w, 0, d_Z, d_W, C, 1.0f, 0.0f); pv++;
 }
 
-template <class T>
+template<class T>
 static void Swap(T& a, T& b)
 {
     T tmp = a;
@@ -31,14 +27,14 @@ void CRenderTarget::phase_hdr10_bloom()
     float orig_w = float(Device.dwWidth);
     float orig_h = float(Device.dwHeight);
 
-    float bloom_w = floor(float(Device.dwWidth) / 2.0f);
+    float bloom_w = floor(float(Device.dwWidth)  / 2.0f);
     float bloom_h = floor(float(Device.dwHeight) / 2.0f);
 
     u32 Offset = 0;
 
-    FVF::TL* pv = (FVF::TL*)dxRenderDeviceRender::Instance().Vertex.Lock(4, g_combine->vb_stride, Offset);
+    FVF::TL* pv = (FVF::TL*)RCache.Vertex.Lock(4, g_combine->vb_stride, Offset);
     PushFSQ(pv, orig_w, orig_h);
-    dxRenderDeviceRender::Instance().Vertex.Unlock(4, g_combine->vb_stride);
+    RCache.Vertex.Unlock(4, g_combine->vb_stride);
 
     int src = 0;
     int dst = 1;
@@ -52,8 +48,8 @@ void CRenderTarget::phase_hdr10_bloom()
         float dy = 1.0f / orig_h;
         RCache.set_c("hdr10_bloom_sparams", dx, dy, 0, 0);
 
-        set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), bloom_w, bloom_h);
-        u_setrt(RCache, rt_HDR10_HalfRes[dst], NULL, NULL, NULL);
+        set_viewport_size(HW.pContext, bloom_w, bloom_h);
+        u_setrt(rt_HDR10_HalfRes[dst], NULL, NULL, NULL);
         RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
@@ -61,11 +57,9 @@ void CRenderTarget::phase_hdr10_bloom()
     {
         // ping pong between buffers, sampling the src target, applying blur at different scales (Kawase)
         // viewport already set to correct resolution
-        for (int pass = 0; pass < ps_r4_hdr10_bloom_blur_passes; pass++)
-        {
+        for (int pass = 0; pass < ps_r4_hdr10_bloom_blur_passes; pass++) {
             // alternating horizontal and vertical blurs per pass
-            for (int dir = 0; dir < 2; dir++)
-            {
+            for (int dir = 0; dir < 2; dir++) {
                 Swap(src, dst);
 
                 RCache.set_Element(s_hdr10_bloom_blur->E[src]);
@@ -75,7 +69,7 @@ void CRenderTarget::phase_hdr10_bloom()
                 float dy = ps_r4_hdr10_bloom_blur_scale * float(pass + 1) * 1.0f / bloom_h;
                 RCache.set_c("hdr10_bloom_sparams", dx, dy, float(dir % 2), 0);
 
-                u_setrt(RCache, rt_HDR10_HalfRes[dst], NULL, NULL, NULL);
+                u_setrt(rt_HDR10_HalfRes[dst], NULL, NULL, NULL);
                 RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
         }
@@ -86,8 +80,8 @@ void CRenderTarget::phase_hdr10_bloom()
         RCache.set_Element(s_hdr10_bloom_upsample->E[dst]);
         RCache.set_Geometry(g_combine);
 
-        set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), orig_w, orig_h);
-        u_setrt(RCache, rt_Color, NULL, NULL, NULL);
+        set_viewport_size(HW.pContext, orig_w, orig_h);
+        u_setrt(rt_Color, NULL, NULL, NULL);
         RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Kernel">
@@ -210,19 +210,10 @@
     <ClInclude Include="..\xrRender\QueryHelper.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\xrRender\r2_types.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="r4_light_shadows.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="r4_scene.h">
+    <ClInclude Include="r2_types.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="r4.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="TextureBudget.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\xrRender\r__dsgraph_types.h">
@@ -847,9 +838,6 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="r4_R_render.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="TextureBudget.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\xrRender\r__dsgraph_build.cpp">

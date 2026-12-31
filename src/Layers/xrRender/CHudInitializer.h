@@ -1,28 +1,18 @@
 #pragma once
 
-class CBackend;
-
-class CHudInitializer
-{
+class CHudInitializer {
 public:
-    CHudInitializer(CBackend& cmd_list, bool setup);
-    CHudInitializer(CBackend& cmd_list, int setup);
-    ~CHudInitializer();
+	CHudInitializer(bool setup);
+	CHudInitializer(int setup);
+	~CHudInitializer();
 
-    void SetHudMode();
-    void SetCamMode();
-    void SetDefaultMode();
-    const Fmatrix& GetFullTransform() const
-    {
-        return mFullTransform_current;
-    }
-
+	void SetHudMode();
+	void SetCamMode();
+	void SetDefaultMode();
 private:
-    void set(int);
-    CBackend& cmd_list;
-    int b_auto_setup;
-    Fmatrix mView_saved;
-    Fmatrix mProject_saved;
-    Fmatrix mFullTransform_saved;
-    Fmatrix mFullTransform_current;
+	void set(int);
+	int b_auto_setup;
+	Fmatrix mView_saved;
+	Fmatrix mProject_saved;
+	Fmatrix mFullTransform_saved;
 };

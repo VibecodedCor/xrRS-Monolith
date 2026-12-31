@@ -6,129 +6,85 @@
 
 class CUIProgressBar : public CUIWindow
 {
-    friend class CUIXmlInit;
-    typedef CUIWindow inherited;
-
+	friend class CUIXmlInit;
+	typedef CUIWindow inherited;
 protected:
-    //	bool				m_bIsHorizontal;
-    enum EOrientMode
-    {
-        om_horz = 0,
-        om_vert = 1,
-        om_back = 2,
-        om_down = 3,
-        om_count
-    } m_orient_mode;
+	//	bool				m_bIsHorizontal;
+	enum EOrientMode
+	{
+		om_horz = 0,
+		om_vert = 1,
+		om_back = 2,
+		om_down = 3,
+		om_count
+	} m_orient_mode;
 
-    Fvector2 m_ProgressPos; //x-current y-dest
-    float m_MinPos;
-    float m_MaxPos;
+	Fvector2 m_ProgressPos; //x-current y-dest
+	float m_MinPos;
+	float m_MaxPos;
 
-    float m_CurrentLength;
+	float m_CurrentLength;
 
-    bool m_bBackgroundPresent;
-    Fvector2 m_BackgroundOffset;
-    u32 m_last_render_frame;
-    void UpdateProgressBar();
+	bool m_bBackgroundPresent;
+	Fvector2 m_BackgroundOffset;
+	u32 m_last_render_frame;
+	void UpdateProgressBar();
 
     bool m_bSnapNoDelay;
 
 public:
-    bool m_bUseColor;
-    bool m_bUseGradient;
-    Fcolor m_minColor;
-    Fcolor m_middleColor;
-    Fcolor m_maxColor;
-    float m_inertion; //
+	bool m_bUseColor;
+	bool m_bUseGradient;
+	Fcolor m_minColor;
+	Fcolor m_middleColor;
+	Fcolor m_maxColor;
+	float m_inertion; //
 public:
-    CUIStatic m_UIProgressItem;
-    CUIStatic m_UIBackgroundItem;
+	CUIStatic m_UIProgressItem;
+	CUIStatic m_UIBackgroundItem;
 
-    CUIProgressBar();
-    virtual ~CUIProgressBar();
 
-    void InitProgressBar(Fvector2 pos, Fvector2 size, EOrientMode mode);
+	CUIProgressBar();
+	virtual ~CUIProgressBar();
 
-    void SetRange(float _Min, float _Max)
-    {
-        m_MinPos = _Min;
-        m_MaxPos = _Max;
-        UpdateProgressBar();
-    }
 
-    float GetRange_min()
-    {
-        return m_MinPos;
-    }
-    float GetRange_max()
-    {
-        return m_MaxPos;
-    }
+	void InitProgressBar(Fvector2 pos, Fvector2 size, EOrientMode mode);
 
-    void SetProgressPos(float _Pos);
-    float GetProgressPos()
-    {
-        return m_ProgressPos.y;
-    }
-    void SnapProgressPos()
-    {
-        m_ProgressPos.x = m_ProgressPos.y;
-    }
+	void SetRange(float _Min, float _Max)
+	{
+		m_MinPos = _Min;
+		m_MaxPos = _Max;
+		UpdateProgressBar();
+	}
 
-    void SetProgressPosInstant(float _Pos);
+	float GetRange_min() { return m_MinPos; }
+	float GetRange_max() { return m_MaxPos; }
 
-    CUIStatic& GetProgressStatic()
-    {
-        return m_UIProgressItem;
-    }
+	void SetProgressPos(float _Pos);
+	float GetProgressPos() { return m_ProgressPos.y; }
+    void SnapProgressPos() { m_ProgressPos.x = m_ProgressPos.y; }
 
-    void ShowBackground(bool status)
-    {
-        m_bBackgroundPresent = status;
-    }
-    bool IsShownBackground()
-    {
-        return m_bBackgroundPresent;
-    }
+	void SetProgressPosInstant(float _Pos);
 
-    bool GetSnapNoDelay()
-    {
-        return m_bSnapNoDelay;
-    }
-    void SetSnapNoDelay(bool status)
-    {
-        m_bSnapNoDelay = status;
-    }
+    CUIStatic& GetProgressStatic() { return m_UIProgressItem; }
 
-    virtual void SetColor(u32 color)
-    {
-        m_UIProgressItem.SetTextureColor(color);
-    }
+	void ShowBackground(bool status) { m_bBackgroundPresent = status; }
+	bool IsShownBackground() { return m_bBackgroundPresent; }
 
-    void UseColor(bool status)
-    {
-        m_bUseColor = status;
-    }
-    virtual void SetMinColor(u32 color)
-    {
-        m_minColor.set(color);
-    }
-    virtual void SetMiddleColor(u32 color)
-    {
-        m_middleColor.set(color);
-    }
-    virtual void SetMaxColor(u32 color)
-    {
-        m_maxColor.set(color);
-    }
+    bool GetSnapNoDelay() { return m_bSnapNoDelay; }
+    void SetSnapNoDelay(bool status) { m_bSnapNoDelay = status; }
 
-    virtual void Draw();
-    virtual void Update();
+	virtual void SetColor(u32 color) { m_UIProgressItem.SetTextureColor(color); }
+	
+	void UseColor(bool status) { m_bUseColor = status; }
+	virtual void SetMinColor(u32 color) { m_minColor.set(color); }
+	virtual void SetMiddleColor(u32 color) { m_middleColor.set(color); }
+	virtual void SetMaxColor(u32 color) { m_maxColor.set(color); }
+	
+	virtual void Draw();
+	virtual void Update();
 
-    virtual CUIWindow* ui_cast_window()
-    {
-        return this;
-    }
+	virtual CUIWindow* ui_cast_window() { return this; }
 
-    DECLARE_SCRIPT_REGISTER_FUNCTION
+DECLARE_SCRIPT_REGISTER_FUNCTION
 };

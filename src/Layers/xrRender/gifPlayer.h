@@ -2,6 +2,8 @@
 #define _GIF_PLAYER_
 #pragma once
 
+
+
 class CGIFAnimationPlayer : xray::noncopyable
 {
 public:
