@@ -1,0 +1,49 @@
+graphics/skeleton.rs|names keep their capitals|s/.ok_or(Problem::LongName)?.to_ascii_lowercase()/.ok_or(Problem::LongName)?.to_vec()/
+graphics/skeleton.rs|two roots are fine|s/return Err(Problem::TwoRoots);/parents.push(NONE);/
+graphics/skeleton.rs|a missing parent is the root|s/find(&names, name).ok_or(Problem::NoParent)?/find(\&names, name).unwrap_or(0)/
+graphics/skeleton.rs|the same name twice: the last one counts|s/^    names.sort();/    names.sort_by(\|a, b\| a.0.cmp(\&b.0).then(b.1.cmp(\&a.1)));/
+graphics/skeleton.rs|the names are not sorted|s/^    names.sort();//
+graphics/skeleton.rs|numbers of two bones swapped|s/parent: parents\[i\] as u32/parent: parents[count - 1 - i] as u32/
+graphics/skeleton.rs|name of another bone|s/name: name_at\[i\]/name: name_at[count - 1 - i]/
+graphics/skeleton.rs|bounds of another bone|s/\[u32; 15\]>(bounds\[i\])/[u32; 15]>(bounds[count - 1 - i])/
+graphics/skeleton.rs|all of the version counts|s/r.r_u32().ok()? as u16;/r.r_u32().ok()?;/
+graphics/skeleton.rs|friction in old files|s/if version > 0 {/if true {/
+graphics/skeleton.rs|joint without friction|s/if version > 0 {/if false {/
+graphics/skeleton.rs|packed joints are not read|s/lzhuf::decompress(stored, 1 << 28).ok().map(Cow::Owned)/None/
+graphics/skeleton.rs|no joints, but matrices to the bones|s/if !materials.is_empty() {/if true {/
+graphics/skeleton.rs|turned the other way|s/Matrix::from_xyzi/Matrix::from_xyz/
+graphics/skeleton.rs|bones are not moved|s/^    bone.bind.c = Vec3::from(place);//
+graphics/skeleton.rs|to_bone is not inverted|s/\*m = m.invert();//
+graphics/skeleton.rs|to_bone from the parent only|s/parent.mul_43(&bind\[i as usize\])/bind[i as usize].mul_43(\&parent)/
+graphics/skeleton.rs|root is not the first|s/l.skeleton.tree.order\[0\] as u32/0/
+graphics/skeleton.rs|a branch without its last bone|s/\[..len as usize\]/[..(len as usize - 1).max(1)]/
+graphics/skeleton.rs|branches in the wrong order|s/for (at, &i) in order.iter().enumerate().rev()/for (at, \&i) in order.iter().enumerate()/
+graphics/skeleton.rs|root at the bind of its parent|s/if i == root { Matrix::IDENTITY }/if parents[i as usize] == NONE { Matrix::IDENTITY }/
+graphics/skeleton.rs|more than 64 bones: none is hidden|s/bits | bit(b as usize)/bits | if b < 64 { bit(b as usize) } else { 0 }/
+graphics/skeleton.rs|hidden: not at the parent|s/point.c = pose.get(parent as usize).now.c;//
+graphics/skeleton.rs|hidden: at the hidden parent|s/get(parent as usize).now.c/get(parent as usize).hidden.c/
+graphics/skeleton.rs|hidden: the place is lost|s/^        b.hidden = b.now;//
+graphics/skeleton.rs|hidden: vertices stay|s/^        b.render = point.mul_43(&self.to_bone\[i\]);//
+graphics/skeleton.rs|shown: stays a point|s/^                b.now = b.hidden;//
+graphics/skeleton.rs|shown: the mask stays|s/mask.fetch_or(bits, SeqCst);//
+graphics/skeleton.rs|hidden: the mask stays|s/mask.fetch_and(!bits, SeqCst);//
+graphics/skeleton.rs|always the whole branch|s/if branch { self.tree.branch(bone) }/if true { self.tree.branch(bone) }/
+graphics/skeleton.rs|show only: from the last bone on|s/for bone in (0..self.parents.len() as u16)/for bone in (0..self.parents.len() as u16).rev()/
+graphics/skeleton.rs|show only: the mask as given|s/mask.store(shown, SeqCst);/mask.store(wanted, SeqCst);/
+graphics/skeleton.rs|copy: hidden bones of the other|s/if other_visible & bit(from as usize) != 0 { &bone.now }/if true { \&bone.now }/
+graphics/skeleton.rs|copy: hidden bones appear|s/if visible.load(SeqCst) & bit(i) != 0/if true/
+graphics/skeleton.rs|copy: vertices stay|s/^            b.render = bone.render;//
+graphics/skeleton.rs|copy: hidden place stays|s/^        b.hidden = \*now;//
+graphics/skeleton/body.rs|copy: always by number|s/if self.count != other.count/if false/
+graphics/skeleton/body.rs|copy: the root stays|s/^        root.now = Matrix::IDENTITY;//
+graphics/skeleton/body.rs|copy: vertices at the root stay|s/^        root.render = .*//
+graphics/skeleton/body.rs|bounds: hidden bones count|s/self.visible.load(SeqCst) & bit(i) != 0/true/
+graphics/skeleton/body.rs|bounds: of the first bone only|s/&self.skeleton.bounds\[i\]/\&self.skeleton.bounds[0]/
+graphics/skeleton.rs|parts: all bones must be visible|s/iter().any(|&b| mask/iter().all(|\&b| mask/
+graphics/skeleton.rs|parts: also the one that takes its place|s/^            i += 1;/            if i < from.len() \&\& from[i].is_seen(mask) != seen { i += 1; }/
+graphics/skeleton.rs|parts: the others move up|s/from.swap_remove(i)/from.remove(i)/
+graphics/skeleton.rs|breaks: a breaking bone stays with its parent|s/_ if self.breaks\[bone\] => bone as u32 + 1/_ if self.breaks[bone] => 0/
+graphics/skeleton.rs|breaks: only the first two bones|s/first| pieces.any(/first| pieces.take(1).any(/
+graphics/skeleton.rs|breaks: not passed on|s/_ => piece\[parent as usize\],/_ => 0,/
+graphics/skeleton.rs|breaks: also without a joint|s/breaks && b.joint\[0\] != NO_JOINT/breaks/
+graphics/skeleton.rs|breaks: the bones of the first part only|s/^        parts.any(|bones| {/        parts.take(1).any(|bones| {/;s/tears(&self, mut parts/tears(\&self, parts/

@@ -1,0 +1,19 @@
+	void SetBoneID(u16 bone_id) { m_rust.bone_id = bone_id; }
+	float GetAxisAngleRate(int axis_num) { return xr_rs_ph_joint_angle_rate(&m_rust, axis_num); }
+	bool IsWheelJoint() { return eType == hinge2; }
+	bool IsHingeJoint() { return eType == hinge; }
+	void SetHiLimitDynamic(int axis_num, float limit) { xr_rs_ph_joint_limit_now(&m_rust, true, axis_num, limit); }
+	void SetLoLimitDynamic(int axis_num, float limit) { xr_rs_ph_joint_limit_now(&m_rust, false, axis_num, limit); }
+	void SetJointFudgefactorActive(float factor) { xr_rs_ph_joint_leaving(&m_rust, factor); }
+	void SetBackRef(CPhysicsJoint** j) { m_rust.back = j; }
+	void Factors(bool of_joint, int axis_num, float& spring_factor, float& damping_factor)
+	{
+		extern float world_spring, world_damping;
+		extern XRPHYSICS_API float fixed_step;
+		const XrRsPhSprings world = {world_spring, world_damping, fixed_step};
+		float out[2] = {};
+		xr_rs_ph_joint_factors(&m_rust, of_joint, axis_num, &world, out);
+		spring_factor = out[0], damping_factor = out[1];
+	}
+	void GetJointSDfactors(float& spring_factor, float& damping_factor) { Factors(true, 0, spring_factor, damping_factor); }
+	void GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num) { Factors(false, axis_num, spring_factor, damping_factor); }

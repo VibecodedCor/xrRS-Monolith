@@ -1,0 +1,19 @@
+	void GetAirResistance(float& linear, float& angular)
+	{
+		root_element().GetAirResistance(linear, angular);
+	}
+	void addEquelInertiaToEls(const dMass& M) { xr_rs_ph_shell_set_masses(&m_rust, &M, true); }
+	void PureStep(float step) { CPHObject::step(step); }
+	void NetInterpolationModeON() { CPHObject::NetInterpolationON(); }
+	void NetInterpolationModeOFF() { CPHObject::NetInterpolationOFF(); }
+	void DisableGeomTrace() { CPHObject::UnsetRayMotions(); }
+	void EnableGeomTrace() { if (HasTracedGeoms()) CPHObject::SetRayMotions(); }
+	void CutVelocity(float l_limit, float a_limit) { xr_rs_ph_shell_cut_speed(&m_rust, l_limit, a_limit); }
+	const u32& GetCLGroup() const { return CPHCollideValidator::GetGroup(*this); }
+	void RegisterToCLGroup(u32 g) { CPHCollideValidator::RegisterObjToGroup(g, *this); }
+	bool IsGroupObject() { return CPHCollideValidator::IsGroupObject(*this); }
+	void TransformPosition(const Fmatrix& form, motion_history_state history_state) { xr_rs_ph_shell_move(&m_rust, &form, history_state); }
+	void applyRelForce(const Fvector& dir, float val) { xr_rs_ph_shell_push(&m_rust, xr_rs_ph_push_own_force, &dir, val); }
+	void applyRelForce(float x, float y, float z) { xr_rs_ph_shell_push_by(&m_rust, xr_rs_ph_push_own_force, x, y, z); }
+	bool isFractured() { return !!(xr_rs_ph_shell_breaking(&m_rust) & 4); }
+	void setMass1(float M) { xr_rs_ph_shell_set_mass(&m_rust, M, true); }

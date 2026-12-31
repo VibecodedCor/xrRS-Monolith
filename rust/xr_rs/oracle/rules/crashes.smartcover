@@ -1,0 +1,2 @@
+The C++ of the game crashes (reads through a null pointer) if a stalker walks to another loophole to leave
+the cover from there. smartcover.cpp avoids that as far as it can; it is left in about 1 of 500 scenes.

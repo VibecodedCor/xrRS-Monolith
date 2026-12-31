@@ -1,0 +1,42 @@
+graphics/motion_file.rs|quantize: other scale|s/655.35)/655.36)/
+graphics/motion_file.rs|quantize: wraps|s/\.clamp(0, 65535) as u16/ as u16/
+graphics/motion_file.rs|version 5 accepted|s/NEWEST_VERSION: u16 = 4/NEWEST_VERSION: u16 = 5/
+graphics/motion_file.rs|only five parts|s/MOST_PARTS: usize = 6/MOST_PARTS: usize = 5/
+graphics/motion_file.rs|names of motions not lower case|s/self.keep(name, true);$/self.keep(name, false);/
+graphics/motion_file.rs|names of marks lower case|s/any_string(), false)/any_string(), true)/
+graphics/motion_file.rs|bones in the order of the file|s/Some(place) => \*place = bone,/Some(place) => *place = index,/
+graphics/motion_file.rs|falloff of effects limited too|s/if flags & FX == 0 && falloff/if falloff/
+graphics/motion_file.rs|falloff may equal accrue|s/falloff >= accrue/falloff > accrue/
+graphics/motion_file.rs|falloff stops at zero|s/accrue.wrapping_sub(1)/accrue.saturating_sub(1)/
+graphics/motion_file.rs|marks in old files|s/version < 4/version < 3/
+graphics/motion_file.rs|effects kept as cycles|s/is_fx: flags & FX != 0/is_fx: flags \& FX != 0 \&\& flags < 65536/
+graphics/motion_file.rs|small places read as big ones|s/{ 6 } else { 3 })?;/{ 6 } else { 6 })?;/
+graphics/motion_file.rs|fixed turn with a checksum|s/keys(r, false, 1, 8)?/keys(r, true, 1, 8)?/
+graphics/motion_file.rs|scale and start swapped|s/size_t = Vec3::from(r.r_floats::<3>().ok()?);/let v = r.r_floats::<3>().ok()?; size_t = Vec3::from([v[1], v[0], v[2]]);/
+graphics/motion_file.rs|a file that ends early is not told|s/^        file.note(Damage::EndsEarly);/        ();/
+graphics/motion_file.rs|a motion that ends early is not told|/if !there {/,/}/s/self.note(Damage::EndsEarly);//
+graphics/motion_file.rs|a long name is not told|s/name.len() > LONGEST_NAME/name.len() > 1000/
+graphics/motion_file.rs|too many bones are not told|s/None => self.note(Damage::BadBone)/None => ()/
+graphics/motion_file.rs|too many parts are not told|s/self.note(Damage::ManyParts);//
+graphics/motion_file.rs|file of a wrong count is used|s/return Err(Problem::BadCount)/0/
+graphics/motion_file.rs|between: start not included|s/if from == t0 {/if false {/
+graphics/motion_file.rs|between: only whole intervals|s/ || from <= t1;/;/
+graphics/motion_file.rs|between: end not included|s/if to < t0 {/if to <= t0 {/
+graphics/animation/store.rs|other keys with the same checksum are taken for the same|s/ \&\& Block::bytes(block) != bytes//
+graphics/animation/store.rs|keys are never given back|s/(\*block).uses != 0/true/
+graphics/animation/store.rs|a file is given back without its keys|/impl Drop for MotionSet/,/^}/s/give_back(&self.motions);//
+graphics/animation/store.rs|the motion of a bone that comes twice stays|s/give_back(core::slice::from_ref(&before));/core::mem::forget(before);/
+graphics/animation/store.rs|names not sorted|s/^            names.sort();//
+graphics/animation/store.rs|two bones with one name have their own motions|s/if bones.last().is_none_or(|(last, _)| \*\*last != \*name)/if bones.len() < 99/
+graphics/animation/store.rs|all names in one list|s/sorted(&|fx| !fx)/sorted(\&|_| true)/
+graphics/animation/store.rs|part without a name takes none|s/\.or_else(|| now.name.clone())//
+graphics/animation/store.rs|parts of the file beside the model are left out|s/if name != now.name || \*bones != \*now.bones/if false/
+graphics/animation/store.rs|parts in between are not made|s/^            put(before, .*/            let _ = before;/
+graphics/animation/store.rs|other marks have the times of the first|s/List::of(&intervals\[from..\])/List::of(\&intervals[..])/
+graphics/animation/store.rs|used files are forgotten|s/Arc::strong_count(set) == 1/true/
+graphics/animation/store.rs|unused files stay|s/Arc::strong_count(set) == 1/false/
+graphics/animation/store.rs|each model reads the file for itself|s/^        Ok(at) => sets\[at\].clone(),/        Ok(_) => new.clone(),/
+graphics/animation/store.rs|parts found with upper and lower case|s/own.eq_ignore_ascii_case(name.to_bytes_with_nul())/*own == *name.to_bytes_with_nul()/
+graphics/animation/moves.rs|the first file with a name counts|s/sets.iter().enumerate().rev()/sets.iter().enumerate()/
+graphics/animation/moves.rs|motions of the bone before|s/motions\[from + usize::from(bone)\] =/motions[from + (usize::from(bone) + 1) % bones] =/
+graphics/skeleton.rs|bones found without the last of them|s/own < name);/own <= name);/

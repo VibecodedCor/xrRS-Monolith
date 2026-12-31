@@ -1,0 +1,114 @@
+mod.rs|undamaged copy|
+squad.rs|wounded: they are kept with the others|s/if !enemies\[i\].is_wounded {/if true {/
+squad.rs|wounded: one of them is enough to count as only wounded|s/if enemies.iter().all(/if enemies.iter().any(/
+squad.rs|wounded: they are dropped if nobody else is there|s/return (enemies.len(), true);/return (0, true);/
+squad.rs|danger: also from those who do not fight|s/filter(|(_, member)| member.in_combat) {/filter(|_| true) {/
+squad.rs|danger: the last chance counts, not the best|0,/if value > best {/s//if true {/
+squad.rs|danger: enemies with equal chances change places|s/while at > 0 \&\& enemies\[at\].chance > enemies/while at > 0 \&\& enemies[at].chance >= enemies/
+squad.rs|danger: the weakest first|s/while at > 0 \&\& enemies\[at\].chance > enemies/while at > 0 \&\& enemies[at].chance < enemies/
+squad.rs|taking: members may get two enemies|s/if !similar(members\[i\].chance, 1.0, EPS) {/if false {/
+squad.rs|taking: the last of equal members|s/                if value > best {$/                if value >= best {/
+squad.rs|taking: the chance of the member is not noted|s/members\[i\].chance = chance;/members[i].chance = chance * 0.5;/
+squad.rs|taking: the enemy is as dangerous as before|s/enemies\[at\].chance \*= 1.0 - chance;//
+squad.rs|taking: the enemy may get as dangerous as if untouched|s/enemies\[at\].chance \*= 1.0 - chance;/enemies[at].chance *= 1.0 - chance * 0.9;/
+squad.rs|taking: all enemies are sorted again|s/^                break;$/                continue;/
+squad.rs|taking: equal ones change places|s/            if enemies\[at\].chance > enemies\[at - 1\].chance {/            if enemies[at].chance >= enemies[at - 1].chance {/
+squad.rs|exchange: members without an enemy take part|s/member.is_done = taken.is_none();/member.is_done = false;/
+squad.rs|exchange: never|s/            if let Some(other) = partner(enemies, members, i, game) {/            if let Some(other) = partner(enemies, members, i, game).filter(|_| false) {/
+squad.rs|exchange: only once|s/^                changed = true;$/                changed = false;/
+squad.rs|exchange: with enemies that the member does not know|s/if at == mine || enemy.known_by >> i \& 1 == 0 {/if at == mine {/
+squad.rs|exchange: the other one need not know the enemy|s/if enemies\[mine\].known_by >> other \& 1 == 0 {/if false {/
+squad.rs|exchange: also if the enemy is as near|s/if distance < my_way {/if distance <= my_way {/
+squad.rs|exchange: also if the other one is as near|s/distance_to(enemy.position) <= distance {/distance_to(enemy.position) < distance {/
+squad.rs|exchange: the chances do not matter|s/if similar(mine_to_his, members\[other\].chance, EPS) \&\& similar(his_to_mine, me.chance, EPS) {/if true {/
+squad.rs|exchange: only one chance matters|s/ \&\& similar(his_to_mine, me.chance, EPS) {/ {/
+squad.rs|exchange: chances may differ more|s/if similar(mine_to_his, members\[other\].chance, EPS)/if similar(mine_to_his, members[other].chance, 0.001)/
+squad.rs|near: those that a member sees do not count|s/if game.about(Ask::Sees, i as u32, enemy.who) || /if /
+squad.rs|near: the one that hit a member does not count|s/ || game.about(Ask::WasHitBy, i as u32, enemy.who) {/ {/
+squad.rs|finishing: those who do not fight go on|s/if !members\[i\].in_combat$/if false/
+squad.rs|finishing: from farther away|s/> REACHED \* REACHED/> 5.0 * REACHED/
+squad.rs|finishing: nobody goes on|s/^        finishers.push(\*finisher);/        continue;/
+squad.rs|finishing: only one round|s/for _ in 0..2 {/for _ in 0..1 {/
+squad.rs|finishing: more than needed on one enemy|s/taken_by.count_ones() <= most)/taken_by.count_ones() <= most + 1)/
+squad.rs|finishing: the last of equals|s/^                    if distance < best {/                    if distance <= best {/
+squad.rs|finishing: members may take two|s/members_of(enemy.known_by \& !assigned)/members_of(enemy.known_by)/
+squad.rs|finishing: a second finisher is noted|s/if !finishers.iter().any(|other| other.enemy == at) {/if true {/
+squad.rs|finishing: the enemy is not marked|0,/^        enemies\[at\].taken_by |= 1 << i;\n        assigned/s/^        assigned |= 1 << i;/        assigned |= 1 << i; enemies[at].taken_by ^= 1 << (i ^ 1);/
+squad.rs|reactions: those who are busy react too|s/filter(|(_, member)| !member.is_busy)/filter(|_| true)/
+squad.rs|reactions: to things that a member does not see|s/if !game.about(Ask::SeesThing, i as u32, at as u32) {/if !game.about(Ask::SeesThing, i as u32, at as u32) \&\& at != 1 {/
+squad.rs|reactions: to the last of equals|s/^                if distance < nearest {/                if distance <= nearest {/
+squad.rs|reactions: things are taken from others|s/if other.is_some_and(|other| other.distance_to_sqr(thing.position) <= nearest) {/if false {/
+squad.rs|reactions: any change goes on|s/^            changed = false;$//
+squad.rs|covers: those who fight count without a cover|s/None => !post.in_combat \&\& /None => /
+squad.rs|covers: nobody without a cover counts|s/None => !post.in_combat \&\& .*/None => false,/
+squad.rs|covers: nearer together|s/^const APART: f32 = 5.0;/const APART: f32 = 4.9;/
+squad.rs|covers: exactly that far apart is fine|s/^    a.distance_to_sqr(b) <= distance/    a.distance_to_sqr(b) < distance/
+squad.rs|covers: no matter who is nearer to its own|s/ \&\& post.position.distance_to_sqr(other) <= position.distance_to_sqr(cover) + 2.0//
+squad.rs|covers: without the 2 metres|s/position.distance_to_sqr(cover) + 2.0/position.distance_to_sqr(cover)/
+squad.rs|covers: its own post counts too|s/!post.is_self \&\& is_taken(post)/is_taken(post)/
+squad.rs|covers: enemies do not matter|s/\&\& !enemies.any(/\&\& !enemies.by_ref().skip(99).any(/
+squad.rs|covers: enemies farther away|s/^const TOO_NEAR: f32 = 3.0;/const TOO_NEAR: f32 = 3.5;/
+squad.rs|covers: nobody has to give up its cover|s/^    is_near(theirs, cover, APART)/    is_near(theirs, cover, 0.0)/
+squad.rs|grenades: covers do not matter|s/ || post.cover.is_some_and(|cover| is_near(cover, at, APART))//
+squad.rs|grenades: people do not matter|s/!posts.any(|post| is_near(post.position, at, APART) || /!posts.any(|post| /
+squad.rs|places: they never end|s/filter(|place| now <= .*)$/filter(|_| true)/
+squad.rs|places: a metre more|s/1.0 + place.position.distance_to(cover)/place.position.distance_to(cover)/
+squad.rs|places: known ones must be the very same|s/known.similar(position, EPS_L)/known.similar(position, 0.0)/
+../stalkers/squads.rs|members: who leaves keeps fighting|s/s.in_fight \&= !gone;//;s/s.in_fight = s.in_fight >> 1 .*/s.in_fight = s.in_fight >> 1;/
+../stalkers/squads.rs|members: those after who leaves keep their places|s/s.in_fight = s.in_fight >> 1 \& !below | s.in_fight \& below;//
+../stalkers/squads.rs|itself: members: the memories are not told who left|s/memory.change(|lists| lists.drop_member(gone));//
+../stalkers/squads.rs|fighters: an old list|s/self.are_fighters_known \&= after == self.in_fight;//
+../stalkers/squads.rs|fighters: who leaves stays in the list|s/s.are_fighters_known = false;//;s/s.fighters.clear();//
+../stalkers/squads.rs|gone: corpses stay|s/s.corpses.retain(|corpse| corpse.to.id != id);//
+../stalkers/squads.rs|gone: finishers stay|s/finish.enemy != object \&\& finish.member != id/true/
+../stalkers/squads.rs|gone: finishers of a gone enemy stay|s/finish.enemy != object \&\& finish.member != id/finish.member != id/
+../stalkers/squads.rs|gone: grenades stay reported|s/s.reported.swap_remove(at);//
+../stalkers/squads.rs|gone: grenades stay|s/s.grenades.swap_remove(at);//
+../stalkers/squads.rs|gone: places stay|s/s.avoided.retain(|avoided| avoided.object != Some(id));//
+../stalkers/squads.rs|gone: reactions to a grenade stay|s/grenade.to.id == id || w.ask/w.ask/
+../stalkers/squads.rs|gone: the thrower does not matter|s/ || w.ask(grenade.to.object, Ask::Holder, 0) == id as u64//
+../stalkers/squads.rs|gone: reactions to a corpse stay|s/member.corpse = member.corpse.filter(.*//
+../stalkers/squads.rs|itself: enemies: also those of who is leaving|s/.filter(|\&member| !is_leaving(member))//
+../stalkers/squads.rs|enemies: chances stay|s/m.chance = 1.0/m.chance = m.chance/
+../stalkers/squads.rs|enemies: only the first knows it|s/s.enemies\[at\].known_by |= known_by/s.enemies[at].known_by |= 0/
+../stalkers/squads.rs|enemies: old finishers stay|s/if s.enemy_place(finish.enemy).is_some() {/if true {/
+../stalkers/squads.rs|enemies: not known to all|s/w.about(member, Ask::MakeKnown, enemy.who.object);//
+../stalkers/squads.rs|itself: enemies: nobody is told who takes them|s/memory.change(|lists| lists.tell(.*//
+../stalkers/squads.rs|enemies: where they were does not matter|s/i).into_iter().for_each(|e| e.place = last.object_place.position)/i).into_iter().for_each(|_| ())/
+../stalkers/squads.rs|finishing: done from the start|s/is_done: false })/is_done: true })/
+../stalkers/squads.rs|corpses: twice|s/if self.look(|s| s.corpses.iter().any(|known| known.to.object == corpse)) {/if false {/
+../stalkers/squads.rs|grenades: twice after somebody has reacted|s/ || s.reported.contains(\&to.id)//
+../stalkers/squads.rs|grenades: the place ends with it|s/^const AFTER_GRENADE: u32 = 1000;/const AFTER_GRENADE: u32 = 0;/
+../stalkers/squads.rs|grenades: a smaller place|s/^const GRENADE_RADIUS: f32 = 10.0;/const GRENADE_RADIUS: f32 = 9.0;/
+../stalkers/squads.rs|grenades: those that are late end long ago|s/until.saturating_sub(since)/until.wrapping_sub(since)/
+../stalkers/squads.rs|reactions: things stay after somebody has them|s/s.things(to).retain(.*//
+../stalkers/squads.rs|places: everybody is told|s/if new.by \& bit(i) != 0 {/if true {/
+../stalkers/squads.rs|places: a known one keeps its time|s/known.since = new.since;//
+../stalkers/squads.rs|places: a known one gets shorter|s/known.lasts = known.lasts.max(new.lasts);/known.lasts = new.lasts;/
+../stalkers/squads.rs|places: a known one gets smaller|s/if known.radius < new.radius {/if true {/
+../stalkers/squads.rs|places: objects end too|s/let is_old = |a: \&Avoided| a.object.is_none() \&\& /let is_old = |a: \&Avoided| /
+../stalkers/squads.rs|places: nobody hears that one is safe|s/w.ask(member, Ask::StopAvoiding, .*//
+../stalkers/squads.rs|places: for everybody|s/filter(|a| a.by \& mask != 0);/filter(|_| mask != 0);/
+../stalkers/squads.rs|covers: enemies always matter|s/filter(|_| minds_enemies)/filter(|_| true)/
+../stalkers/squads.rs|covers: he does not get his own|s/^            member.cover = cover;/            let _ = cover;/
+../stalkers/squads.rs|covers: others only hear of it|s/self.change(|s| s.members.get_mut(i).into_iter().for_each(|m| m.cover = None));//
+../stalkers/squads.rs|covers: others lose them silently|s/w.ask(other, Ask::LoseCover, 0);//
+../stalkers/squads.rs|throwing: at once again|s/now > s.last_throw.wrapping_add(s.throw_pause) \&\& //
+../stalkers/squads.rs|throwing: a moment sooner|s/now > s.last_throw/now >= s.last_throw/
+../stalkers/squads.rs|near: he counts himself|s/!post.is_self \&\& post.position/post.position/
+../stalkers/squads.rs|near: farther away|s/< 2.25)/< 2.5)/
+../stalkers/squads.rs|talking: those who do not fight count|s/voices::Ask::IsFighting => .*/voices::Ask::IsFighting => i < 64,/
+../stalkers/squads.rs|thinking: more often|s/^const PAUSE: u32 = 1000;/const PAUSE: u32 = 900;/
+../stalkers/squads.rs|thinking: the time is not noted|s/self.last_update.set(w.0.now);//
+../stalkers/squads.rs|itself: thinking: the memories are not shared|s/memory.change(|lists| lists.share(.*//
+../stalkers/squads.rs|thinking: old places stay|s/^        self.drop_old_dangers(w);//
+../stalkers/squads.rs|itself: thinking: enemies of those who do not fight count|s/ENEMY => knows(\&self.fighters().*collect::<Vec<_>>(), /ENEMY => knows(\&self.everybody().collect::<Vec<_>>(), /
+../stalkers/squads.rs|itself: thinking: things do not matter|s/ITEM => .*/ITEM => false,/
+../stalkers/squads.rs|itself: thinking: dangers do not matter|s/DANGER => .*/DANGER => false,/
+../stalkers/squads.rs|thinking: corpses from calm times stay|s/^                self.change(|s| s.corpses.clear());//
+../stalkers/squads.rs|thinking: places from before stay|s/^                self.change(|s| s.avoided.clear());//
+../stalkers/squads.rs|itself: hidden mutants are seen|s/is_in_view \&\& !w.is(object, Ask::IsHidden)/is_in_view/
+../stalkers/squads.rs|itself: nobody is in view|s/is_in_view \&\& !w.is/false \&\& !w.is/
+../stalkers/squads.rs|itself: the last one who hit does not count|s/last_hit_by.get()) == known\[b\].id/last_hit_by.get()) == NO_ID/
+../stalkers/squads.rs|itself: dead enemies of a smart cover count|s/mind.fights(|given| w.is(given as Object, Ask::IsAlive))/mind.fights(|_| true)/
+../npc_memory/eyes.rs|itself: seen by anybody of the squad|s/visible \& mask != 0)$/visible != 0)/

@@ -1,0 +1,13 @@
+graphics/level_geometry.rs|chunk of the indices|s/^const INDICES: u32 = 10/const INDICES: u32 = 11/
+graphics/level_geometry.rs|bytes of an index|s/file.bytes(count, 2)/file.bytes(count, 1)/
+graphics/level_geometry.rs|what a buffer is for|s/make(Kind::Indices/make(Kind::Vertices/
+graphics/level_geometry.rs|end of a format is something else|s/if element.is_end() {/if element.is_end() { let n = all.len(); all[n - 1] = all[0];/
+graphics/level_geometry.rs|stream of the size|s/size_together(&format, 0)/size_together(\&format, 1)/
+graphics/level_geometry.rs|log of indices|s/{count} indices/{count} verts/
+graphics/level_geometry.rs|log in another unit|s/verts, {} Kb", bytes.len() \/ 1024/verts, {} Kb", bytes.len() \/ 1000/
+graphics/level_geometry.rs|reserved numbers|s/\[reserved\[0\], reserved\[1\]/[reserved[1], reserved[0]/
+graphics/level_geometry.rs|levels freed too early|s/self._levels.push(levels);/drop(levels);/
+graphics/level_geometry.rs|indices not freed|s/self.vertices.iter().chain(&self.indices)/self.vertices.iter()/
+graphics/level_geometry.rs|goes on without vertices|s/if !file.chunk(VERTICES)? {/if !file.chunk(VERTICES)? { return Ok(());/
+graphics/shader_make.rs|size of a type|s/\[4, 8, 12, 16, 4, 4, 4, 8, 4, 4, 8/[4, 8, 12, 16, 4, 4, 4, 8, 4, 8, 8/
+graphics/shader_make.rs|size of the last instead of the largest|s/.max().unwrap_or(0)/.last().unwrap_or(0)/

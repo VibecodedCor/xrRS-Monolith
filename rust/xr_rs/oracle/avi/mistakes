@@ -1,0 +1,40 @@
+nothing|
+another length|s/% self.info.count/% (self.info.count + 1)/
+begins now|s/clock.wrapping_sub(1)/clock/
+rate|s|self.info.rate / 1000.0|self.info.rate / 1001.0|
+scale|s|i.rate as f32 / i.scale as f32|i.rate as f32|
+rounded|s/1000.0).floor()/1000.0).ceil()/
+another flag|s/self.flags \& 0x10 /self.flags \& 0x11 /
+parts of an odd size|s/begin + size.next_multiple_of(2) }/begin + size }/
+other parts of an odd size|s/self.at = begin + size.next_multiple_of(2);/self.at = begin + size;/
+pictures of an odd size|s/size.saturating_sub(4).next_multiple_of(2)/size.saturating_sub(4)/
+any list|s/head\[..4\] == \*list \&\&/true \&\&/
+lists by their first name|s/== \*list \&\& .*,$/== *list,/
+half a part|s/list.is_some() || c.len() == size/true/
+name of the kind|s/b"vidc"/b"VIDC"/
+picture format|s/bits: 32/bits: 24/
+size of a picture|s/height \* 4,/height * 3,/
+no codec|s/handle.is_null()/false/
+a codec that refuses|s/(codec.begin() == 0)/(codec.begin() != 9)/
+the codec stays|s/api::ICClose(self.handle);//
+length of the packed one|s/self.packed\[5\] = data.len() as u32;//
+where a picture begins|s/entry.offset as usize + 8/entry.offset as usize + 4/
+index|s/offset: number(e, 8)/offset: number(e, 4)/
+the first key picture|s/)).rev();/));/
+forgets what is unpacked|s/is_key || self.current == Some(i)/is_key/
+unpacks it again|s/Some((i, false)) => i + 1/Some((i, false)) => i/
+key picture twice|/Some((i, true)) => {/,/}/s/i + 1/i/
+without the first|s/None => {/None if false => 0, None => { return;/
+slowly|s/api::ICDECOMPRESS_PREROLL | api::ICDECOMPRESS_HURRYUP/api::ICDECOMPRESS_PREROLL/
+says that all are key pictures|s/QUICKLY | api::ICDECOMPRESS_NOTKEYFRAME/QUICKLY/
+one after the other|s/due.checked_sub(1) != self.current/true/
+key pictures build on others|s/if !is_key \&\&/if/
+is one itself|s/if is_key { 0 }/if !is_key { 0 }/
+shows it again|/== Some(due) {/,/}/s/return;//
+stays at the old one|s/self.current = Some(due);//
+alpha without a picture|s/if self.unpack(due, \(.*\)) {/self.unpack(due, \1); {/
+alpha stands still|s/alpha.show(clock);//
+brightness|s|(r + g + b) / 3|r.max(g).max(b)|
+alpha of the first film|s/\*to \& 0x00ff_ffff/*to/
+alpha of any size|s/return Err(c"its alpha has another size");//
+nothing is due|s/!= film.current/== film.current/

@@ -606,9 +606,21 @@ function SLAXML()
 
 	-- demonized
 	-- Simple dom and xml for stalker needs
+	-- The engine does the same faster, see rust/xr_rs/src/scripts/xml.rs. What it leaves alone is done here
 	function SLAXML:simple_dom(xml, opts)
 		if not opts then
 			opts = {}
+		end
+		local engine = not opts.parseIncludes and rawget(_G, "xr_rs_xml")
+		local mode = engine and engine.mode()
+		if mode == "rust" then
+			local doc, instructions = engine.read(xml, opts.stripWhitespace)
+			if doc then
+				for i = 1, #instructions do
+					instructions[i].el = "?xml " .. trim(instructions[i].el)
+				end
+				return doc
+			end
 		end
 		local push, pop = table.insert, table.remove
 		local doc = { el = "!doc", kids = {} }
@@ -650,6 +662,9 @@ function SLAXML()
 			end,
 		})
 		builder:parse(xml, opts)
+		if mode == "check" then
+			engine.check_read(xml, opts.stripWhitespace, doc)
+		end
 		return doc
 	end
 
@@ -678,6 +693,14 @@ function SLAXML()
 	-- opts.indent: number of spaces, or string
 	function SLAXML:simple_xml(n, opts)
 		opts = opts or {}
+		local engine = not opts.indent and rawget(_G, "xr_rs_xml")
+		local mode = engine and engine.mode()
+		if mode == "rust" then
+			local text = engine.write(n)
+			if text then
+				return text
+			end
+		end
 		local out = {}
 		local tab = opts.indent and (type(opts.indent) == "number" and string.rep(" ", opts.indent) or opts.indent)
 			or ""
@@ -731,7 +754,11 @@ function SLAXML()
 		local t = n.el:sub(1, 1)
 		ser[t](n, 0)
 
-		return table.concat(out, opts.indent and "\n" or "")
+		local text = table.concat(out, opts.indent and "\n" or "")
+		if mode == "check" then
+			engine.check_write(n, text)
+		end
+		return text
 	end
 
 	return SLAXML

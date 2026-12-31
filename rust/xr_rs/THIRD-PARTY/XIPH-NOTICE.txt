@@ -1,0 +1,16 @@
+src/sound/vorbis.rs and src/sound/vorbis/ are a translation to Rust of the parts of libogg and libvorbis
+(libVorbis I 20090709) that the engine uses to decode Ogg Vorbis. tables.bin there holds numbers from
+window.c and floor1.c. The originals were in sdk/include/ogg and sdk/include/vorbis until commit 87174b844.
+
+Their files begin with this notice:
+
+  THIS FILE IS PART OF THE OggVorbis SOFTWARE CODEC SOURCE CODE.
+  USE, DISTRIBUTION AND REPRODUCTION OF THIS LIBRARY SOURCE IS
+  GOVERNED BY A BSD-STYLE SOURCE LICENSE INCLUDED WITH THIS SOURCE
+  IN 'COPYING'. PLEASE READ THESE TERMS BEFORE DISTRIBUTING.
+
+  THE OggVorbis SOURCE CODE IS (C) COPYRIGHT 1994-2009
+  by the Xiph.Org Foundation http://www.xiph.org/
+
+The file COPYING that it names is not in this repository. Whoever distributes the engine should add it from
+the libvorbis release.

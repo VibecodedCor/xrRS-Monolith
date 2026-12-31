@@ -1,0 +1,4 @@
+rules.rs|nothing|
+rules.rs|the target as it is|s/self.now.iter_mut().chain(\&mut self.to)/self.now.iter_mut()/
+rules.rs|pitch as fast as yaw|s/.zip(speeds)/.zip([speeds[0]; 2])/
+rules.rs|never quite there|s/if speed \* time >= angle::difference(\*now, to)/if false/

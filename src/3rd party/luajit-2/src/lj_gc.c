@@ -89,6 +89,9 @@ static void gc_mark_gcroot(global_State *g)
 /* Start a GC cycle and mark the root set. */
 static void gc_mark_start(global_State *g)
 {
+#if LJ_GC_UDHINT
+  if (gc_udh_owner == (void *)g) gc_udh_state = 0;
+#endif
   setgcrefnull(g->gc.gray);
   setgcrefnull(g->gc.grayagain);
   setgcrefnull(g->gc.weak);
@@ -138,6 +141,10 @@ static void *volatile gc_udh_owner;  /* Owning global_State or NULL. */
 static GCobj **gc_udh_prev, **gc_udh_next, **gc_udh_mv;
 static size_t gc_udh_nprev, gc_udh_szprev, gc_udh_sznext;
 static size_t gc_udh_nmv, gc_udh_szmv;
+/* The whole list as gc_udh_ahead has seen it so far in this cycle. */
+static GCobj **gc_udh_all, *gc_udh_pos;
+static size_t gc_udh_nall, gc_udh_szall, gc_udh_j, gc_udh_pf;
+static int gc_udh_state;  /* 0: not begun, 1: at gc_udh_pos, 2: done. */
 
 #define gc_udh_prefetch(o)	_mm_prefetch((const char *)(o), _MM_HINT_T0)
 
@@ -153,11 +160,57 @@ static GCobj **gc_udh_grow(GCobj **buf, size_t *sz)
 /* Free the hint buffers. Only called by the owner. */
 static void gc_udh_release(global_State *g)
 {
-  free(gc_udh_prev); free(gc_udh_next); free(gc_udh_mv);
+  free(gc_udh_prev); free(gc_udh_next); free(gc_udh_mv); free(gc_udh_all);
+  gc_udh_all = NULL; gc_udh_pos = NULL;
+  gc_udh_nall = gc_udh_szall = 0;
+  gc_udh_state = 0;
   gc_udh_prev = gc_udh_next = gc_udh_mv = NULL;
   gc_udh_nprev = gc_udh_szprev = gc_udh_sznext = 0;
   gc_udh_nmv = gc_udh_szmv = 0;
   _InterlockedCompareExchangePointer(&gc_udh_owner, NULL, (void *)g);
+}
+
+/*
+** Notes the addresses of up to n more nodes of the userdata list for the walk
+** in the atomic phase, which cannot be split into steps. Most of the time of
+** that walk is waiting for the memory of nodes made since the last one.
+** Only between the end of marking and the atomic phase: there, nodes are
+** only added in front of the list, none is moved or freed.
+** Returns 0 when all are noted.
+*/
+static int gc_udh_ahead(global_State *g, size_t n)
+{
+  GCobj *o;
+  size_t j, pf, np = gc_udh_nprev;
+  if (gc_udh_state == 2) return 0;
+  if (gc_udh_state == 0) {
+    gc_udh_pos = gcref(mainthread(g)->nextgc);
+    gc_udh_nall = gc_udh_j = gc_udh_pf = 0;
+    gc_udh_state = 1;
+  }
+  o = gc_udh_pos; j = gc_udh_j; pf = gc_udh_pf;
+  for (; o != NULL && n > 0; n--) {
+    size_t k, e = j + GCUDH_WIN < np ? j + GCUDH_WIN : np;
+    for (k = j; k < e; k++)
+      if (gc_udh_prev[k] == o) {
+	j = k+1;
+	if (pf < j) pf = j;
+	for (e = j + GCUDH_DIST < np ? j + GCUDH_DIST : np; pf < e; pf++)
+	  gc_udh_prefetch(gc_udh_prev[pf]);
+	break;
+      }
+    if (gc_udh_nall == gc_udh_szall &&
+	!(gc_udh_all = gc_udh_grow(gc_udh_all, &gc_udh_szall))) {
+      gc_udh_nall = 0;  /* No memory: the walk uses the older hints. */
+      o = NULL;
+      break;
+    }
+    gc_udh_all[gc_udh_nall++] = o;
+    o = gcnext(o);
+  }
+  gc_udh_pos = o; gc_udh_j = j; gc_udh_pf = pf;
+  if (o == NULL) gc_udh_state = 2;
+  return 1;
 }
 #endif
 
@@ -204,6 +257,9 @@ size_t lj_gc_separateudata(global_State *g, int all)
     own = 0;
   } else if (own) {
     hp = gc_udh_prev; np = gc_udh_nprev;
+    if (gc_udh_state == 2 && gc_udh_nall) {
+      hp = gc_udh_all; np = gc_udh_nall;
+    }
     hn = gc_udh_next; szn = gc_udh_sznext;
     hm = gc_udh_mv; szm = gc_udh_szmv;
     for (; pf < np && pf < GCUDH_DIST; pf++) gc_udh_prefetch(hp[pf]);
@@ -260,7 +316,8 @@ size_t lj_gc_separateudata(global_State *g, int all)
   }
 #if LJ_GC_UDHINT
   if (own) {  /* This walk's survivors become the next walk's hints. */
-    gc_udh_next = hp; gc_udh_sznext = gc_udh_szprev;
+    gc_udh_next = gc_udh_prev; gc_udh_sznext = gc_udh_szprev;
+    gc_udh_state = 0;
     gc_udh_prev = hn; gc_udh_szprev = szn; gc_udh_nprev = rec ? nn : 0;
     gc_udh_mv = hm; gc_udh_szmv = szm; gc_udh_nmv = recm ? nm : 0;
   }
@@ -745,6 +802,10 @@ static size_t gc_onestep(lua_State *L)
   case GCSpropagate:
     if (gcref(g->gc.gray) != NULL)
       return propagatemark(g);  /* Propagate one gray object. */
+#if LJ_GC_UDHINT
+    if (gc_udh_owner == (void *)g && gc_udh_ahead(g, GCSWEEPMAX))
+      return GCSWEEPMAX*GCSWEEPCOST;
+#endif
     g->gc.state = GCSatomic;  /* End of mark phase. */
     return 0;
   case GCSatomic:

@@ -1,0 +1,212 @@
+mod.rs|undamaged copy|
+sight.rs|the slowest turn is not kept|s/if speed <= self.min {/if speed < 0.0 {/
+sight.rs|turning is slowed down too late|s/if distance < self.min_angle {/if distance < self.min_angle * 0.99 {/
+sight.rs|turning never gets to full speed|s/if distance >= self.max_angle {/if distance >= self.max_angle * 2.0 {/
+sight.rs|turning overshoots a bit|s/if speed \* self.time_delta >= away {/if speed * self.time_delta >= away * 1.01 {/
+sight.rs|the body turns through the back of the head|s/to_target.abs() + to_head.abs() <= PI {/to_target.abs() + to_head.abs() <= 2.0 * PI {/
+sight.rs|a held body turns|s/if speeds.is_body_held != 0 {/if speeds.is_body_held > 1 {/
+sight.rs|the target of the head keeps its angle|s/, &mut head.current, &mut head.target\] {/, \&mut head.current] {/
+sight.rs|the head turns as fast as the body|s/(head, speeds.head)\]/(head, speeds.body)]/
+sight.rs|pitch turns to the target of yaw|s/part.current.pitch, part.target.pitch, speed/part.current.pitch, part.target.yaw, speed/
+sight.rs|left is right|s/{ max_left } else { max_right }/{ max_right } else { max_left }/
+sight.rs|the body turns to where the head should be|s/if too_far { head.current.yaw }/if too_far { head.target.yaw }/
+sight.rs|the body stops turning early|s/head.target.yaw) > EPS_L;/head.target.yaw) > 0.01;/
+sight.rs|the shoulders bend more|s/\[0.25, 0.25, 0.5\]/[0.25, 0.26, 0.5]/
+sight.rs|a stalker who aims bends his head|s/\[0.0, 0.5, 0.5\]/[0.1, 0.5, 0.5]/
+sight.rs|bending goes past its end|s/    if value >= high {/    if value >= high + 0.01 {/
+sight.rs|the head's roll counts the other way|s/head.roll - body.roll/body.roll - head.roll/
+sight.rs|a bone turns too slowly at the end|s/const SLOWEST: f32 = PI \/ 180.0;/const SLOWEST: f32 = PI \/ 200.0;/
+sight.rs|a bone slows down late|s/const FAST: f32 = PI \/ 36.0;/const FAST: f32 = PI \/ 40.0;/
+sight.rs|a bone turns the long way|s/Matrix::from_quat(left.slerp(right, factor))/Matrix::from_quat(left.slerp(right, 1.0 - factor))/
+sight.rs|a bone almost there does not get there|s/similar(1.0, factor, EPS) { \*target }/similar(1.0, factor, 0.0) { *current }/
+sight.rs|aims along the path with the current head|s/PATH_DIRECTION => gaze.head.target,/PATH_DIRECTION => gaze.head.current,/
+sight.rs|aims along an animation with the head|s/ANIMATION_DIRECTION => gaze.body.current,/ANIMATION_DIRECTION => gaze.head.current,/
+sight.rs|a direction is a place|s/POSITION | FIRE_OBJECT/POSITION | DIRECTION | FIRE_OBJECT/
+sight.rs|looks at itself without a direction|s/if needs_direction \&\& is_zero/if !needs_direction \&\& is_zero/
+sight.rs|yaw has the sign of heading|s/\[-h, -p\]/[h, -p]/
+sight.rs|a short way has a direction|s/way.magnitude() < EPS_L {/way.magnitude() < EPS_S * 0.1 {/
+sight.rs|looks up along the path|s/p \* 0.0;/-p;/
+sight.rs|the body does not look along|s/    body.target = head.target;/    body.target = head.current;/
+sight.rs|the last angle for cover is left out|s/while yaw <= body + max_turn {/while yaw < body + max_turn - 0.01 {/
+sight.rs|steps for cover are smaller|s/max_turn \/ 18.0/max_turn \/ 19.0/
+sight.rs|of two angles without cover the last is taken|s/} else if here > best {/} else if here >= best {/
+sight.rs|the next place counts alone|s/openness(yaw, 1) - here;/openness(yaw, 1);/
+sight.rs|looks out a millisecond early|s/look.since.wrapping_add(look.time) >= now/look.since.wrapping_add(look.time) > now/
+sight.rs|a look aside is shorter|s/    look.time = 3500;/    look.time = 3400;/
+sight.rs|looks aside from where it looks now|s/(look.cover_yaw + aside)/aside/
+sight.rs|the first look never ends|s/if look.state == 1 {/if look.state >= 1 {/
+sight.rs|looks at a point although it can hit|s/(game.is(Ask::CanKillEnemy) \&\& !game.is(Ask::CanKillMember))/(game.is(Ask::CanKillEnemy) \&\& game.is(Ask::CanKillMember))/
+sight.rs|near is further away|s/const NEAR: f32 = 5.0 \* 5.0;/const NEAR: f32 = 6.0 * 6.0;/
+sight.rs|stays with the point for longer|s/look.switched.wrapping_add(1500)/look.switched.wrapping_add(1520)/
+sight.rs|only the enemy moves|s/!(look.holder.similar(holder, 0.05) \&\& look/!(look/
+sight.rs|a small step is a move|s/look.enemy.similar(enemy, 0.05)/look.enemy.similar(enemy, 0.02)/
+sight.rs|switches back again and again|s/look.has_switched_back = !has_moved as u32;/look.has_switched_back = 0;/
+sight.rs|predicts from old places|s/>= 300 || last <= before/>= 330 || last <= before/
+sight.rs|predicts jumps|s/    way.y = 0.0;//
+sight.rs|predicts from places at the same time|s/while before == last \&\& moment/while before == last \&\& moment > 9 \&\& moment/
+sight.rs|predicts backwards|s/place(0).sub(place(moment))/place(moment).sub(place(0))/
+aim.rs|something short has no direction|s/if v.magnitude() < EPS_L {/if v.magnitude() < 0.0 {/
+aim.rs|the shot starts at the bone|s/bone.sub(object).dot(object_direction)/object.sub(bone).dot(object_direction)/
+aim.rs|aims with the middle of the circle|s/circle.mad(outwards, circle_radius)/circle/
+aim.rs|a small circle has no root+|s/if circle_radius_sqr < 0.0 { 0.0 } else { circle_radius_sqr }/circle_radius_sqr/
+aim.rs|does not turn along the line|s/    along_the_line.mul_43(&onto_the_line)/    onto_the_line/
+aim.rs|turns in the wrong order|s/    along_the_line.mul_43(&onto_the_line)/    onto_the_line.mul_43(\&along_the_line)/
+aim.rs|the old direction is not turned|s/onto_the_line.transform_dir(object_direction)/object_direction/
+aim.rs|the weapon is held askew|s/from_hpb(angles.x, angles.y, angles.z)/from_hpb(angles.x, angles.z, angles.y)/
+aim.rs|the weapon is not moved to the hands|s/Matrix { c: pose.position, /Matrix { c: Vec3::ZERO, /
+aim.rs|hands at one place have no direction|s/is_zero(length, EPS_S) { Vec3::new(0.0, 0.0, 1.0) }/is_zero(length, EPS_S) { Vec3::new(0.0, 1.0, 0.0) }/
+aim.rs|up is not made one long|s/forward.cross(right).normalize()/forward.cross(right)/
+aim.rs|the other hand is the origin|s/up, forward, pose.right.c)/up, forward, pose.left.c)/
+aim.rs|the fire point is the handle|s/transform_tiny(pose.fire_point)/transform_tiny(pose.position)/
+aim.rs|the local turn is the other way around|s/start.invert().mul_43(rotation).mul_43(start)/start.mul_43(rotation).mul_43(\&start.invert())/
+aim.rs|a part is a bit more|s/xyz().mul(part)/xyz().mul(part * 1.001)/
+aim.rs|a shot stops at the threshold|s/shot.power > threshold) as u32/shot.power >= threshold) as u32/
+aim.rs|a shot goes through people|s/(!is_somebody \&\& shot.power > threshold)/(shot.power > threshold)/
+aim.rs|the range of a stop is not kept|s/^    shot.distance = range;/    shot.distance = shot.distance.max(range);/
+aim.rs|people are friends|s/if game.is(Ask::IsEnemy) {/if !game.is(Ask::IsEnemy) {/
+aim.rs|misses by more|s/const ASIDE: f32 = PI_DIV_8 \* 0.125;/const ASIDE: f32 = PI_DIV_8 * 0.126;/
+aim.rs|looks to the right first|s/\[yaw - ASIDE, yaw + ASIDE\]/[yaw + ASIDE, yaw - ASIDE]/
+aim.rs|an enemy to the left counts|s/game.act(Ask::SetCanKillEnemy, found \& ENEMY);/game.act(Ask::SetCanKillEnemy, now \& ENEMY);/
+aim.rs|a friend below does not end it|s/if found \& MEMBER != 0 {/if found == MEMBER {/
+aim.rs|shoots without the extension|s/ + g_ai_fire_range_extension.get() < position/ < position/
+aim.rs|shoots at any height|s/(position.y - enemy.y).abs() > /(position.y - enemy.y) > /
+aim.rs|shoots at a wall|s/reach < g_ai_fire_min_dist.get()/reach < 0.0/
+aim.rs|shoots a millisecond less|s/now <= seen.wrapping_add/now < seen.wrapping_add/
+aim.rs|shoots at who was never seen|s/seen != u32::MAX/seen != 77/
+aim.rs|a pistol is automatic|s/6 | 7 | 8 | 10)/5 | 6 | 7 | 8 | 10)/
+aim.rs|no sights while reloading|s/10 | 11 | 14..=18/10 | 11 | 18/
+aim.rs|sights while arriving|s/ || has_arrived)/)/
+aim.rs|a knife is thrown|s/(Line::Throw, false)/(Line::Eyes, false)/
+aim.rs|the dead shoot from the eyes|s/=> (Line::Weapon, false)/=> (Line::Eyes, false)/
+aim.rs|animated hands are ignored|s/is_animated: true, .. }/is_animated: true, .. } if false/
+aim.rs|crouching is walking|s/_ if stance.is_crouching || stance.stands_still/_ if stance.stands_still/
+aim.rs|nobody is a sniper|s/by.is_sniper/false/
+aim.rs|misses more narrowly|s/rand_f_range(2.0, 5.0)/rand_f_range(2.0, 4.5)/
+aim.rs|one try less|s/(0..6).map/(0..5).map/
+aim.rs|misses to a place out of reach|s/can_reach(place))/!can_reach(place))/
+aim.rs|binoculars show a wound|s/matches!(animation_slot, 1..=3)/matches!(animation_slot, 1..=4)/
+aim.rs|a wound shows in smart cover|s/ \&\& !stance.is_in_smart_cover//
+aim.rs|cries while retreating|s/17..=19 | 21..=26/17..=26/
+aim.rs|does not cry in low cover|s/ | 45 | 46)/ | 46)/
+../stalkers/looks.rs|reset: the bones keep their part|s/^        self.factors.set(FREE);//
+../stalkers/looks.rs|reset: stays closed|/pub fn reset/,/^    }/s/^        self.enabled.set(true);//
+../stalkers/looks.rs|reset: goes on turning in place|/pub fn reset/,/^    }/s/^        self.turning_in_place.set(false);//
+../stalkers/looks.rs|set: begins the same again|s/if !is_same {/if true {/
+../stalkers/looks.rs|set: one of several is enough|s/matches!(self.chances.borrow()\[..\], \[ref only\] if/matches!(self.chances.borrow()[..], [ref only, ..] if/
+../stalkers/looks.rs|same: whatever the torso does|s/let same_torso = .*;/let same_torso = true;/
+../stalkers/looks.rs|same: any place|s/same_torso \&\& self.vector.similar(other.vector, EPS_L)/same_torso/
+../stalkers/looks.rs|same: any object|s/same_torso \&\& self.object == other.object/same_torso/
+../stalkers/looks.rs|same: whatever the path|s/same_torso \&\& self.minds_path == other.minds_path/same_torso/
+../stalkers/looks.rs|same: goes on looking out of cover|s/sort::COVER_LOOK_OVER => false,/sort::COVER_LOOK_OVER => true,/
+../stalkers/looks.rs|add: the last is the first|s/^        if chances.is_empty() {/        if true {/
+../stalkers/looks.rs|add: keeps to the old one|/pub fn add(/,/^    }/s/^        self.is_settled.set(false);//
+../stalkers/looks.rs|forget: goes on looking at it|s/Look { sort: sort::DIRECTION, object: 0, vector, ..look }/look/
+../stalkers/looks.rs|directly: forget: anything|s/look.object != 0 \&\& fields.id(look.object) == id/look.object != 0/
+../stalkers/looks.rs|forget: looks where the head is now|s/Vec3::from_hp(-head.target.yaw, head.target.pitch)/Vec3::from_hp(-head.current.yaw, head.current.pitch)/
+../stalkers/looks.rs|choose: again all the time|s/if self.is_settled.replace(true) \&\& !is_over {/if self.is_settled.replace(true) \&\& false {/
+../stalkers/looks.rs|choose: never again|s/if self.is_settled.replace(true) \&\& !is_over {/if self.is_settled.replace(true) {/
+../stalkers/looks.rs|choose: a moment later|s/w.0.now >= chance.lasts/w.0.now >= chance.lasts.saturating_add(40)/
+../stalkers/looks.rs|choose: the same one again|s/filter(|c| c.id != current)/filter(|_| true)/
+../stalkers/looks.rs|choose: all weigh the same|s/fold(0.0, |sum: f32, (_, weight)| sum + weight)/fold(0.0, |sum: f32, _| sum + 1.0)/
+../stalkers/looks.rs|choose: takes the first|s/if sum > chosen {/if true {/
+../stalkers/looks.rs|choose: draws even for one|s/if self.chances.borrow().len() == 1 {/if false {/
+../stalkers/looks.rs|begin: goes on where it was|s/chance.over = LookOver { state: 2, since: now, time: 3500, cover_yaw }/chance.over = LookOver { state: 2, time: 3500, cover_yaw, ..chance.over }/
+../stalkers/looks.rs|begin: has seen the enemy already|s/chance.fire = FireLook { state: 0, holder, enemy, ..chance.fire }/chance.fire = FireLook { state: 1, holder, enemy, ..chance.fire }/
+../stalkers/looks.rs|begin: remembers another enemy|s/(chance.fire.switched, chance.fire.has_switched_back) = (now, 0)/chance.fire.switched = 0/
+../stalkers/looks.rs|direction: upside down|s/w.turn_head(-h, -p);/w.turn_head(-h, p);/
+../stalkers/looks.rs|search: keeps the torso|s/chance.look.uses_torso = false/()/
+../stalkers/looks.rs|search: with the torso|s/look_for_cover(&Look { uses_torso: false, ..look }, w);/look_for_cover(\&look, w);/
+../stalkers/looks.rs|search: looks further down|s/target.yaw, PI_DIV_4);/target.yaw, PI_DIV_8);/
+../stalkers/looks.rs|animation: the body stays|s/if w.is(Ask::IsMoved) {$/if false {/
+../stalkers/looks.rs|animation: the body turns on|s/^                    gaze.body.target = gaze.body.current;//
+../stalkers/looks.rs|animation: the head goes with the target|s/gaze.head.target = gaze.body.current;/gaze.head.target = gaze.body.target;/
+../stalkers/looks.rs|look out: aside forgets the pitch|s/w.turn_head(f32::from_bits(a), w.head().get().target.pitch)/w.turn_head(f32::from_bits(a), 0.0)/
+../stalkers/looks.rs|follow: whoever is out of view|s/if w.ask(Ask::IsInView, object as u64, 0) == 0 {/if false {/
+../stalkers/looks.rs|follow: never the visible point|s/let now = if at_visible_point {/let now = if false {/
+../stalkers/looks.rs|follow: does not turn there|s/^        look_at(then, w.eye(), look.uses_torso, w);//
+../stalkers/looks.rs|follow: forgets where that was|s/^        self.set_vector(id, then);//
+../stalkers/looks.rs|update: with closed eyes|/pub fn update/,/^    }/s/if !self.enabled.get() {/if false {/
+../stalkers/looks.rs|directly: update: turns in place while walking|s/if !is_zero(w.journey().speed(), EPS_S) {/if false {/
+../stalkers/looks.rs|update: begins only once|s/if self.previous.get() != current {/if false {/
+../stalkers/looks.rs|update: begins every time|s/if self.previous.get() != current {/if true {/
+../stalkers/looks.rs|turn: looks out at full speed|s/some_and(is_looking_over) { LOOK_OVER_SPEED }/some_and(is_looking_over) { gaze.head.speed }/
+../stalkers/looks.rs|turn: slow from the first look|s/ \&\& c.over.state != 2;/;/
+../stalkers/looks.rs|turn: turns the bones with closed eyes|/pub fn turn(/,/^    }/s/if self.enabled.get() {/if true {/
+../stalkers/looks.rs|turn: nothing goes on|s/^            self.on_frame(self.current.get(), w);//
+../stalkers/looks.rs|turn: turns the whole body in an animation|s/if is_moved || w.is(Ask::IsHeld) {/if w.is(Ask::IsHeld) {/
+../stalkers/looks.rs|turn: turns him in a car|s/if is_moved || w.is(Ask::IsHeld) {/if is_moved {/
+../stalkers/looks.rs|turn: the other way around|s/let h = -w.body().get().current.yaw;/let h = w.body().get().current.yaw;/
+../stalkers/looks.rs|bones: spine and head change places|s/self.set_bones(\[spine, shoulders, head\]);/self.set_bones([head, shoulders, spine]);/
+../stalkers/looks.rs|bones: do not remember their part|s/^            self.factors.set(bend.factors);//
+../stalkers/looks.rs|bones: aims in an animation|s/if look.sort == sort::ANIMATION_DIRECTION || (/if (/
+../stalkers/looks.rs|bones: the head needs a weapon|s/(with == AIM_WITH_WEAPON \&\& !w.is(Ask::HasWeapon))/!w.is(Ask::HasWeapon)/
+../stalkers/looks.rs|bones: at once|s/if at_once {/if true {/
+../stalkers/looks.rs|bones: never at once|s/if at_once {/if false {/
+../stalkers/looks.rs|bones: without an animation that moves him|s/} else if !w.is(Ask::HasMover) {/} else if false {/
+../stalkers/looks.rs|bones: slower into another animation|s/^            0.1$/            0.2/
+../stalkers/looks.rs|bones: aim at the end of the animation|s/at_start: self.aims_at_start.get().into()/at_start: 0/
+../stalkers/looks.rs|aims at an object as at a place|/pub fn aiming_position/,/^    }/s/if look.sort == sort::OBJECT {/if false {/
+../stalkers/looks.rs|enable: bones stay|/pub fn enable/,/^    }/s/^        self.set_bones(.*);//
+../stalkers/looks.rs|enable: also without an animation|s/ || !w.is(Ask::HasMover) {/ {/
+../stalkers/looks.rs|enable: keeps the roll|s/= (-angles.x, -angles.y, 0.0);/= (-angles.x, -angles.y, angles.z);/
+../stalkers/looks.rs|enable: the head turns after|s/(gaze.head.current, gaze.head.target) = (gaze.body.current, gaze.body.current);/gaze.head.target = gaze.body.current;/
+../stalkers/looks.rs|object: the player is taller|s/target.y -= 0.9;/target.y -= 0.8;/
+../stalkers/looks.rs|object: not through his eyes|s/if kind \& kind::FIRST_EYE != 0 { Ask::FirstEye } else { Ask::Head }/Ask::Head/
+../stalkers/looks.rs|object: the player is not measured|s/^        w.ask(Ask::Measure, 0, 0);$//
+../stalkers/looks.rs|object: from his eyes|s/^        eye.y = w.place(Ask::Center, 0).y;//
+../stalkers/looks.rs|object: up and down as well|s/if look.stays_level {/if false {/
+../stalkers/looks.rs|object: the dead stand|s/kind \& kind::ENTITY == 0 || kind \& kind::ALIVE != 0/true/
+../stalkers/looks.rs|object: things lie|s/kind \& kind::ENTITY == 0 || kind \& kind::ALIVE != 0/kind \& kind::ALIVE != 0/
+../stalkers/looks.rs|where to aim: not at the bone|s/if let Some(bone) = w.find(Ask::AimBone, object) {/if let (Some(bone), false) = (w.find(Ask::AimBone, object), true) {/
+../stalkers/looks.rs|where to aim: at the head of the dead|s/if is(kind::ALIVE) \&\& is(kind::ACTOR/if is(kind::ACTOR/
+../stalkers/looks.rs|where to aim: not at the eyes|s/if is(kind::ACTOR) \&\& is(kind::FIRST_EYE) { Ask::ActiveEye } else { Ask::Head }/Ask::Head/
+../stalkers/looks.rs|where to aim: the player is not measured|s/^        w.ask(Ask::Measure, object as u64, 0);//
+../stalkers/looks.rs|where to aim: nobody is measured|s/if is(kind::ACTOR) \&\& is(kind::AIMED_AT_CENTER) {/if false {/
+../stalkers/looks.rs|directly: way: only the last places|s/if let Some(\[from, to\]) = w.way() {/if let (Some([from, to]), false) = (w.way(), true) {/
+../stalkers/looks.rs|directly: way: a short one of the last places|s/sight::direction(from.place, to.place, true)/sight::direction(from.place, to.place, false)/
+../stalkers/looks.rs|cover: turns less|s/let mut max_turn = PI_DIV_4;/let mut max_turn = PI_DIV_8;/
+../stalkers/looks.rs|cover: not with the torso|s/^        max_turn = PI;//
+../stalkers/looks.rs|directly: cover: also without a path|s/if w.journey().smooth().points().is_empty() {/if false {/
+../stalkers/looks.rs|cover: does not look ahead first|/^fn look_for_cover/,/^}/s/^        look_ahead(w);//
+../stalkers/looks.rs|cover: sees twice as wide|s|/ 180.0 \* PI / 2.0;|/ 180.0 * PI;|
+../stalkers/looks.rs|cover: never minds the path|s/if look.minds_path {/if false {/
+../stalkers/looks.rs|directly: cover: the next place is this one|s/let cell = next.filter(|_| place != 0).unwrap_or(w.0.cell);/let cell = w.0.cell;/
+../stalkers/looks.rs|directly: cover: the other direction|s/cover_square(-f32::from_bits(yaw)/cover_square(f32::from_bits(yaw)/
+../stalkers/looks.rs|cover: keeps the pitch|s/^    w.turn_head(yaw, 0.0);/    w.turn_head(yaw, w.head().get().target.pitch);/
+stalkers/fighter.rs|shoots: forgets that he hits an enemy|s/view.can_kill_enemy.get() || hit & 1 != 0/hit \& 1 != 0/
+stalkers/fighter.rs|shoots: forgets that he hits a friend|s/view.can_kill_member.get() || hit & 2 != 0/hit \& 2 != 0/
+stalkers/fighter.rs|shoots: friend is enemy|s/hit & 2 != 0/hit \& 1 != 0/
+stalkers/fighter.rs|shoots: the last one counts for how far|s/if view.reach.get() < far {/if true {/
+stalkers/fighter.rs|shoots: says nothing|s/^        view.can_kill_enemy.get() as u32 | (view.can_kill_member.get() as u32) << 1$/        0/
+stalkers/fighter.rs|looks: again in the same frame|s/self.looked.get() == frame || host.ask/host.ask/
+stalkers/fighter.rs|looks: without a weapon|s/ || host.ask(Ask::IsArmed, 0, 0) == 0 {/ {/
+stalkers/fighter.rs|looks: remembers the friend|/fn look_whom/,/^    }/s/view.can_kill_member.set(false);//
+stalkers/fighter.rs|looks: remembers how far|/fn look_whom/,/^    }/s/view.reach.set(0.0);//
+stalkers/fighter.rs|looks: does not take back an enemy|s/^                view.can_kill_enemy.set(a != 0);$//
+stalkers/fighter.rs|looks: only straight ahead|s/Vec3::from_hp(f32::from_bits(a), f32::from_bits(b))/way/
+stalkers/shots.rs|the middle of the enemy is his place|s/known.y - (now.object_place.position.y - place.y)/known.y/
+stalkers/shots.rs|he shoots where he remembers somebody whom he sees|/fn known_place(/,/^    }$/{s/if self.sees(who)/if false/}
+stalkers/shots.rs|he always knows where the enemy is|/fn known_place(/,/^    }$/{s/if self.sees(who)/if true/}
+stalkers/himself.rs|the dead remember where the enemy is|/fn recall(/,/^    }$/{s/filter(|_| self.game().is(MindAsk::IsAlive, mind.own))/filter(|_| true)/}
+stalkers/shots.rs|he looks just as far as the enemy is|s/distance_to(self.own_place()) + 1.0/distance_to(self.own_place()) + 0.0/
+stalkers/shots.rs|he never looks further than usual|s/USUAL_RANGE.max(/USUAL_RANGE.min(/
+stalkers/shots.rs|whom he saw lately he sees|s/sees(enemy, true, /sees(enemy, false, /
+stalkers/shots.rs|he never saw the enemy|s/|| self.last_seen(enemy),/|| u32::MAX,/
+stalkers/shots.rs|whoever walks stands still|s/get() == WAITS/get() != WAITS/
+stalkers/shots.rs|whoever crouches stands|s/get() != STANDS/get() == STANDS/
+stalkers/shots.rs|who goes into a smart cover is not in it|s/ || self.visit().is_entering.get()//
+stalkers/shots.rs|who is in a smart cover is not|s/now.cover().is_some() || //
+../stalkers/looks.rs|directly: the path is one point further|s/let at = way.at() as usize;/let at = way.at() as usize + 1;/
+../stalkers/looks.rs|directly: any place beside him will do|s/level.valid(next) \&\& level.inside(next, to)/level.valid(next)/
+../stalkers/looks.rs|directly: the low cover counts|s/to_both_sides, cell, true)/to_both_sides, cell, false)/
+../stalkers/looks.rs|directly: the clock of the server does not matter|s/.time.wrapping_add(w.0.server_ahead)/.time/
+../stalkers/looks.rs|directly: scripts have no say in how he aims|s/if value < 0.0 { otherwise } else { value }/otherwise/
+../stalkers/looks.rs|directly: the console has no say in how he aims|s/if value < 0.0 { otherwise } else { value }/value/
+../stalkers/looks.rs|directly: the first places, not the last|s/let \[.., from, to\] = moments.all()/let [from, to, ..] = moments.all()/
+../stalkers/looks.rs|directly: nothing is where it is but he himself|s/place(if object == 0 { self.0.own } else { object })/place(self.0.own)/
+../npc_memory/mod.rs|directly: the oldest place is the last|s/self.all().iter().rev().nth/self.all().iter().nth/
+aim.rs|settings: how high does not count|s/ > g_ai_fire_max_height_diff.get()/ > 2.0/
+aim.rs|settings: how close does not count|s/reach < g_ai_fire_min_dist.get()/reach < 2.5/
+aim.rs|settings: how far past does not count|s/reach + g_ai_fire_range_extension.get()/reach + 2.5/
+aim.rs|settings: how long ago does not count|s/wrapping_add(g_ai_fire_make_sense_interval.get())/wrapping_add(10000)/
+../stalkers/fighter.rs|settings: misses from another side|s/Vec2 { x: place.x, y: place.z }/Vec2 { x: place.z, y: place.x }/

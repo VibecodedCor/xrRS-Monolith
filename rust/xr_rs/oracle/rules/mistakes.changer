@@ -1,0 +1,3 @@
+changers.rs|nothing|
+changers.rs|does not stand where it is|s/zone.transform_tiny(center)/center/
+changers.rs|does not turn|s/zone.transform_tiny(center)/zone.c.add(center)/

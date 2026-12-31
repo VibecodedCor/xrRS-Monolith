@@ -1,0 +1,28 @@
+graphics/animation/walk.rs|matrix for drawing before the callback|s/^            if b != next {$/            if true {/;s/^                self.finish(skeleton, next);$//
+graphics/animation/walk.rs|matrix for drawing after the callback forgotten|s/^                self.finish(skeleton, next);$//
+graphics/animation/walk.rs|matrix for drawing with the wrong bone|s/skeleton.to_bone()\[bone as usize\]/skeleton.to_bone()[0]/
+graphics/animation/walk.rs|callback overlooked|s/if let Some(call) = Instance::calls(b) {/if let Some(call) = Instance::calls(b).filter(|_| next % 7 != 0) {/
+graphics/animation/walk.rs|callback called although it is not to be|s/callback.filter(|_| !without_calls)/callback/
+graphics/animation/walk.rs|bone of the callback calculated all the same|s/if (\*gathered.as_ptr()).overwritten >> i \& 1 != 0 {/if false {/
+graphics/animation/walk.rs|model without motions: bone of the callback calculated all the same|s/(!Instance::is_overwritten(to)).then/true.then/
+graphics/animation/walk.rs|first bone does not hang on what it is given|s/let above = if from + i == 0 { parent }/let above = if false { parent }/
+graphics/animation/walk.rs|first of a stretch taken for the first of all|s/if from + i == 0 { parent }/if i == 0 { parent }/
+graphics/animation/walk.rs|hidden bone moves|s/let visible = (\*self.body).is_seen(n);/let visible = true;/
+graphics/animation/walk.rs|hidden bone turns with its parent|s/(\*to).transform.c = (\*above).c;/(*to).transform = *above;/
+graphics/animation/walk.rs|second matrix not written|s/^    rows.store(&mut (\*to).hidden);$//
+graphics/animation/walk.rs|model without motions: not in its place|s/^\( *(!Instance.*\)&skeleton.bind()\[n\]/\1\&skeleton.to_bone()[n]/
+graphics/animation/walk.rs|only the first motion|s/for &blend in list.as_slice() {/for \&blend in list.as_slice().iter().take(1) {/
+graphics/animation/walk.rs|motions of a bone given to the next|s/^                start = end;$/                start = end.saturating_sub(1);/
+graphics/animation/walk.rs|added channel taken for the first|s/if p.channel == 0 {/if true {/
+graphics/animation/walk.rs|last channel left out|s/if channel > last {/if channel >= last.max(1) {/
+graphics/animation/walk.rs|channels thrown together|s/if p.channel as usize != channel {/if false {/
+graphics/animation/walk.rs|first key of an added motion not taken off|s/if ADDED\[channel\] {/if false {/
+graphics/animation/walk.rs|strengths forgotten|s/amounts\[count\].write(p.amount);/amounts[count].write(1.0);/
+graphics/animation/walk.rs|alone: all channels|s/bone, channels, |p| {/bone, u8::MAX, |p| {/
+graphics/animation/walk.rs|alone: only the bone itself|s/while last != root {/while false {/
+graphics/animation/walk.rs|alone: made by the callback, and calculated all the same|s/if without_calls || (\*to).overwrite == 0 {/if true {/
+graphics/animation/walk.rs|alone: hidden bone moves|s/above, (\*self.body).is_seen(bone));/above, true);/
+graphics/animation/walk.rs|alone: not in its place|s/^\( *WideRows::of(&\*above).*\)&skeleton.bind()\[bone\]/\1\&skeleton.to_bone()[bone]/
+graphics/animation/moves.rs|motion of the wrong file|s/((id >> 16) as usize,/(0usize,/
+graphics/animation/moves.rs|motion number ignored|s/of_bone.first.wrapping_add(usize::from(number))/of_bone.first/
+graphics/animation/moves.rs|motion of the wrong bone|s/file \* self.bones + bone)/file * self.bones)/

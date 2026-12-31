@@ -1,0 +1,14 @@
+#include "common.h"
+
+// What the screen shows for some light, from none to 8, the darkest close together: `shown` in the engine's rays.hlsl reads it.
+// Mirrors show things that are not on the screen, and these should look as if they were. So each set of shaders is asked for its own curve.
+Texture2D s_rays_exposure;
+
+float4 main(p_screen input) : SV_Target
+{
+	const float at = floor(input.hpos.x) / 63;
+	const float light = at * at * 8;
+	float4 low, high;
+	tonemap(low, high, pow(light, 1 / 2.2).xxx, s_rays_exposure.Load(int3(0, 0, 0)).x);
+	return float4(saturate(low.rgb), 1);
+}

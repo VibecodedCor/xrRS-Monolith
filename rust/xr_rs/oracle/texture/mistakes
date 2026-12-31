@@ -1,0 +1,31 @@
+graphics/texture.rs|empty chunks count|s/is_some_and(|found| found.size != 0)/is_some()/
+graphics/texture.rs|type chunk may be missing|s/if !chunk(r, TYPE) || /if (!chunk(r, TYPE) \&\& false) || /
+graphics/texture.rs|parameters may be missing|s/ || !chunk(r, PARAMS) {/ { return Read::Damaged; } if !chunk(r, PARAMS) \&\& false {/
+graphics/texture.rs|parameters: flags before the format|s/^    r.any_u32(); \/\/ the format$//
+graphics/texture.rs|normal maps not described|s/\[IMAGE, TERRAIN, NORMAL_MAP\]/[IMAGE, TERRAIN]/
+graphics/texture.rs|terrain not described|s/\[IMAGE, TERRAIN, NORMAL_MAP\]/[IMAGE, NORMAL_MAP]/
+graphics/texture.rs|bump maps described|s/\[IMAGE, TERRAIN, NORMAL_MAP\]/[IMAGE, 2, TERRAIN, NORMAL_MAP]/
+graphics/texture.rs|detail for colour and bumps swapped|s/const DIFFUSE_DETAIL: u32 = 1 << 23/const DIFFUSE_DETAIL: u32 = 1 << 26/;s/const BUMP_DETAIL: u32 = 1 << 26/const BUMP_DETAIL: u32 = 1 << 23/
+graphics/texture.rs|detail without a name|s/(!name.is_empty() \&\& usage != 0)/(usage != 0)/
+graphics/texture.rs|material: 0 if missing|s/(mut material, mut weight) = (1, 0.0)/(mut material, mut weight) = (0, 0.0)/
+graphics/texture.rs|material: weight of the last one too|s/if material < 4 {/if material < 5 {/
+graphics/texture.rs|bump name without bumps|s/bump.filter(|_| mode == USE || mode == USE_PARALLAX)/bump/
+graphics/texture.rs|no bumps with parallax|s/mode == USE || mode == USE_PARALLAX/mode == USE/
+graphics/texture.rs|steep for all bumps|s/steep: mode == USE_PARALLAX/steep: mode >= USE/
+graphics/texture.rs|name of the normal map not looked for|s/^    chunk(r, NORMAL_MAP_NAME);$//
+graphics/texture.rs|repaired sizes not in the log|s/for fix in reader.thm_fixes() {/for fix in reader.thm_fixes().iter().take(0) {/
+graphics/texture.rs|ending: only in small letters|s/name\[dot + 1..\].eq_ignore_ascii_case(e)/name[dot + 1..] == **e/
+graphics/texture.rs|ending: at the first dot|s/rposition(|\&c| c == b'.')/position(|\&c| c == b'.')/
+graphics/texture.rs|ending: any|s/Some(dot) if ENDINGS.iter().any(|e| .*) =>/Some(dot) if !ENDINGS.is_empty() =>/
+graphics/texture.rs|ending: gif forgotten|s/const ENDINGS: \[&\[u8\]; 7\]/const ENDINGS: [\&[u8]; 6]/;s/, b"gif"//
+graphics/texture.rs|bump mode: only in small letters|s/text.eq_ignore_ascii_case(name).then_some/(text == name).then_some/
+graphics/texture.rs|bump mode: none if unknown|s/bump_mode(text(b"bump_mode").unwrap_or(b"none")) else {/bump_mode(text(b"bump_mode").unwrap_or(b"none")).or(Some(BumpMode::None)) else {/
+graphics/texture.rs|bump name: ending stays|s/=> without_ending(configured).to_vec()/=> configured.to_vec()/
+graphics/texture.rs|bump name: made without the texture's name|s/\[name, b"_bump"\]/[\&b""[..], b"_bump"]/
+graphics/texture.rs|a .thm wins over an .ltx|s/if new.0.contains_key(\&name) {/if false {/
+graphics/texture.rs|the folder of the level first|s/\[c"$game_textures\$", c"$level\$"\]/[c"$level$", c"$game_textures$"]/
+graphics/texture.rs|bump name: one letter longer|s/LONGEST: usize = 519/LONGEST: usize = 520/
+graphics/texture.rs|unknown textures have no bumps|s/map_or(c"".as_ptr(), /map_or(null(), /
+graphics/texture.rs|material: unknown is 0|s/map_or(1.0, /map_or(0.0, /
+graphics/texture.rs|those of before stay|s/        self.textures.clear();$//
+graphics/texture.rs|steep: any bumps|s/bump, mode == BumpMode::Parallax)/bump, mode != BumpMode::None)/

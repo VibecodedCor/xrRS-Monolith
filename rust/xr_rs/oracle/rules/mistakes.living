@@ -1,0 +1,51 @@
+mod.rs|undamaged copy|
+living.rs|past: one moment is enough|s/list.len() < 2 ||/list.len() < 1 ||/
+living.rs|past: at the last moment|s/now > last.time/now >= last.time/
+living.rs|past: the first pair counts|s/b.time).last()/b.time).next()/
+living.rs|past: not at the end of a pair|s/now <= b.time/now < b.time/
+living.rs|past: no time between|s/as f32 \/ whole as f32 } else { 1.0 }/as f32 \/ whole as f32 } else { 0.0 }/
+living.rs|past: angle of the body|s/state.yaw = angle::lerp(a.yaw, b.yaw, share);/state.yaw = a.yaw + (b.yaw - a.yaw) * share;/
+living.rs|past: angle of the model|s/state.model_yaw = angle::lerp(a.model_yaw, b.model_yaw, share);/state.model_yaw = a.model_yaw + (b.model_yaw - a.model_yaw) * share;/
+living.rs|past: pitch stays|s/state.pitch = angle::lerp(a.pitch, b.pitch, share);//
+living.rs|past: place stays|s/state.place = a.place.lerp(b.place, share);//
+living.rs|past: health of the other|s/a.health \* (1.0 - share) + b.health \* share/a.health * share + b.health * (1.0 - share)/
+living.rs|stand: other place|s/        form.c = moment.place;//
+living.rs|stand: always turned|s/let does_turn = self.turns.get();/let does_turn = true;/
+living.rs|stand: pitch the other way|s/from_hpb(0.0, -moment.pitch, 0.0)/from_hpb(0.0, moment.pitch, 0.0)/
+living.rs|eyes: vehicle does not count|s/match ahead {/match ahead.filter(|_| false) {/
+living.rs|eyes: not shaken in a vehicle|s/ahead.h() + shift_yaw/ahead.h()/
+living.rs|eyes: not shaken|s/-yaw + shift_yaw/-yaw/
+living.rs|eyes: not shifted|s/.c.add(self.eye_shift.get())/.c/
+living.rs|eyes: bone without the body|s/form.mul_43(bone).c/bone.c/
+living.rs|sight: beyond its range|s/(min(self.far_plane_factor \* far_plane, eye_range) \/ eye_range)/(self.far_plane_factor * far_plane \/ eye_range)/
+living.rs|sight: no fog|s/(1.0 + self.fog_factor \* fog)/1.0/
+living.rs|sight: weather does not count|s/self.far_plane_factor \* far_plane/far_plane/
+living.rs|view: other near plane|s/1.0, 0.1, range/1.0, 0.2, range/
+living.rs|view: angle not in radians|s/deg2rad(fov)/fov/
+living.rs|facing: other way|s/heading * -1.0/heading/
+living.rs|facing: stands as before|s/self.stands.set(Moment { model_yaw: yaw, pitch, ..self.stands.get() });//
+living.rs|past: forgets too early|s/list\[1\].time < before/list[0].time < before/
+living.rs|past: forgets all but one|s/list.len() > 2/list.len() > 1/
+living.rs|drawn: however long ago|s/.min(Self::LONG_AGO)//
+living.rs|begins: eyes still shaken|s/self.eye_shift.set(Vec3::ZERO);//
+living.rs|begins: goes on looking|s/self.eye_stage.set(0);//
+living.rs|critical: those who have none|s/if self.limit < 0.0 {/if self.limit < -2.0 {/
+living.rs|critical: no recovery|s/power - self.recovery \* seconds/power/
+living.rs|critical: recovery before the first hit|s/if hurt.last_hit != 0 {/if true {/
+living.rs|critical: not limited|s/clamp(hurt.sum + (power - self.recovery \* seconds), 0.0, self.limit)/hurt.sum + (power - self.recovery * seconds)/
+living.rs|critical: at the limit|s/!(hurt.sum < self.limit)/hurt.sum > self.limit/
+living.rs|critical: sum stays|s/if is_too_much { Hurt::default() } else { hurt }/hurt/
+living.rs|critical: any bone|s/let Some(\&wound) = self.parts.get(\&bone) else { return false };/let wound = self.parts.get(\&bone).copied().unwrap_or(0);/
+living.rs|critical: not shown|s/        self.wound.set(wound);//
+living.rs|killers: only the first|s/(0..item_count(killers))/(0..item_count(killers).min(1))/
+living.rs|sight: other plane without a line|s/c"far_plane_factor").unwrap_or(1.0)/c"far_plane_factor").unwrap_or(0.9)/
+living.rs|sight: other fog without a line|s/c"fog_density_factor").unwrap_or(0.05)/c"fog_density_factor").unwrap_or(0.06)/
+living.rs|panic: never as usual|s/self.usual_panic = self.panic;//
+living.rs|begins: still wounded|s/        self.hurt.set(Hurt::default());//
+living.rs|begins: bones although it has no wounds|s/if !(self.limit >= 0.0) {/if false {/
+living.rs|begins: the last part has the bone|s/_ = parts.entry(bone).or_insert(wound)/_ = parts.insert(bone, wound)/
+living.rs|begins: forgets the bones of before|s/let parts = \&mut self.parts;/&parts.clear();/
+living.rs|begins: people have wounds of mutants|s/FIRST_WOUND_OF_PERSON: u32 = 4/FIRST_WOUND_OF_PERSON: u32 = 0/
+living.rs|begins: left is right|s/c"hand_left", c"hand_right"/c"hand_right", c"hand_left"/
+living.rs|begins: a mutant without an animation has the wound|s/if let Some(motion) = from.ask_text(motion, false) {/if let Some(motion) = from.ask_text(motion, false).or(Some(c"")) {/
+living.rs|begins: moves as before|s/self.motions\[i\] = motion.to_owned();//

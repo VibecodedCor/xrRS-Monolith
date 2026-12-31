@@ -1,0 +1,42 @@
+graphics/animation.rs|turn: wrong scale|s|1.0 / 32767.0;|1.0 / 32768.0;|
+graphics/animation.rs|turn: a fixed one still mixed|s/let q = if self.turn_fixed {/let q = if false {/
+graphics/animation.rs|turn: not clamped|s/clamp(delta, 0.0, 1.0))/delta)/
+graphics/animation.rs|place: clamped|s/self.place(i2)?, delta)/self.place(i2)?, clamp(delta, 0.0, 1.0))/
+graphics/animation.rs|place: start forgotten|s/Some(_mm_add_ps(_mm_mul_ps(v, load3(&self.size_t)), init))/Some(_mm_mul_ps(v, load3(\&self.size_t)))/
+graphics/animation.rs|last key not mixed with the first|s/if i1 + 1 == count || frame == u32::MAX { 0 }/if i1 + 1 == count { i1 }/
+graphics/animation.rs|time before the start: next key is not the first|s/ || frame == u32::MAX { 0 }/ { 0 }/
+graphics/animation.rs|time after the end: stays on the last key|s/frame.checked_rem(count)?/count.checked_sub(1)?/
+graphics/animation.rs|time cut instead of rounded down|s/i_floor(time) as u32/(time as i32) as u32/
+graphics/animation.rs|two motions: no limit for tiny weights|s/let w = if is_zero(ws, EPS_S)/let w = if ws == 0.0/
+graphics/animation.rs|many motions: in the order given|s/if w > amounts\[order\[0\]\]/if false/;s/while to > 0 \&\& w/while false \&\& w/
+graphics/animation.rs|many motions: equal weights the other way round|s/ w > amounts/ w >= amounts/
+graphics/animation.rs|many motions: weight clamped|s|{ amounts\[i\] / total };|{ clamp(amounts[i] / total, 0.0, 1.0) };|
+graphics/animation.rs|many motions: no limit for tiny weights|s/let d = if is_zero(total, EPS_S)/let d = if total == 0.0/
+graphics/animation.rs|channel: added instead of mixed|s/\[false, false, true, true\]/[false, true, true, true]/
+graphics/animation.rs|channel: added without taking the first key off|s/Some(Pose::load(&self.key().sub(&motion.first()?)))/motion.first().map(|_| self)/
+graphics/animation.rs|channel: sum of factors forgotten|s|factor / factor_sum|factor|
+graphics/animation.rs|channel: factor forgotten|s/mad(&key.key(), factor)/mad(\&key.key(), 1.0)/
+graphics/animation.rs|adding: turns the other way round|s/q: k.q.mul(self.q)/q: self.q.mul(k.q)/
+graphics/animation.rs|hidden bone moves|s/    if visible {/    if true {/
+graphics/animation.rs|hidden bone turns with its parent|s/(\*transform).c = parent.c;/*transform = *parent;/
+graphics/animation.rs|box: bones without size count|s/if is_zero(obb.halfsize.square_magnitude(), EPS_S) {/if false {/
+graphics/animation.rs|box: one corner twice|s/\[s.x, s.y, -s.z\],/[s.x, s.y, s.z],/
+graphics/animation.rs|time: loop goes to zero|s/(\*this).time_current -= (\*this).time_total - END_EPS;/(*this).time_current = 0.0;/
+graphics/animation.rs|time: backwards does not loop|s/(\*this).time_current += (\*this).time_total;//
+graphics/animation.rs|time: stops a frame late|s/(\*this).time_total - END_EPS;$/(*this).time_total;/
+graphics/animation.rs|strength: backwards in time ignored|s/if (\*this).stop_at_end != 0 {$/if false {/
+graphics/animation.rs|strength: no upper limit|s/(\*this).power, 0.0, (\*this).power);/(*this).power, 0.0, 1e9);/
+graphics/animation.rs|end: told twice|s/(\*this).stop_at_end_callback = 0;//
+graphics/animation.rs|end: change of the callback overlooked|s/^                (\*this).stop_at_end_callback = 0;$/                (*this).stop_at_end_callback = 0; (*this).speed = 1.0;/
+graphics/animation.rs|fading out: other speed|s/(\*this).falloff = 2.0;/(*this).falloff = 1.0;/
+graphics/animation.rs|fading out: gone one step late|s/let gone = (\*this).amount <= 0.0;/let gone = (*this).amount < -0.05;/
+graphics/animation.rs|effect: speed forgotten|s/(\*this).accrue \* (\*this).power \* (\*this).speed/(*this).accrue * (*this).power/
+graphics/animation.rs|effect: not free afterwards|s/(\*this).state = FREE_SLOT;//
+graphics/animation.rs|effect: keeps playing|s/^            (\*this).playing = 0;//
+graphics/animation.rs|turn: the long way round|s/if cosom < 0.0 { (-cosom, -1.0) }/if false { (-cosom, -1.0) }/
+graphics/animation.rs|turn: always straight on|s/if (1.0 - cosom) > EPS {/if false {/
+graphics/animation.rs|turn: sum in another order|s/_mm_add_ss(_mm_shuffle_ps::<3>(p, p), p)/_mm_add_ss(_mm_movehl_ps(p, p), p)/;s/_mm_shuffle_ps::<1>(p, p)), _mm_movehl_ps(p, p))/_mm_shuffle_ps::<1>(p, p)), _mm_shuffle_ps::<3>(p, p))/
+graphics/animation.rs|place: other form of the same sum|s/^    weighted(a, 1.0 - t, b, t)$/    unsafe { _mm_add_ps(a, _mm_mul_ps(_mm_sub_ps(b, a), _mm_set1_ps(t))) }/
+graphics/animation.rs|matrix: turned the other way|s/let less = _mm_mul_ps(two, _mm_sub_ps(a, b));/let less = _mm_mul_ps(two, _mm_add_ps(a, b));/
+graphics/animation.rs|matrix: additions in another order|s/_mm_add_ps(_mm_add_ps(_mm_mul_ps(i, x), _mm_mul_ps(j, y)), _mm_mul_ps(k, z))/_mm_add_ps(_mm_add_ps(_mm_mul_ps(i, x), _mm_mul_ps(k, z)), _mm_mul_ps(j, y))/
+graphics/animation.rs|matrix: last column not 0 0 0 1|s/_mm_setr_ps(0.0, 0.0, 0.0, 1.0),/_mm_setzero_ps(),/

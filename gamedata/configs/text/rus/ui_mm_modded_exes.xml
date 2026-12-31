@@ -12,6 +12,124 @@
 		<text>Монитор</text>
 	</string>
 
+	<string id="ui_mm_video_basic_upscaling_unavailable">
+		<text>DLSS и FSR здесь недоступны. Для них нужен мод Screen Space Shaders, а для DLSS также видеокарта NVIDIA RTX.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler">
+		<text>Масштабирование</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_desc">
+		<text>Игра рисуется в меньшем разрешении, а картинка увеличивается, что повышает частоту кадров. Для DLSS нужна видеокарта NVIDIA RTX, FSR работает на любой. При выборе MSAA отключается; если при запуске игры MSAA был включён, перезапустите игру один раз.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_resolution">
+		<text>Качество масштабирования</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_resolution_desc">
+		<text>Размер картинки до увеличения. Чем меньше доля, тем выше частота кадров и мягче картинка. Действует, только когда масштабирование включено.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_dlss_preset">
+		<text>Модель DLSS</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_dlss_preset_desc">
+		<text>Какую модель NVIDIA использует DLSS. При автоматическом выборе NVIDIA сама подбирает модель для каждого качества: DLSS 4.5 для двух режимов производительности, DLSS 4 для остальных. Модели M и L относятся к DLSS 4.5; L даёт лучшую картинку, но сильнее снижает скорость.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_sharp">
+		<text>Резкость масштабирования</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_sharp_desc">
+		<text>Насколько повышается резкость увеличенной картинки. 0 отключает. Действует, только когда масштабирование включено.</text>
+	</string>
+	<string id="ui_mm_video_advanced_ray_tracing_about">
+		<text>Трассировка лучей (экспериментально). Нужны видеокарта с DirectX Raytracing и отключённый MSAA. Если видеокарта не подходит, оба переключателя вернутся в положение «выкл.».</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_shadows">
+		<text>Тени от солнца трассировкой лучей</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_shadows_desc">
+		<text>Тени от солнца находятся лучами вместо карт теней, поэтому они чёткие у самого предмета и на любом расстоянии. Трава сохраняет прежние тени.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_ambient">
+		<text>Рассеянный свет трассировкой лучей</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_ambient_desc">
+		<text>Лучи определяют, сколько света неба попадает в каждое место и сколько отражают стены и земля. Комнаты и углы темнее, места у освещённых солнцем стен светлее.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_reflections">
+		<text>Отражения с трассировкой лучей</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_reflections_desc">
+		<text>Гладкие и мокрые поверхности отражают то, что вокруг, даже если этого нет на экране. Вода и стекло пока отражают как раньше.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_quality">
+		<text>Качество трассировки лучей</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_quality_desc">
+		<text>Сколько лучей ищут рассеянный свет. Низкое: один на два пикселя, среднее: один на пиксель, высокое: два. Чем больше, тем меньше шума и ниже частота кадров.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_bounce">
+		<text>Отражённый свет</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_bounce_desc">
+		<text>Сила света, отражённого поверхностями, при рассеянном свете трассировкой лучей. 0 отключает его и ускоряет игру.</text>
+	</string>
+	<string id="ui_mm_lst_rt_off">
+		<text>Выкл.</text>
+	</string>
+	<string id="ui_mm_lst_rt_on">
+		<text>Вкл.</text>
+	</string>
+	<string id="ui_mm_lst_rt_low">
+		<text>Низкое</text>
+	</string>
+	<string id="ui_mm_lst_rt_medium">
+		<text>Среднее</text>
+	</string>
+	<string id="ui_mm_lst_rt_high">
+		<text>Высокое</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_off">
+		<text>Выкл</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_dlss">
+		<text>NVIDIA DLSS</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_fsr">
+		<text>AMD FSR 3</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_native">
+		<text>DLAA / исходное (100%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_quality">
+		<text>Качество (67%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_balanced">
+		<text>Баланс (58%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_performance">
+		<text>Производительность (50%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_ultra_performance">
+		<text>Ультрапроизводительность (33%)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_default">
+		<text>Автоматически</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_m">
+		<text>DLSS 4.5, быстрее (M)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_l">
+		<text>DLSS 4.5, лучшая картинка (L)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_k">
+		<text>DLSS 4 (K)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_j">
+		<text>DLSS 4, меньше шлейфов (J)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_f">
+		<text>DLSS 3, устаревшая (F)</text>
+	</string>
+
 	<string id="ui_mm_video_weather_persistent_weather">
 		<text>Сохранение погоды</text>
 	</string>

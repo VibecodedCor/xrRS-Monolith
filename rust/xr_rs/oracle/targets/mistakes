@@ -1,0 +1,29 @@
+graphics/targets.rs|target: another name|s/c"\$user\$ssfx_rt_ssfx_taa_data"/c"$user$ssfx_taa_data"/
+graphics/targets.rs|target: as large as the screen|s/one(T::Dof, c"\$user\$dof", target/one(T::Dof, c"$user$dof", real/
+graphics/targets.rs|target: half instead of a quarter|s/one(T::BlurH4, c"\$user\$blur_h_4", part(4)/one(T::BlurH4, c"$user$blur_h_4", part(2)/
+graphics/targets.rs|target: in the wrong place|s/one(T::Blur8, /one(T::BlurH8, /
+graphics/targets.rs|target: without samples|s/all(T::Heat, c"\$user\$heat", Plain)/one(T::Heat, c"$user$heat", real, Plain)/
+graphics/targets.rs|target: no smaller ones|s/waves_samples) = if self.options.ssfx.is_24 { (\[256; 2\], SMALLER_ONES)/waves_samples) = if self.options.ssfx.is_24 { ([256; 2], 1)/
+graphics/targets.rs|target: compute shaders cannot write|s/target, colors, 1, true)/target, colors, 1, false)/
+graphics/targets.rs|target: HDR with too few colors|s/let shown = if self.options.dx11_hdr10 { Screen10 }/let shown = if self.options.dx11_hdr10 { Half4 }/
+graphics/targets.rs|target: shadows of AMD|s/{ DepthFloat } else/{ Depth } else/
+graphics/targets.rs|target: shadows of the sun too large|s/clamp(512, 4096)/clamp(512, 8192)/
+graphics/targets.rs|target: shadows of the sun too small|s/clamp(512, 4096)/clamp(256, 4096)/
+graphics/targets.rs|target: no size asked for|s/if wished > 0\. /if wished > 1. /
+graphics/targets.rs|target: icons always with samples|s/if self.icons_samples > 1 /if self.icons_samples > 0 /
+graphics/targets.rs|target: half depth|s/1 + self.options.ssao_half_data as u32/2 - self.options.ssao_half_data as u32/
+graphics/targets.rs|target: vendor|s/self.vendor == NVIDIA/self.vendor != NVIDIA/
+graphics/targets.rs|target: brightness swapped|s/luminance_0/luminance_1/
+graphics/targets.rs|shader: compute with less|s/self.ssao > 3/self.ssao > 2/
+graphics/targets.rs|shader: all samples|s/(true, true) => 1,/(true, true) => 2,/
+graphics/targets.rs|shader: next sample|s/first as u32 + i as u32, Some((effect, i))/first as u32 + i as u32, Some((effect, i + 1))/
+graphics/targets.rs|shader: numbers of a row|s/LampSpot0 = MoreShader::Sun0 as u32 + 24/LampSpot0 = MoreShader::Sun0 as u32 + 25/
+graphics/targets.rs|shader: without its picture|s/whole(M::LampSpot, E::LampSpot, c"r2\\\\accum_spot_s", Some(SPOT))/whole(M::LampSpot, E::LampSpot, c"r2\\\\accum_spot_s", None)/
+graphics/targets.rs|shader: another effect|s/(S::SssRain, E::SsfxRain/(S::SssRain, E::SsfxWater/
+graphics/targets.rs|shader: missing|/host.named(M::ScopeBorder/d
+graphics/targets.rs|shader: ice without its files|s/if self.options.ssfx.ice {/if self.options.ssfx.is_24 {/
+graphics/targets.rs|target: brightness is not cleared|s/host.card.clear_colours(target.is.colours, \[GRAY; 4\]);/let _ = target;/
+graphics/targets.rs|target: another gray|s/127.0 \/ 255.0/128.0 \/ 255.0/
+graphics/target.rs|target: a picture is not freed|s/\[is.colours, is.depth, is.surface, is.unordered\]/[is.colours, is.depth, is.unordered]/
+graphics/target.rs|target: the view of colours is not freed|s/\[is.colours, is.depth, is.surface, is.unordered\]/[is.depth, is.surface, is.unordered]/
+graphics/target.rs|target: the view for compute shaders is not freed|s/\[is.colours, is.depth, is.surface, is.unordered\]/[is.colours, is.depth, is.surface]/

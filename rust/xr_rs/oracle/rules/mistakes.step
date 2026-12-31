@@ -1,0 +1,36 @@
+steps.rs|nothing|
+steps.rs|speed does not matter|s/length \/ speed \/ rounds as f32/length \/ rounds as f32/
+steps.rs|one round|s/length \/ speed \/ rounds as f32/length \/ speed/
+steps.rs|the first round is the second|s/(round as i32 - 1) as f32/round as f32/
+steps.rs|all feet at once|s/before + round_time \* part/before/
+steps.rs|seconds for milliseconds|s/(1000.0 \* (before/(1.0 * (before/
+steps.rs|again and again|s/done_in != Some(round) \&\& at <= now/at <= now/
+steps.rs|once and never again|s/done_in != Some(round) \&\& at <= now/done_in.is_none() \&\& at <= now/
+steps.rs|a millisecond too late|s/at <= now/at < now/
+steps.rs|a round too many|s/if round >= rounds {/if false {/
+steps.rs|stays in the first round|s/if round >= rounds {/if true {/
+steps.rs|rounds from 0|s/1u8.wrapping_add(part)/part/
+steps.rs|does not start again|s/!stops_at_end \&\& end < now/false/
+steps.rs|starts again after the end|s/!stops_at_end \&\& end < now/end < now/
+steps.rs|starts again a millisecond too soon|s/end < now)/end <= now)/
+steps.rs|starts again now|s/then_some(end)/then_some(now)/
+steps.rs|heard from everywhere|s/place.distance_to(camera) < most/true/
+steps.rs|not flat|s/place.distance_to(camera) < most/place.sub(camera).x.abs() < most/
+steps.rs|new ground, old sounds|s/!same_ground || last == NO_SOUND/last == NO_SOUND/
+steps.rs|the same sound twice|s/last + 1 + random/last + random/
+steps.rs|the last sound never|s/rand_i_range(0, count as i32) as u32\n/&/;s/random.rand_i_range(0, count as i32) as u32$/random.rand_i_range(0, count as i32 - 1) as u32/
+steps.rs|one after the other|s/random.rand_i_range(0, count as i32 - 1) as u32/0/
+steps.rs|line: the first one counts|s/.insert(motion, walk)/.entry(motion).or_insert(walk)/
+steps.rs|line: strength for time|s/atof(part(1 + i \* 2)) as f32, atof(part(2 + i \* 2))/atof(part(2 + i * 2)) as f32, atof(part(1 + i * 2))/
+steps.rs|line: a foot less|s/enumerate().take(self.legs.get()) {$/enumerate().take(self.legs.get() - 1) {/
+steps.rs|feet: swapped|s/b"back_right", b"back_left"/b"back_left", b"back_right"/
+steps.rs|start: the old rounds go on|s/        self.first_round();$//
+steps.rs|start: another animation without steps|s/self.walk.set(self.walks.borrow().get(\&motion).copied());/if let Some(w) = self.walks.borrow().get(\&motion) { self.walk.set(Some(*w)); }/
+steps.rs|update: looks at the ground for each foot|s/has_looked = true;//
+steps.rs|update: goes on without ground|s/if !has_looked \&\& !game.is(Ask::LookAtGround) {/if !has_looked \&\& !game.is(Ask::LookAtGround) \&\& false {/
+steps.rs|update: heard in the air|s/if is_heard \&\& game.is(Ask::IsOnGround) {/if is_heard {/
+steps.rs|update: dust as far as sound|s/if is_seen {/if is_heard {/
+steps.rs|update: no shaking|s/game.ask(Ask::Shake, 0, 0);//
+steps.rs|sound: the script is not asked|s/if !is_player || game.ask(Ask::DoesScriptAllow, power.to_bits(), 0) != 0 {/if true {/
+steps.rs|sound: the player is told like an NPC|s/        if !is_player {/        if is_player {/
+steps.rs|sound: last one forgotten|s/self.last_sound.set(next);//

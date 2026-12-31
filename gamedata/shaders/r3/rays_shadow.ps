@@ -1,0 +1,14 @@
+#include "common.h"
+
+// How much of the sun rays have found. Multiplied with what is there
+Texture2D s_rays_light;
+
+float4 main(p_screen input) : SV_Target
+{
+	uint width, height;
+	s_rays_light.GetDimensions(width, height);
+	const float2 size = float2(width, height);
+	const float lit = saturate(s_rays_light.Load(int3(min(input.tc0.xy * size, size - 1), 0)).x);
+	// The least trace of noise would count as shadow in shaders of mods.
+	return lit > 0.985 ? 1 : lit;
+}

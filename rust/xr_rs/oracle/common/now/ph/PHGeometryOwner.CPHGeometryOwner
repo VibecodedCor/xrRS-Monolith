@@ -1,0 +1,10 @@
+	void add_Cylinder(const Fcylinder& V) { add(xr_new<CCylinderGeom>(V)); }
+	CODEGeom* last_geom() { return xr_rs_ph_geoms_at(m_shapes, xr_rs_ph_geoms_count(m_shapes) - 1); }
+	ObjectContactCallbackFun* get_ObjectContactCallback() { return m_shapes->object_contact_callback; }
+	void SetPhObjectInGeomData(CPHObject* O) { xr_rs_ph_geoms_set_ph_object(m_shapes, O); }
+	void setPosition(const Fvector& pos) { xr_rs_ph_geoms_put(m_shapes, &pos); }
+	void clear_cashed_tries() { xr_rs_ph_geoms_forget_near(m_shapes); }
+	void clear_motion_history(bool set_unspecified) { xr_rs_ph_geoms_forget_way(m_shapes, set_unspecified); }
+	void DestroyGroupSpace() { xr_rs_ph_geoms_destroy_space(m_shapes); }
+	void get_MaxAreaDir(Fvector& dir) { xr_rs_ph_geoms_largest_side(m_shapes, &dir); }
+	float getRadius() { return xr_rs_ph_geoms_radius(m_shapes); }

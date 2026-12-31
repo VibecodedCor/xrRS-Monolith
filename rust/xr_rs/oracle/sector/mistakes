@@ -1,0 +1,25 @@
+graphics/sector.rs|facing: on the plane counts as front|0,/classify(v) > 0.0/s//classify(v) >= -0.5/
+graphics/sector.rs|shape: corners as they come|s/t.div(m)/t/
+graphics/sector.rs|shape: normal not a unit vector|s/normal.div(count as f32).normalize()/normal.div(count as f32)/
+graphics/sector.rs|shape: thin triangles count|s/if m > EPS_S {/if true {/
+graphics/sector.rs|file: portals of any size|s/if size & 1 != 0 {/if false {/
+graphics/sector.rs|file: geometry of any size|s/find_chunk(CHUNK_ROOT)?.size != 4 {/find_chunk(CHUNK_ROOT)?.size < 4 {/
+graphics/sector.rs|file: list of portals of any size|s/if portals.len() % PORTAL_BYTES != 0 {/if false {/
+graphics/sector.rs|file: sectors on both sides swapped|s/\[word(0) & 0xFFFF, word(0) >> 16\]/[word(0) >> 16, word(0) \& 0xFFFF]/
+graphics/sector.rs|file: number of the portal forgotten|s/number as u32, EPS/0, EPS/
+graphics/sector.rs|file: geometry of the wrong sector|s/geometry(geometry_number)/geometry(rooms.sectors.len() as u32)/
+graphics/sector.rs|outdoors: the last one|s/if volume > largest {/if true {/
+graphics/sector.rs|one sector: not the outdoor one|s/if self.sectors.len() == 1 {/if false {/
+graphics/sector.rs|portal and level equally far: level|s/door.range <= wall.range + EPS/door.range < wall.range/
+graphics/sector.rs|same number, other model: told apart|s/ || door.id == wall.id//
+graphics/sector.rs|sector number: other bits|s/dummy >> 16/(dummy >> 14) \& 0xFFFF/
+graphics/sector.rs|camera: portal believed anywhere|s/ \&\& root.bounds.contains(p)//
+graphics/sector.rs|only down|/fn detect_around(/,/^    }/s/UP/DOWN/
+graphics/sector.rs|camera: only down|/fn detect_camera(/,/^    }/s/UP/DOWN/
+graphics/sector.rs|beside: back first|s/\[portal.front, portal.back\].into_iter/[portal.back, portal.front].into_iter/
+graphics/sector.rs|beside: bounds of the triangles only|s/OPT_FULL_TEST, emit/0, emit/
+graphics/sector.rs|camera: small steps do not count|s/at.similar(eye, EPS_S)/at.similar(eye, 0.6)/
+graphics/sector.rs|camera: told of the same sector again|s/ \&\& sector != self.camera.sector.load(Ordering::Relaxed);/;/
+graphics/sector.rs|camera: forgets its sector where there is none|s/let is_new = sector/if sector == NONE { self.camera.sector.store(NONE, Ordering::Relaxed) }; let is_new = sector/
+graphics/sector.rs|camera: the game is not told|s/^        (game.host.entered)(sector);/        let _ = sector;/
+graphics/sector.rs|file: geometry that is not there|s/(!visual.is_null()).then_some(Root { visual, bounds })/Some(Root { visual, bounds })/

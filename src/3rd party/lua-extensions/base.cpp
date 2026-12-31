@@ -51,11 +51,3 @@ int luaopen_lua_extensions(lua_State *L, bool IsDebug = false){
 	luaL_register(L, "lua_extensions", R);
 	return 0;
 }
-
-lua_CFunction luaopen_socket_core_init() {
-	return luaopen_socket_core;
-}
-
-void pdebug_init_init(lua_State* L) {
-    pdebug_init(L);
-}

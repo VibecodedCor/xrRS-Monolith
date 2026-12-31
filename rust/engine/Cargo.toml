@@ -1,0 +1,24 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../License.txt"
+description = "The program of the X-Ray Monolith engine: AnomalyDX11.exe."
+publish = false
+
+[[bin]]
+name = "AnomalyDX11"
+path = "src/main.rs"
+
+[dependencies]
+xr_rs = { path = "../xr_rs" }
+
+# As in ../xr_rs, whose own profile counts only when it is built by itself
+[profile.release]
+panic = "unwind"
+opt-level = 3
+codegen-units = 1
+debug = true
+
+[profile.dev]
+panic = "unwind"

@@ -1,0 +1,90 @@
+mod.rs|undamaged copy|
+npc_items.rs|offers: knives are not wanted|s/(&\[1\]/(\&[99]/
+npc_items.rs|offers: grenades are not wanted|s/(&\[4\]/(\&[99]/
+npc_items.rs|offers: no small weapons|s/(&\[5\]/(\&[99]/
+npc_items.rs|offers: type 6 is not a main weapon|s/&\[6, 7,/\&[7,/
+npc_items.rs|offers: type 9 is not a main weapon|s/8, 9, 11/8, 11/
+npc_items.rs|offers: type 10 is a main weapon|s/8, 9, 11/8, 9, 10, 11/
+npc_items.rs|offers: type 12 is not a main weapon|s/11, 12\]/11]/
+npc_items.rs|offers: another estimate for small weapons|s/(&\[5\], Worth::SmallWeapon)/(\&[5], Worth::MainWeapon)/
+npc_items.rs|offers: another estimate for main weapons|s/12\], Worth::MainWeapon/12], Worth::SmallWeapon/
+npc_items.rs|offers: another estimate for detectors|s/offer_worth(game, offer, Worth::Detector)/offer_worth(game, offer, Worth::Item)/
+npc_items.rs|offers: worth starts at 0|s/let mut best_worth = -1.0;/let mut best_worth = 0.0;/
+npc_items.rs|offers: the last of equals|s/if worth > best_worth {/if worth >= best_worth {/
+npc_items.rs|offers: money must be more than the price|0,/game.number(Ask::Money) >= /s//game.number(Ask::Money) > /
+npc_items.rs|offers: ammo money must be more than the price|s/if game.number(Ask::Money) >= game.number_of(Ask::OfferCost, offer) \&\& /if game.number(Ask::Money) > game.number_of(Ask::OfferCost, offer) \&\& /
+npc_items.rs|offers: ammo is free|s/if game.number(Ask::Money) >= game.number_of(Ask::OfferCost, offer) \&\& /if /
+npc_items.rs|offers: what is in a slot is not special|s/{ worth + 10.0 }/{ worth }/
+npc_items.rs|offers: what is in a slot counts less|s/{ worth + 10.0 }/{ worth + 1.0 }/
+npc_items.rs|offers: weapons are not paid|0,/    game.act(Ask::Buy, best);/s///
+npc_items.rs|offers: no ammo|s/if !game.of(Ask::UsesAmmo, best)/if true/
+npc_items.rs|offers: all ammo it can pay|0,/            return;\n/{/game.act(Ask::Buy, offer);/{n;d}}
+npc_items.rs|offers: everything is on offer|s/if game.of(Ask::IsTradable, thing) {/if true {/
+npc_items.rs|offers: not sorted|s/    game.act(Ask::SortOffers, 0);//
+npc_items.rs|offers: always selects|s/if game.is(Ask::CanSelect) {/if true {/
+npc_items.rs|offers: no detector|s/if let Some(detector) = detector {/if let Some(detector) = detector.filter(|_| false) {/
+npc_items.rs|offers: does not keep the rest|s/game.act(Ask::Keep, thing);//
+npc_items.rs|sale: things not for NPCs|s/^    game.is(Ask::IsForNpcs) \&\& /    /
+npc_items.rs|sale: its own PDA|s/ \&\& !(game.is(Ask::IsPda) \&\& game.is(Ask::IsOwnPda))//
+npc_items.rs|sale: no PDA at all|s/(game.is(Ask::IsPda) \&\& game.is(Ask::IsOwnPda))/game.is(Ask::IsPda)/
+npc_items.rs|sale: what nobody wants|s/ \&\& game.is(Ask::IsWanted)$//
+npc_items.rs|rival: the same thing|s/^    !game.of(Ask::IsNew, thing)$/    true/
+npc_items.rs|rival: any type|s/ \&\& game.number_of(Ask::WeaponType, thing) == game.number_of(Ask::WeaponType, NEW)//
+npc_items.rs|take: takes any thing|s/if !game.of(Ask::IsWeapon, NEW) {/if false {/
+npc_items.rs|take: ammo of the new one is not counted|s/let new_has_ammo = has_ammo(NEW, game);/let new_has_ammo = false;/
+npc_items.rs|take: ammo does not matter|s/if ammo != new_has_ammo {/if false {/
+npc_items.rs|take: ammo the wrong way round|s/        return ammo;/        return !ammo;/
+npc_items.rs|take: condition must be equal|s/similar(old, new, 0.05)/(old == new)/
+npc_items.rs|take: condition a little looser|s/similar(old, new, 0.05)/similar(old, new, 0.09)/
+npc_items.rs|take: worse condition wins|s/return old >= new;/return old < new;/
+npc_items.rs|take: rank must be more|s/game.number_of(Ask::Rank, weapon) >= /game.number_of(Ask::Rank, weapon) > /
+npc_items.rs|take: only the first rival counts|s/if is_rival(thing, game) \&\& is_better(thing, new_has_ammo, game) {/if is_rival(thing, game) { return !is_better(thing, new_has_ammo, game);/
+npc_items.rs|drop: ammo that another weapon takes|s/if !any(game, .*{$/if true {/
+npc_items.rs|drop: its own ammo counts as another's|s/other != thing \&\& //
+npc_items.rs|drop: only the first type of ammo|s/while ammo < game.number_of(Ask::AmmoTypes, thing) {/while ammo < game.number_of(Ask::AmmoTypes, thing).min(1) {/
+npc_items.rs|drop: only one box|s/game.act(Ask::Destroy, box_of_it);/game.act(Ask::Destroy, box_of_it); break;/
+npc_items.rs|drop: keeps the weapon|s/game.act(Ask::Drop, thing);//
+npc_items.rs|arm: what cannot kill|s/if game.of(Ask::CanKill, thing) {/if true {/
+npc_items.rs|arm: price counts in a fight|s/let value = if game.is(Ask::HasEnemy) {/let value = if false {/
+npc_items.rs|arm: effect counts without enemies|s/let value = if game.is(Ask::HasEnemy) {/let value = if true {/
+npc_items.rs|arm: price does not decide between equals|s/ || best.is_none_or(costs_more)//
+npc_items.rs|arm: the cheaper of equals|s/thing) > game.number_of(Ask::Cost, best)/thing) < game.number_of(Ask::Cost, best)/
+npc_items.rs|arm: the last of equals|s/thing) > game.number_of(Ask::Cost, best)/thing) >= game.number_of(Ask::Cost, best)/
+npc_items.rs|arm: almost equal is not equal|s/let is_similar = similar(value, best_value, EPS);/let is_similar = value == best_value;/
+npc_items.rs|arm: the first needs worth|s/best.is_none_or(costs_more)/best.is_some_and(costs_more)/
+npc_items.rs|arm: does not choose ammo|s/game.act(Ask::ChooseItsAmmo, 0);//
+npc_items.rs|arm: looks around although it is armed|/game.act(Ask::ChooseItsAmmo, 0);/{n;d}
+npc_items.rs|arm: seen things that are of no use|0,/if game.of(Ask::IsSeenUseful, seen) {/s//if true {/
+npc_items.rs|arm: seen weapons first by the ammo|s/if game.of(Ask::CanSeenKill, seen) {/if false {/
+npc_items.rs|arm: the last seen of equals|0,/if value > best_value {/s//if value >= best_value {/
+npc_items.rs|arm: a weapon without ammo|s/if game.of(Ask::IsSeenUseful, seen) \&\& game.of(Ask::CanKillWithSeen, seen)/if game.of(Ask::IsSeenUseful, seen)/
+npc_items.rs|useful: destroyed|s/!game.is(Ask::IsDestroyed)/true/
+npc_items.rs|useful: disabled|s/^        \&\& game.is(Ask::IsEnabled)//
+npc_items.rs|useful: invisible|s/^        \&\& game.is(Ask::IsVisible)//
+npc_items.rs|useful: the NPC is destroyed|s/^        \&\& !game.is(Ask::IsNpcDestroyed)//
+npc_items.rs|useful: the NPC is carried|s/^        \&\& !game.is(Ask::IsNpcCarried)//
+npc_items.rs|useful: is not on the map|s/^        \&\& game.is(Ask::UsesPlaces)//
+npc_items.rs|useful: not for NPCs|s/^        \&\& game.is(Ask::IsForNpcs);/;/
+npc_items.rs|useful: things it cannot take|s/if !game.is(Ask::CanBeTaken) {/if false {/
+npc_items.rs|useful: monsters take what stalkers can|s/if game.is(Ask::IsStalker) {/if true {/
+npc_items.rs|useful: forbidden places|s/if !game.is(Ask::HasEnemy) \&\& !(.*{/if false {/
+npc_items.rs|useful: forbidden places in a fight too|s/if !game.is(Ask::HasEnemy) \&\& !(/if !(/
+npc_items.rs|useful: position does not matter|s/!(game.is(Ask::IsPositionAllowed) \&\& /!(/
+npc_items.rs|useful: vertex does not matter|s/ \&\& game.is(Ask::IsVertexAllowed)) {/) {/
+npc_items.rs|useful: without a level|s/game.is(Ask::HasLevel) \&\& //
+npc_items.rs|useful: a vertex that is not there|s/ \&\& game.is(Ask::IsVertexValid)//
+npc_items.rs|useful: outside its vertex|s/ \&\& game.is(Ask::IsInsideVertex)$//
+npc_items.rs|rating: exact instead of rounded|s/1000000.0 - cost as f32/(1000000.0f64 - cost as f64) as f32/
+npc_items.rs|rating: another base|s/1000000.0 - cost/1000001.0 - cost/
+stalkers/fighter.rs|chooses: keeps what he had chosen|/fn choose_weapon(/,/^    }/s/thing.set(null());//
+stalkers/fighter.rs|chooses: does not take it|s/Item::Choose => view.weapon.set(thing),/Item::Choose => {}/
+stalkers/fighter.rs|chooses: a seen weapon is lost|/Item::ChooseSeen =>/,/}/s/view.seen_weapon.set(thing);//
+stalkers/fighter.rs|chooses: what fits a seen weapon is lost|s/^                    view.ammo.set(other);$//
+stalkers/fighter.rs|chooses: without its ammo|s/view.ammo.set(view.weapon.get());//
+stalkers/fighter.rs|sells: offers bring no money|s/if what == Item::Offer {/if false {/
+stalkers/fighter.rs|sells: offers in any order|s/offers.borrow_mut().sort_by_key(|offer| offer.id)/{}/
+stalkers/fighter.rs|sells: buys without money|s/money.set(money.get().wrapping_sub(cost(thing(a))));//
+stalkers/fighter.rs|sells: does not keep what he buys|s/^                    offers.borrow_mut()\[a as usize\].is_kept = true;$//
+stalkers/fighter.rs|sells: what he keeps|s/is_some_and(|offer| !offer.is_kept)/is_some()/
+stalkers/fighter.rs|sells: may always choose|s/Item::CanSelect => return self.view.settings\[Setting::CanSelectItems as usize\].get(),/Item::CanSelect => return 1,/
+stalkers/fighter.rs|sells: ammo for another weapon|s/host.pass(what, thing(a), thing(b))/host.pass(what, thing(a), b)/

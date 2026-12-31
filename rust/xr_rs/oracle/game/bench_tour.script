@@ -1,0 +1,2044 @@
+-- Goes through guns, items, windows, mutants, NPCs and vehicles by itself, so that the pieces of the engine
+-- that nobody touches while the player stands still are asked too. For a test copy of the game only: see README.md.
+-- Does nothing without the marker file bench_tour.on in appdata, which may hold the names of the groups to run.
+-- Every step writes a line to the log before it does something. It saves only when it goes to another level, because
+-- the engine does that by itself ("<user> - autosave"), and for the group "reload" (saved_game below).
+
+local marker = "bench_tour.on"
+local arrival = "bench_tour.there" -- the level the tour is on its way to; scripts start anew on every level
+local saved_game = "bench_tour_saved" -- what the group "reload" saves and loads
+local groups -- nil: all of them
+local steps, at_ms, begun, next_step = {}, 0, nil, 1
+local during -- what the step does in every frame until the next one
+local frames, frames_since = 0, 0
+local held = {} -- key -> when to let go
+local made = {} -- name -> id of something spawned
+local failed = 0
+
+local function say(text)
+	log("bench: " .. text)
+	get_console():execute("flush")
+end
+
+-- The list of steps ------------------------------------------------------------------------------------------
+local group
+local function wanted(name) return groups == nil or groups[name] end
+-- Does the work and then waits. each_frame(share of the step that is over) is called until the next step;
+-- when it returns "enough", the next step comes at once.
+local function step(seconds, name, work, each_frame)
+	if not wanted(group) then return end
+	steps[#steps + 1] = { at = at_ms, seconds = seconds, name = group .. ": " .. name, work = work, each_frame = each_frame }
+	at_ms = at_ms + seconds * 1000
+end
+
+-- Things a step can do ---------------------------------------------------------------------------------------
+-- Actions that a configuration may have no key for. They get one that no keyboard has while it is pressed.
+local without_key = { kCAM_1 = "cam_1", kCAM_2 = "cam_2", kCAM_3 = "cam_3" }
+local function press(key, ms)
+	local dik = bind_to_dik(key_bindings[key])
+	if not dik or dik == 0 then
+		if not without_key[key] then return say("  no key for " .. key) end
+		get_console():execute("bind " .. without_key[key] .. " kF15")
+		level.press_action(DIK_keys.DIK_F15)
+		level.release_action(DIK_keys.DIK_F15)
+		return get_console():execute("unbind " .. without_key[key])
+	end
+	level.press_action(dik)
+	held[dik] = time_global() + (ms or 60)
+end
+local function let_go(all)
+	local now = time_global()
+	for dik, till in pairs(held) do
+		if all or now >= till then
+			held[dik] = nil
+			level.release_action(dik)
+		else
+			level.hold_action(dik)
+		end
+	end
+end
+local function known(section)
+	if ini_sys:section_exist(section) then return true end
+	say("  no section " .. section)
+end
+local function mine(section) return db.actor:object(section) end
+local function give(...)
+	for _, section in ipairs({ ... }) do
+		if known(section) then alife_create_item(section, db.actor) end
+	end
+end
+local function ahead(metres, side, up)
+	local dir, pos = device().cam_dir, db.actor:position()
+	local x, z = dir.x, dir.z
+	local len = math.max(0.01, math.sqrt(x * x + z * z))
+	x, z = x / len, z / len
+	return vector():set(pos.x + x * metres + z * (side or 0), pos.y + (up or 0.2), pos.z + z * metres - x * (side or 0))
+end
+local function put(name, section, metres, side, up, at)
+	if not known(section) then return end
+	local pos = at or ahead(metres, side, up)
+	local lvid = level.vertex_id(pos)
+	if lvid >= 4294967295 then lvid = db.actor:level_vertex_id() end
+	local se = alife_create(section, pos, lvid, db.actor:game_vertex_id())
+	if se then made[name] = se.id end
+	return se
+end
+local function got(name)
+	local obj = made[name] and level.object_by_id(made[name])
+	if not obj then say("  " .. name .. " is not there") end
+	return obj
+end
+local function away(name)
+	if not made[name] then return end
+	local se = alife_object(made[name])
+	made[name] = nil
+	-- alife_release does nothing for people and mutants that belong to no squad.
+	if se and not alife_release(se) then alife():release(se, true) end
+end
+local function eat(section)
+	local item = mine(section)
+	if item then db.actor:eat(item) else say("  no " .. section) end
+end
+local function in_hand(section, slot)
+	local item = mine(section)
+	if not item then return say("  no " .. section) end
+	db.actor:move_to_slot(item, slot)
+	db.actor:activate_slot(slot)
+end
+local function look(pitch, yaw)
+	local now = db.actor:get_actor_direction()
+	db.actor:set_actor_direction(now.x + (yaw or 0), pitch)
+end
+local function clock_to(hour) -- the game's time goes on to it
+	level.change_game_time(0, 0, (hour * 60 - level.get_time_hours() * 60 - level.get_time_minutes()) % 1440)
+end
+local function near_npc(alive)
+	local best, best_dist
+	for id in pairs(db.OnlineStalkers) do
+		local npc = db.storage[db.OnlineStalkers[id]] and db.storage[db.OnlineStalkers[id]].object or level.object_by_id(db.OnlineStalkers[id])
+		if npc and IsStalker(npc) and npc:id() ~= 0 and npc:alive() == alive and (not alive or npc:relation(db.actor) ~= game_object.enemy) then
+			local dist = npc:position():distance_to(db.actor:position())
+			if not best or dist < best_dist then best, best_dist = npc, dist end
+		end
+	end
+	if not best then say(alive and "  no friendly NPC" or "  no body") end
+	return best
+end
+local function in_appdata(name) return getFS():update_path("$app_data_root$", name) end
+local function write_file(path, text, mode)
+	local file = io.open(path, mode or "w")
+	if not file then return false end
+	file:write(text)
+	file:close()
+	return true
+end
+local function files_of(path, mask) -- all of them, with those in the archives: { name = , size = }
+	local list, found = getFS():file_list_open_ex(path, FS.FS_ListFiles, mask), {}
+	for i = 0, list:Size() - 1 do
+		local item = list:GetAt(i)
+		found[#found + 1] = { name = item:NameFull(), size = item:Size() }
+	end
+	return found
+end
+local old_save = "bench_old_"
+local function old_saves()
+	local names = {}
+	for _, file in ipairs(files_of("$game_saves$", "*.scop")) do
+		local name = file.name:lower():gsub("%.scop$", "")
+		if name:sub(1, #old_save) == old_save then names[#names + 1] = name end
+	end
+	table.sort(names)
+	return names
+end
+local function count_npcs()
+	local all, near = 0, 0
+	for _, id in pairs(db.OnlineStalkers) do
+		local npc = level.object_by_id(id)
+		if npc and IsStalker(npc) and npc:alive() then
+			all = all + 1
+			if npc:position():distance_to(db.actor:position()) < 60 then near = near + 1 end
+		end
+	end
+	say(string.format("  %d NPCs, %d of them within 60 metres", all, near))
+end
+
+-- The windows of the engine itself: Anomaly's inventory is a script's, which hides the menu of the engine and its
+-- item cards. While these are replaced, the keys open the one of the engine.
+local menu_hooks = { "CUIActorMenu_OnMode_Inventory", "CUIActorMenu_OnMode_Trade", "CUIActorMenu_OnMode_Upgrade", "CUIActorMenu_OnMode_DeadBodySearch" }
+local focus_hook = "CUIActorMenu_OnItemFocusReceive" -- the engine calls it with the item that comes under the cursor
+local hidden_hooks
+local cursor -- where the tour has put it
+local spots, seen = {}, {} -- section -> where the cursor was when the item came under it; and the sections in that order
+local function engine_menu(on)
+	if on and not hidden_hooks then
+		hidden_hooks = {}
+		for _, name in ipairs(menu_hooks) do
+			hidden_hooks[name] = actor_menu_inventory[name]
+			actor_menu_inventory[name] = function() return false end
+		end
+		local own = actor_menu_inventory[focus_hook]
+		hidden_hooks[focus_hook] = own
+		actor_menu_inventory[focus_hook] = function(item, ...)
+			local section = item and item:section()
+			if section and cursor then
+				if not spots[section] then seen[#seen + 1] = section end
+				spots[section] = cursor
+			end
+			if own then return own(item, ...) end
+			return true
+		end
+	elseif not on and hidden_hooks then
+		for _, name in ipairs(menu_hooks) do actor_menu_inventory[name] = hidden_hooks[name] end
+		actor_menu_inventory[focus_hook] = hidden_hooks[focus_hook]
+		hidden_hooks = nil
+	end
+end
+local function point_at(x, y)
+	cursor = { x = x, y = y }
+	SetCursorPosition(vector2():set(x, y))
+end
+local function menu_open()
+	if ActorMenu.get_actor_menu():IsShown() then return true end
+	say("  it is not open")
+end
+-- Goes over the whole window, a cell a frame, and so finds out where the items are.
+local columns, rows = 32, 18
+local spot
+local function start_finding()
+	spots, seen, spot = {}, {}, 0
+	menu_open()
+end
+local function find_items(share)
+	if spot >= columns * rows then return end
+	point_at((spot % columns + 0.5) * 1024 / columns, (math.floor(spot / columns) + 0.5) * 768 / rows)
+	spot = spot + 1
+end
+-- Rests on the items that were found, so long that the card of each appears. Those named come first.
+local visited
+local function start_cards(first, most)
+	return function()
+		visited = {}
+		if not menu_open() then return end
+		local taken = {}
+		local function add(section)
+			if spots[section] and not taken[section] and #visited < most then
+				taken[section] = true
+				visited[#visited + 1] = section
+			end
+		end
+		for _, section in ipairs(first) do
+			if not spots[section] then say("  not found: " .. section) end
+			add(section)
+		end
+		for _, section in ipairs(seen) do add(section) end
+		say(string.format("  %d kinds of items found, %d of %d places looked at; cards of: %s", #seen, spot, columns * rows, table.concat(visited, " ")))
+	end
+end
+local function show_cards(share)
+	local at = visited[math.min(#visited, math.floor(share * #visited) + 1)]
+	if at then point_at(spots[at].x, spots[at].y) end
+end
+-- Mouse buttons for the engine's window. Dragging is not possible: the engine asks the mouse itself if its button is down.
+local function mouse(button)
+	local dik = DIK_keys[button]
+	level.press_action(dik)
+	held[dik] = time_global() + 30
+end
+-- Clicks on an item of the window, a second time after a tenth of a second if `twice`.
+local function click_step(seconds, name, section, button, twice)
+	local again, ready
+	step(seconds, name, function()
+		again, ready = nil, nil
+		if not menu_open() then return end
+		if not spots[section] then return say("  not found: " .. section) end
+		point_at(spots[section].x, spots[section].y)
+		ready = time_global() + 300 -- the window has to notice the cursor first
+	end, function()
+		local now = time_global()
+		if ready and now >= ready then
+			ready, again = nil, twice and now + 100
+			mouse(button)
+		elseif again and now >= again then
+			again = nil
+			mouse(button)
+		end
+	end)
+end
+-- Somebody who upgrades: the engine asks the scripts for him by his profile, and they stop the game at others.
+local function near_mechanic()
+	for _, name in ipairs({ "can_upgrade_item", "can_repair_item", "get_upgrade_cost" }) do
+		if not (inventory_upgrades and inventory_upgrades[name]) then return say("  no inventory_upgrades." .. name) end
+	end
+	-- By its name: listing $game_config$ from a script makes the engine forget the folders below it, and the scripts then
+	-- stop at the next level.
+	local lists = { ini_file("misc\\stalkers_upgrade_info.ltx") }
+	for _, id in pairs(db.OnlineStalkers) do
+		local npc = level.object_by_id(id)
+		if npc and IsStalker(npc) and npc:id() ~= 0 and npc:alive() then
+			for _, list in ipairs(lists) do
+				if list:section_exist(npc:profile_name()) then
+					say("  mechanic: " .. npc:profile_name())
+					return npc
+				end
+			end
+		end
+	end
+	say("  no mechanic on this level")
+end
+
+-- A car that flies is one whose model has the section drone_definition in its user data, and the game has none.
+-- This writes a copy of the Niva's model that has it. An .ogf is a row of chunks: number, size, data; 13 has the bones, 17 is
+-- the user data. The wheels only turn: the forces go to the root bone, because the engine pushes in the direction of the bone,
+-- and that of a turning wheel goes round.
+local drone_model = "bench_drone"
+local drone_written
+local function make_drone_model()
+	local fs = getFS()
+	if drone_written then return true end
+	local source = ini_sys:r_string("veh_niva", "visual"):gsub("%.ogf$", "") .. ".ogf"
+	if not fs:exist("$game_meshes$", source) then return say("  no model " .. source) end
+	local file, parts, wheels, body = fs:r_open("$game_meshes$", source), {}, {}, nil
+	local function number(n)
+		return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256, math.floor(n / 16777216) % 256)
+	end
+	while file:r_elapsed() >= 8 do
+		local id, size = file:r_u32(), file:r_u32()
+		local data = {}
+		for i = 1, math.floor(size / 4) do data[i] = number(file:r_u32()) end
+		for _ = 1, size % 4 do data[#data + 1] = string.char(file:r_u8()) end
+		data = table.concat(data)
+		if id == 13 then -- their number; then for each its name, that of its parent, and a box of 60 bytes
+			local at = 5
+			while not body and at < #data do
+				local name_end = data:find("\0", at, true)
+				local parent_end = name_end and data:find("\0", name_end + 1, true)
+				if not parent_end then break end
+				if parent_end == name_end + 1 then body = data:sub(at, name_end - 1) end
+				at = parent_end + 61
+			end
+		end
+		if id == 17 then
+			local seen = {}
+			local other = data:match("#include%s*\"([^\"]+)\"") -- the wheels of most cars are in a config that theirs includes
+			other = other and ini_file(other)
+			for _, key in ipairs({ "driving_wheels", "steering_wheels" }) do
+				local there = other and other:line_exist("car_definition", key) and other:r_string("car_definition", key)
+				for bone in (data:match(key .. "%s*=%s*([^\r\n;]+)") or there or ""):gmatch("[^,%s]+") do
+					if not seen[bone] then seen[bone] = true; wheels[#wheels + 1] = bone end
+				end
+			end
+			data = data:gsub("%z+$", "") .. "\r\n[drone_definition]\r\ndrive_bones = " .. (body or "")
+				.. "\r\nrotor_force = 1\r\nrotor_speed = 1\r\n[rotors]\r\n"
+			for i, bone in ipairs(wheels) do data = data .. bone .. " = clock:" .. tostring(i % 2 == 0) .. "\r\n" end
+			data = data .. "\0"
+		end
+		parts[#parts + 1] = number(id) .. number(#data) .. data
+	end
+	if #wheels == 0 or not body then return say("  no wheels or no root bone in " .. source) end
+	if not write_file(fs:update_path("$game_meshes$", drone_model .. ".ogf"), table.concat(parts), "wb") then
+		return say("  cannot write to gamedata\\meshes, is there such a folder?")
+	end
+	files_of("$game_meshes$", drone_model .. ".ogf") -- the engine looks for new files
+	drone_written = true
+	say("  model written, body: " .. body .. ", rotors: " .. table.concat(wheels, " "))
+	return true
+end
+
+-- Another level ----------------------------------------------------------------------------------------------
+-- The place on another level that has the most NPCs around it, as game vertex, and how many.
+local function busiest_place()
+	local graph, here, count = game_graph(), alife():level_id(), {}
+	alife():iterate_objects(function(se)
+		if IsStalker(nil, se:clsid()) and se:alive() and graph:valid_vertex_id(se.m_game_vertex_id) then
+			count[se.m_game_vertex_id] = (count[se.m_game_vertex_id] or 0) + 1
+		end
+		return false
+	end)
+	local places = {}
+	for id, people in pairs(count) do
+		local vertex = graph:vertex(id)
+		if vertex:level_id() ~= here then
+			places[#places + 1] = { id = id, level = vertex:level_id(), at = vertex:level_point(), people = people }
+		end
+	end
+	table.sort(places, function(a, b) return a.id < b.id end) -- the same place every time
+	local best, most = nil, 0
+	for _, place in ipairs(places) do
+		local people = 0
+		for _, other in ipairs(places) do
+			if other.level == place.level and other.at:distance_to(place.at) < 100 then people = people + other.people end
+		end
+		if people > most then best, most = place, people end
+	end
+	return best, most
+end
+local function travel()
+	local place, people = busiest_place()
+	if not place then return say("  nobody on any other level") end
+	local name, vertex = alife():level_name(place.level), game_graph():vertex(place.id)
+	say(string.format("  to %s, game vertex %d, with %d NPCs around it", name, place.id, people))
+	if not write_file(in_appdata(arrival), name) then return say("  cannot write " .. arrival) end
+	local p = net_packet()
+	p:w_begin(13) -- M_CHANGE_LEVEL
+	p:w_u16(place.id)
+	p:w_u32(vertex:level_vertex_id())
+	p:w_vec3(place.at)
+	p:w_vec3(vector():set(0, 0, 0))
+	level.send(p, true, true, false, false) -- reliable and in order
+end
+
+-- Sounds -----------------------------------------------------------------------------------------------------
+local sounds -- all of the game, with those of the archives
+local playing = {}
+local function sound_files()
+	if not sounds then
+		sounds = files_of("$game_sounds$", "*.ogg")
+		for _, sound in ipairs(sounds) do sound.name = sound.name:gsub("%.ogg$", "") end
+		say("  " .. #sounds .. " sounds in the game")
+	end
+	return sounds
+end
+local function silence()
+	for _, sound in ipairs(playing) do sound:stop() end
+	playing = {}
+end
+local function around(metres, angle, up)
+	local pos = db.actor:position()
+	return vector():set(pos.x + metres * math.cos(angle), pos.y + (up or 1), pos.z + metres * math.sin(angle))
+end
+-- `count` sounds one after the other, taken evenly from all of the game, near and far on all sides
+local function many_sounds(count)
+	local started = 0
+	return function(share)
+		local all = sound_files()
+		while #all > 0 and started < math.min(count, share * count) do
+			local sound = sound_object(all[math.floor(started * #all / count) + 1].name)
+			sound:play_at_pos(db.actor, around(3 + started * 7 % 57, started * 2.4), 0, sound_object.s3d)
+			started = started + 1
+			playing[#playing + 1] = sound
+			if #playing > 200 then table.remove(playing, 1) end
+		end
+	end
+end
+-- The longest ones, all at once and going round the player
+local function long_sounds(count, flags)
+	local all = {}
+	for i, sound in ipairs(sound_files()) do all[i] = sound end
+	table.sort(all, function(a, b) if a.size ~= b.size then return a.size > b.size end return a.name < b.name end)
+	for i = 1, math.min(count, #all) do
+		local sound = sound_object(all[i].name)
+		sound:play_at_pos(db.actor, around(8, i * 6.283 / count), 0, flags)
+		playing[#playing + 1] = sound
+	end
+end
+local function go_round(share)
+	for i, sound in ipairs(playing) do
+		if sound:playing() then sound:set_position(around(4 + i, i * 6.283 / #playing + share * 20)) end
+	end
+end
+
+-- Frames while the player stands still, for one number that can be compared between builds -----------------------
+local timer, last, times
+local function count_frame()
+	if not timer then
+		timer, last, times = profile_timer(), 0, {}
+		timer:start()
+		return
+	end
+	timer:stop()
+	local now = timer:time()
+	timer:start()
+	times[#times + 1] = (now - last) / 1000
+	last = now
+end
+local function frame_times()
+	local n, sum, worst = times and #times or 0, 0, 0
+	if n < 100 then return say("  too few frames: " .. n) end
+	table.sort(times)
+	for i = 1, n do sum = sum + times[i] end
+	local k = math.floor(n / 100)
+	for i = n - k + 1, n do worst = worst + times[i] end
+	say(string.format("frames %d, mean %.3f ms, median %.3f ms, 99th %.3f ms, slowest hundredth %.3f ms, longest %.3f ms",
+		n, sum / n, times[math.ceil(n / 2)], times[math.ceil(n * 0.99)], worst / k, times[n]))
+	times = nil
+end
+
+local item_list
+local icons -- stays until the end, the window owns its pictures
+local options_window
+class "bench_tour_icons" (CUIScriptWnd)
+function bench_tour_icons:__init() super()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	for i, section in ipairs({ "wpn_ak74", "wpn_svd", "wpn_pm" }) do
+		local gun = db.actor:object(section)
+		if gun then
+			local picture = CUI3dStatic()
+			picture:SetAutoDelete(true)
+			picture:SetWndRect(Frect():set(300, 200 * i - 150, 700, 200 * i))
+			self:AttachChild(picture)
+			picture:SetObject(gun)
+		end
+	end
+end
+function bench_tour_icons:__finalize() end
+function bench_tour_icons:Close()
+	self:HideDialog()
+end
+local film -- a window with a video
+class "bench_tour_film" (CUIScriptWnd)
+function bench_tour_film:__init(name) super()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	local picture = CUIStatic()
+	picture:SetAutoDelete(true)
+	picture:SetWndRect(Frect():set(256, 192, 768, 576))
+	self:AttachChild(picture)
+	picture:InitTexture(name)
+	picture:SetStretchTexture(true)
+end
+function bench_tour_film:__finalize() end
+local function close_windows()
+	engine_menu(false)
+	if film then film:HideDialog(); film = nil end
+	local menu = ActorMenu.get_actor_menu()
+	if menu and menu:IsShown() then menu:HideDialog() end
+	hide_hud_inventory()
+	hide_hud_pda()
+	db.actor:stop_talk()
+end
+
+-- How far it is to the next thing, and at most range
+local function free(pos, dir, range, ignore, flags)
+	local ray = ray_pick()
+	ray:set_position(pos)
+	ray:set_direction(dir)
+	ray:set_range(range)
+	ray:set_flags(flags or rq_target.rqtBoth)
+	if ignore then ray:set_ignore_object(ignore) end
+	return ray:query() and ray:get_distance() or range
+end
+-- Sound: the output device, starting it again, effects and reverb ------------------------------------------------
+local sound_was
+local function console_do(text) say("  > " .. text); get_console():execute(text) end
+local function some_sounds() silence(); long_sounds(8, sound_object.looped) end
+local function other_device(back)
+	local names, now = get_console():get_token_list("snd_device") or {}, get_console():get_string("snd_device")
+	if back then return now ~= sound_was.device and console_do("snd_device " .. sound_was.device) end
+	for i = 1, #names do say("  device " .. i .. ": " .. names[i] .. (names[i] == now and ", in use" or "")) end
+	for i = 1, #names do if names[i] ~= now then return console_do("snd_device " .. names[i]) end end
+	say("  no other device")
+end
+-- Beside somebody who has a roof over the head, for the reverb of rooms
+local outside
+local function under_a_roof()
+	local up, best = vector():set(0, 1, 0), nil
+	for _, id in pairs(db.OnlineStalkers) do
+		local npc = level.object_by_id(id)
+		if npc and IsStalker(npc) and npc:id() ~= 0 and npc:alive() then
+			local pos = npc:position()
+			local roof = free(vector():set(pos.x, pos.y + 2, pos.z), up, 12, npc, rq_target.rqtStatic)
+			if roof < 12 and (not best or roof < best.roof) then best = { roof = roof, pos = pos, name = npc:name() } end
+		end
+	end
+	if not best then return say("  nobody is under a roof") end
+	say(string.format("  a roof %.1f metres above %s", best.roof + 2, best.name))
+	outside = db.actor:position()
+	outside = vector():set(outside.x, outside.y, outside.z)
+	db.actor:set_actor_position(vector():set(best.pos.x + 0.6, best.pos.y + 0.1, best.pos.z))
+end
+
+-- The window and the screen -----------------------------------------------------------------------------------
+local screen_was
+local function screen_state()
+	local c = get_console()
+	say(string.format("  screen %s, %s on %s, drawn at %s x %s", tostring(c:get_string("rs_screenmode")), tostring(c:get_string("vid_mode")),
+		tostring(c:get_string("vid_monitor")), tostring(device().width), tostring(device().height)))
+end
+local function screen_to(mode, size)
+	if size then console_do("vid_mode " .. size) end
+	if mode then console_do("rs_screenmode " .. mode) end
+end
+local function has_size(size)
+	for _, name in ipairs(get_console():get_token_list("vid_mode") or {}) do if name:find("^" .. size) then return true end end
+	return false
+end
+-- A new game with whatever the last choices were
+local new_game = "bench_tour_new"
+local function start_new_game()
+	if not write_file(in_appdata(arrival), new_game) then return say("  cannot write " .. arrival) end
+	console_do("disconnect")
+	console_do("start server(all/single/alife/new) client(localhost)")
+end
+
+-- The direction with the most room on even ground around the player: its angle for a server object, the direction and metres
+local function way_out()
+	local from, down = db.actor:position(), vector():set(0, -1, 0)
+	local best, best_dir, room = 0, nil, -1
+	for i = 0, 35 do
+		local angle = i * math.pi / 18
+		local dir = vector():set(-math.sin(angle), 0, math.cos(angle))
+		local metres = 60
+		for _, up in ipairs({ 0.5, 1, 1.7 }) do
+			metres = math.min(metres, free(vector():set(from.x, from.y + up, from.z), dir, metres, db.actor))
+		end
+		local height = 0
+		for at = 2, metres, 2 do
+			local ground = 3 - free(vector():set(from.x + dir.x * at, from.y + height + 3, from.z + dir.z * at), down, 6, nil, rq_target.rqtStatic)
+			if math.abs(ground) > 0.5 then metres = at; break end -- steeper than one in four
+			height = height + ground
+		end
+		if metres > room then best, best_dir, room = angle, dir, metres end
+	end
+	return best, best_dir, room
+end
+-- What the car does, for the log. The engine gives its speed in radians per second.
+local car_was
+local function car_state()
+	local obj = got("car")
+	local c = obj and obj:get_car()
+	if c then
+		local pos, m = obj:position(), obj:xform()
+		say(string.format("  engine %s, gear %d, %.0f rpm, speed %.1f, fuel %.1f, tilt %.0f degrees, went %.1f metres, friction of wheels %.2f, %.0f metres free ahead",
+			tostring(c:IsActiveEngine()), c:CurrentTransmission(), c:GetRPM() * 30 / math.pi, c:GetSpeed(), c:GetfFuel(),
+			math.deg(math.acos(math.max(-1, math.min(1, m.j.y)))), car_was and pos:distance_to(car_was) or 0, c:GetWheelFriction(),
+			free(vector():set(pos.x, pos.y + 1, pos.z), m.k, 60, obj)))
+		car_was = vector():set(pos.x, pos.y, pos.z)
+	end
+	return c
+end
+-- Ten times a second
+local car_next = 0
+local function car_watch()
+	if time_global() < car_next then return end
+	car_next = time_global() + 100
+	local obj = made.car and level.object_by_id(made.car)
+	local c = obj and obj:get_car()
+	if not c then return end
+	local pos, vel = obj:position(), c:CurrentVel()
+	say(string.format("    gear %d, %.0f rpm, torque %.1f, wheels up to %.1f rad/s, at %.2f %.2f %.2f, moves %.2f %.2f %.2f", c:CurrentTransmission(),
+		c:GetRPM() * 30 / math.pi, c:EngineCurTorque(), c:RefWheelMaxSpeed(), pos.x, pos.y, pos.z, vel.x, vel.y, vel.z))
+end
+
+-- The steps --------------------------------------------------------------------------------------------------
+local function gun(section, slot, ammo, opts)
+	opts = opts or {}
+	step(1, section .. " given", function() give(section, ammo, ammo) end)
+	step(2.5, section .. " in the hands", function() in_hand(section, slot) end)
+	step(2.5, section .. " reloaded", function() press("kWPN_RELOAD") end)
+	step(opts.fire or 1, section .. " fired", function() press("kWPN_FIRE", opts.hold or 500) end)
+	if not opts.no_aim then
+		step(1, section .. " aimed", function() press("kWPN_ZOOM", 1500) end)
+		step(1.2, section .. " fired while aiming", function() press("kWPN_FIRE", opts.hold or 300) end)
+	end
+	if opts.modes then
+		step(0.6, section .. " other fire mode", function() press("kWPN_FIREMODE_NEXT") end)
+		step(0.8, section .. " fired again", function() press("kWPN_FIRE", 300) end)
+	end
+	step(opts.last or 3, section .. " reloaded again", function() press("kWPN_RELOAD") end)
+end
+
+local function setup()
+	group = "setup"
+	step(1, "cannot die, ammunition stays", function()
+		get_console():execute("g_god on")
+		get_console():execute("g_unlimitedammo on")
+		if not get_console():get_bool("g_god") then say("  g_god is off: start the game with -dbg") end
+	end)
+	step(1.5, "a torch, if there is none", function()
+		if not db.actor:item_in_slot(10) then give("device_torch_dummy") end
+	end)
+	step(1, "it is in its slot", function()
+		local item = mine("device_torch_dummy")
+		if item and not db.actor:item_in_slot(10) then db.actor:move_to_slot(item, 10) end
+	end)
+end
+
+-- The upgrades in the engine's window. Only with a mechanic on the level.
+local function upgrades_window()
+	step(1, "upgrades in the engine's window", function()
+		local n = near_mechanic()
+		if n then
+			if not mine("wpn_ak74") then give("wpn_ak74") end
+			engine_menu(true)
+			n:start_upgrade(db.actor)
+		end
+	end)
+	step(15, "what can be upgraded", start_finding, find_items)
+	click_step(1.5, "a gun chosen", "wpn_ak74", "MOUSE_1")
+	step(15, "cards of its upgrades", function() spot = 0; menu_open() end, find_items)
+	step(1, "upgrades closed again", close_windows)
+end
+
+-- The upgrades in the engine's window. Only with a mechanic on the level.
+local function upgrades_window()
+	step(1, "upgrades in the engine's window", function()
+		local n = near_mechanic()
+		if n then
+			if not mine("wpn_ak74") then give("wpn_ak74") end
+			engine_menu(true)
+			n:start_upgrade(db.actor)
+		end
+	end)
+	step(15, "what can be upgraded", start_finding, find_items)
+	click_step(1.5, "a gun chosen", "wpn_ak74", "MOUSE_1")
+	step(15, "cards of its upgrades", function() spot = 0; menu_open() end, find_items)
+	step(1, "upgrades closed again", close_windows)
+end
+
+local sides = { "sim_default_duty_2", "sim_default_freedom_2", "sim_default_monolith_2", "sim_default_bandit_2", "sim_default_stalker_2" }
+
+-- In a function of its own: one function can only use 60 names from outside
+local function plan_devices()
+	group = "devices" -- only if it is asked for: the sound's device, effects and reverb. All is put back at the end
+	if groups and groups.devices then
+		step(4, "sounds as they are", function()
+			sound_was = { device = get_console():get_string("snd_device"), efx = get_console():get_bool("snd_efx") }
+			say("  device " .. tostring(sound_was.device) .. ", effects " .. tostring(sound_was.efx))
+			some_sounds()
+		end, go_round)
+		step(4, "started again", function() console_do("snd_restart") end)
+		step(4, "sounds after that", some_sounds, go_round)
+		step(4, "effects the other way", function() console_do("snd_efx " .. (sound_was.efx and "off" or "on")); console_do("snd_restart") end)
+		step(4, "effects on", function() console_do("snd_efx on"); console_do("snd_restart"); some_sounds() end, go_round)
+		step(6, "under a roof", function() under_a_roof(); some_sounds() end, go_round)
+		step(4, "outside again", function() if outside then db.actor:set_actor_position(outside) end end, go_round)
+		step(4, "reverb by hand", function()
+			console_do("snd_efx_reverb_overwrite 1"); console_do("snd_efx_reverb_overwrite_decay_time 8"); console_do("snd_efx_reverb_overwrite_gain 0.8")
+			some_sounds()
+		end, go_round)
+		step(3, "reverb of the level", function() console_do("snd_efx_reverb_overwrite 0") end, go_round)
+		step(5, "another device", function() other_device() end)
+		step(4, "sounds on it", some_sounds, go_round)
+		step(4, "the first device again", function() other_device(true) end)
+		step(4, "sounds there", some_sounds, go_round)
+		step(4, "effects as before", function() silence(); console_do("snd_efx " .. (sound_was.efx and "on" or "off")); console_do("snd_restart") end)
+		step(4, "sounds at the end", some_sounds, go_round)
+		step(1, "quiet after all", function() silence(); say("  device " .. tostring(get_console():get_string("snd_device")) .. ", effects " .. tostring(get_console():get_bool("snd_efx"))) end)
+	end
+
+	group = "screen" -- only if it is asked for: sizes and kinds of the window. All is put back at the end
+	if groups and groups.screen then
+		local function shown(name, work)
+			step(5, name, work)
+			step(0.5, "picture " .. name, function() screen_state(); say("  picture " .. name) end)
+			step(5, name .. " goes on", function() look(0, 0.5) end)
+		end
+		shown("screen-first", function()
+			screen_was = { mode = get_console():get_string("rs_screenmode"), size = get_console():get_string("vid_mode") }
+			for i, name in ipairs(get_console():get_token_list("vid_mode") or {}) do if i <= 40 then say("  size " .. name) end end
+		end)
+		shown("screen-small", function() screen_to(nil, "1280x720") end)
+		shown("screen-large", function() if has_size("2560x1440") then screen_to(nil, "2560x1440") end end)
+		step(4, "in a window", function() screen_to("windowed", "1280x720") end)
+		step(4, "in a window, larger", function() screen_state(); screen_to(nil, "1600x900") end)
+		step(4, "without a border again", function() screen_state(); screen_to("borderless", screen_was.size) end)
+		shown("screen-full", function() screen_to("fullscreen", has_size("2560x1440") and "2560x1440" or screen_was.size) end)
+		step(4, "from full screen to a window", function() screen_to("windowed", "1280x720") end)
+		step(4, "to full screen", function() screen_state(); screen_to("fullscreen", nil) end)
+		shown("screen-last", function() screen_state(); screen_to(screen_was.mode, screen_was.size) end)
+		step(4, "started again as it is", function() console_do("vid_restart") end)
+		step(2, "the screen at the end", screen_state)
+	end
+
+	group = "newgame" -- only if it is asked for, and last: a new game
+	if groups and groups.newgame then step(60, "a new game", function() close_windows(); start_new_game() end) end
+end
+
+-- Buttons, lists, sliders and boxes of the options, the tabs of the PDA; things that fall and lie on each other ----------
+local parts_of_page = {} -- kind -> what the options made of it last
+local function remember_parts(window)
+	local real = window.xml
+	window.xml = setmetatable({}, { __index = function(_, name)
+		return function(_, ...)
+			local made_now = real[name](real, ...)
+			local kind = name:match("^Init(%w+)")
+			if made_now and kind then parts_of_page[kind] = parts_of_page[kind] or {}; table.insert(parts_of_page[kind], made_now) end
+			return made_now
+		end
+	end })
+end
+-- Clicks into a window: how far to the right and down, as a share of it, and that many units more
+local function click_into(seconds, name, window, right, down, more, button)
+	local ready
+	step(seconds, name, function()
+		ready = nil
+		local w = window()
+		if not w then return say("  not there") end
+		local r = Frect()
+		w:GetAbsoluteRect(r)
+		point_at(r.x1 + (r.x2 - r.x1) * right, r.y1 + (r.y2 - r.y1) * down + (more or 0))
+		ready = time_global() + 300
+	end, function() if ready and time_global() >= ready then ready = nil; mouse(button or "MOUSE_1") end end)
+end
+local function part(kind, i) return function() return options_window and parts_of_page[kind] and parts_of_page[kind][i] end end
+local function tree(level_of_it, path, i) return function()
+	local list = options_window and options_window.bl[level_of_it] and options_window.bl[level_of_it][path]
+	parts_of_page = {}
+	return list and list[i]
+end end
+local function chosen(what)
+	local list, track, check = part("ComboBox", 1)(), part("TrackBar", 1)(), part("Check", 4)()
+	say(string.format("  %s: list %s, slider %s, box %s", what, tostring(list and list:CurrentID()), tostring(track and track:GetFValue()), tostring(check and check:GetCheck())))
+end
+local fallen = {}
+local function falling(name)
+	local obj = made[name] and level.object_by_id(made[name])
+	if not obj then return say("  " .. name .. " is not there") end
+	local at = obj:position()
+	local was = fallen[name]
+	say(string.format("  %s at %.3f %.3f %.3f, moved %.3f", name, at.x, at.y, at.z, was and at:distance_to(was) or 0))
+	fallen[name] = vector():set(at.x, at.y, at.z)
+end
+local stack = { { "bochka_close_1", 0.6 }, { "bochka_close_2", 1.8 }, { "bidon", 3.0 }, { "balon_01", 4.0 }, { "wpn_ak74", 5.0 }, { "medkit", 5.5 }, { "bread", 6.0 } }
+local function whole_stack() for i, one in ipairs(stack) do falling("stack" .. i) end end
+-- Who is there and who is only in the list, on this level, before and after the player goes far away and comes back.
+local function who_is_there(before)
+	local graph, here, near, now = game_graph(), alife():level_id(), alife():switch_distance(), {}
+	local there, listed, near_listed, far_there, came, went = 0, 0, 0, 0, 0, 0
+	alife():iterate_objects(function(se)
+		if IsStalker(nil, se:clsid()) or IsMonster(nil, se:clsid()) then
+			if graph:valid_vertex_id(se.m_game_vertex_id) and graph:vertex(se.m_game_vertex_id):level_id() == here then
+				local far = se.position:distance_to(db.actor:position())
+				now[se.id] = se.online
+				if se.online then there = there + 1 else listed = listed + 1 end
+				if se.online and far > near * 1.3 then far_there = far_there + 1 end
+				if not se.online and se:alive() and far < near * 0.7 then near_listed = near_listed + 1 end
+				if before and before[se.id] ~= nil and before[se.id] ~= se.online then
+					if se.online then came = came + 1 else went = went + 1 end
+				end
+			end
+		end
+		return false
+	end)
+	say(string.format("  switch distance %.0f m: %d there, %d only listed; %d there though far, %d alive and listed though near; %d came, %d went",
+		near, there, listed, far_there, near_listed, came, went))
+	return now
+end
+local function far_place() -- the place of the level's graph that is farthest away
+	local graph, here, from, best, most = game_graph(), alife():level_id(), db.actor:position(), nil, 0
+	local id = 0
+	while graph:valid_vertex_id(id) do
+		local vertex = graph:vertex(id)
+		if vertex:level_id() == here and vertex:level_point():distance_to(from) > most then
+			best, most = vertex:level_point(), vertex:level_point():distance_to(from)
+		end
+		id = id + 1
+	end
+	return best, most
+end
+local function plan_comings() -- only if it is asked for
+	group = "comings"
+	if not (groups and groups.comings) then return end
+	local home, before
+	-- The game's 750 m are more than most levels have.
+	local usual = nil
+	step(8, "nearer switch distance", function() usual = alife():switch_distance(); alife():set_switch_distance(90) end)
+	step(1, "who is there", function() home = vector():set(db.actor:position()); before = who_is_there() end)
+	step(20, "far away", function()
+		local place, metres = far_place()
+		if not place then error("no other place on this level") end
+		say(string.format("  %.0f m away", metres))
+		db.actor:set_actor_position(vector():set(place.x, place.y + 0.3, place.z))
+	end)
+	step(1, "who is there now", function() before = who_is_there(before); count_npcs() end)
+	step(20, "back home", function() db.actor:set_actor_position(home) end)
+	step(1, "who came back", function() who_is_there(before); count_npcs() end)
+	step(1, "a guest", function() put("comings_man", "sim_default_stalker_2", 5, 0) end)
+	step(3, "gets near", function() if not got("comings_man") then error("the guest did not come online") end end)
+	step(20, "far from the guest", function() db.actor:set_actor_position((far_place())) end)
+	step(1, "the guest is only listed", function()
+		local se = made.comings_man and alife_object(made.comings_man)
+		if not se then error("the guest is gone from the list") end
+		if se.online then error("the guest is still there") end
+	end)
+	step(15, "to the guest", function() db.actor:set_actor_position(home) end)
+	step(1, "the guest is there again", function()
+		if not got("comings_man") then error("the guest did not come back") end
+		away("comings_man")
+		alife():set_switch_distance(usual)
+	end)
+end
+
+-- What mutants do, in numbers: their states have no check mode, so the same group is played on two engines and compared.
+local bites, bites_watched, harmless = {}, false, false -- id -> hits on the player; harmless: hits are counted and then lose their strength
+local function watch_bites()
+	if bites_watched then return end
+	bites_watched = true
+	RegisterScriptCallback("actor_on_before_hit", function(shit)
+		local id = shit.draftsman and shit.draftsman:id()
+		if id then bites[id] = (bites[id] or 0) + 1 end
+		if harmless then shit.power = 0 end
+	end)
+end
+-- The weak burer again and again, watched every second: with the gun fired at him, and without.
+local function plan_burers() -- only if it is asked for
+	group = "burers"
+	if not (groups and groups.burers) then return end
+	local from, last, told, went, still
+	local function ask(o, what) local ok, answer = pcall(function() return o[what](o) end); return ok and tostring(answer) or "?" end
+	local function watched()
+		db.actor.health = 1
+		local o, now = made.burer and level.object_by_id(made.burer), time_global()
+		if not o or (told and now - told < 1000) then return end
+		local at = o:position()
+		if not from then from, last, told, went, still = vector():set(at), vector():set(at), now, 0, 0 end
+		local moved, enemy = at:distance_to(last), o:alive() and o:best_enemy()
+		went = went + moved
+		if moved < 0.1 then still = still + 1 end
+		say(string.format("  burer: moved %.1f m, %.1f m from the player, state %s, shield %s, health %.2f, %s, enemy %s%s", moved, at:distance_to(db.actor:position()),
+			ask(o, "get_monster_state"), ask(o, "get_burer_shield_active"), o.health, o:alive() and "alive" or "dead", enemy and enemy:name() or "none",
+			enemy and string.format(" at %.1f m, seen %s", at:distance_to(enemy:position()), tostring(o:see(enemy))) or ""))
+		last, told = vector():set(at), now
+	end
+	step(1, "gun ready", function() if mine("wpn_ak74") then in_hand("wpn_ak74", 3) else give("wpn_ak74", "ammo_5.45x39_fmj") end end)
+	step(1, "gun in the hands", function() in_hand("wpn_ak74", 3) end)
+	for i = 1, 6 do
+		local shot = i <= 3
+		step(14, string.format("burer %d %s", i, shot and "shot at" or "left alone"), function()
+			from, told = nil, nil
+			watch_bites()
+			harmless = true
+			get_console():execute("g_god off")
+			put("burer", "burer_weak", 14)
+			if shot then look(0); press("kWPN_FIRE", 7000) end
+		end, watched)
+		step(1, "burer away", function()
+			get_console():execute("g_god on")
+			harmless = false
+			say(string.format("  burer %d %s: went %.1f m, %d seconds without moving, %d hits on the player", i, shot and "shot at" or "left alone",
+				went or 0, still or 0, bites[made.burer or 0] or 0))
+			away("burer")
+		end)
+	end
+end
+-- The values of the weather at fixed hours, to be compared between two engines line by line.
+local function plan_skies() -- only if it is asked for
+	group = "skies"
+	if not (groups and groups.skies) then return end
+	local want, factor
+	local function keep() if want and level.get_weather() ~= want then level.set_weather(want, true) end end
+	local function values(hour)
+		local all = {}
+		for _, name in ipairs({ "sky_rotation", "far_plane", "fog_density", "fog_distance", "rain_density", "wind_velocity", "wind_direction", "sun_shafts_intensity",
+			"water_intensity", "tree_amplitude_intensity", "bloom_threshold", "bloom_exposure" }) do
+			local ok, v = pcall(weather.get_value_numric, name)
+			all[#all + 1] = name .. " " .. (ok and string.format("%.3f", v) or "?")
+		end
+		for _, name in ipairs({ "sky_color", "fog_color", "rain_color", "ambient_color", "sun_color", "sun_dir", "clouds_color", "hemisphere_color" }) do
+			local ok, v = pcall(weather.get_value_vector, name)
+			all[#all + 1] = name .. " " .. (ok and v and string.format("%.3f %.3f %.3f", v.x, v.y, v.z) or "?")
+		end
+		say(string.format("  SKY %s asked %s at %02d:%02d: %s", level.get_weather(), tostring(want), level.get_time_hours(), level.get_time_minutes(), table.concat(all, ", ")))
+	end
+	step(1, "time nearly stands", function() look(-0.1); factor = level.get_time_factor(); level.set_time_factor(0.01) end)
+	for _, one in ipairs({ "w_clear1", "w_clear2", "w_cloudy1", "w_cloudy2_dark", "w_partly1", "w_foggy1", "w_rain1", "w_storm1", "default_cloudy" }) do
+		for _, hour in ipairs({ 9, 14, 22 }) do
+			step(3, one .. " at " .. hour, function() clock_to(hour); want = one; level.set_weather(one, true) end, keep)
+			step(0.5, "values", function() values(hour) end, keep)
+		end
+	end
+	step(1, "time goes on", function() want = nil; level.set_time_factor(factor or 10) end)
+end
+local function plan_minds() -- only if it is asked for
+	group = "minds"
+	if not (groups and groups.minds) then return end
+	local seen
+	-- In god mode the engine does not tell the scripts about hits.
+	local function begins(name)
+		seen = { name = name, path = 0, near = 1000, top = 0, up = 0, seen_ms = 0 }
+		watch_bites()
+		harmless = true
+		get_console():execute("g_god off")
+	end
+	local function watched()
+		db.actor.health = 1
+		local o = made[seen.name] and level.object_by_id(made[seen.name])
+		if not o then return end
+		local at, now = o:position(), time_global()
+		if not seen.from then seen.from, seen.low = vector():set(at), at.y end
+		if seen.was then
+			local metres, ms = at:distance_to(seen.was), now - seen.was_ms
+			if ms > 100 then
+				seen.path = seen.path + metres
+				seen.top = math.max(seen.top, metres * 1000 / ms)
+				seen.was, seen.was_ms = vector():set(at), now
+			end
+		else
+			seen.was, seen.was_ms = vector():set(at), now
+		end
+		seen.near = math.min(seen.near, at:distance_to(db.actor:position()))
+		seen.low = math.min(seen.low, at.y)
+		seen.up = math.max(seen.up, at.y - seen.low)
+	end
+	local function ends()
+		local o = made[seen.name] and level.object_by_id(made[seen.name])
+		local enemy = o and o:alive() and o:best_enemy()
+		say(string.format("  %s: went %.1f m, fastest %.1f m/s, nearest %.1f m, up %.1f m, %d hits on the player, %s, enemy %s", seen.name,
+			seen.path, seen.top, seen.near, seen.up, bites[made[seen.name] or 0] or 0,
+			not o and "not there" or o:alive() and "alive" or "dead", enemy and enemy:name() or "none"))
+		get_console():execute("g_god on")
+		harmless = false
+	end
+	local function alone(section, seconds, more, each)
+		step(seconds, section .. " and the player", function()
+			watch_bites()
+			begins(section)
+			put(section, section, 14)
+			if more then more() end
+		end, function(share) watched(); if each then each(share) end end)
+		step(0.5, section .. " away", function() ends(); away(section) end)
+	end
+	for _, section in ipairs({ "dog_normal_red", "pseudodog_normal", "boar_normal", "flesh_01a_normal", "bloodsucker_normal", "snork_normal", "chimera_normal",
+		"gigant_normal", "cat_normal_a", "zombie_normal", "tushkano_normal", "psysucker_normal", "psy_dog", "m_controller_normal", "m_poltergeist_normal_tele" }) do
+		alone(section, 11)
+	end
+
+	-- The burer and things he can throw
+	local things, highest = { "wpn_ak74", "wpn_pm", "wpn_toz34", "bread", "medkit", "wpn_svd" }, 0
+	local function throws()
+		for i = 1, #things do
+			local o = made["thing" .. i] and level.object_by_id(made["thing" .. i])
+			if o then highest = math.max(highest, o:position().y - db.actor:position().y) end
+		end
+	end
+	alone("burer_normal", 20, function() for i, thing in ipairs(things) do put("thing" .. i, thing, 9, (i - 3.5) * 1.2) end end, throws)
+	step(1, "how high his things were", function()
+		say(string.format("  %.1f m above the player's feet", highest))
+		for i = 1, #things do away("thing" .. i) end
+	end)
+	step(12, "burer told to throw waves", function()
+		begins("burer")
+		put("burer", "burer_normal", 8)
+	end, function()
+		watched()
+		local o = made.burer and level.object_by_id(made.burer)
+		if o and o:alive() then o:burer_set_force_gravi_attack(true) end
+	end)
+	step(0.5, "that burer away", function() ends(); away("burer") end)
+
+	-- Shot at: the shield, running away
+	step(1, "gun ready", function() if mine("wpn_ak74") then in_hand("wpn_ak74", 3) else give("wpn_ak74", "ammo_5.45x39_fmj") end end)
+	step(1, "gun in the hands", function() in_hand("wpn_ak74", 3) end)
+	alone("burer_weak", 8, function() look(0); press("kWPN_FIRE", 7000) end)
+
+	-- Eating and dragging: a body, the player far enough away and not seen as food
+	local body_from
+	step(3, "somebody for the dogs", function() put("food", "sim_default_stalker_2", 16, 3) end)
+	step(2, "dies", function() local n = got("food"); if n then n:kill(db.actor) end end)
+	step(30, "dogs at the body", function()
+		local n = got("food")
+		body_from = n and vector():set(n:position())
+		begins("dog_a")
+		put("dog_a", "dog_normal_red", 20, 4)
+		put("dog_b", "dog_normal_red", 20, 2)
+		put("flesh", "flesh_01a_normal", 24, 5)
+		db.actor:set_actor_position(ahead(-25))
+	end, watched)
+	step(1, "what is left", function()
+		ends()
+		local n = got("food")
+		if n and body_from then say(string.format("  the body was moved %.1f m", n:position():distance_to(body_from))) end
+		away("dog_a"); away("dog_b"); away("flesh"); away("food")
+	end)
+
+	-- States forced by a script
+	step(2, "bloodsucker", function() begins("sucker"); put("sucker", "bloodsucker_normal", 10) end, watched)
+	for state = 0, 2 do
+		step(3, "told to be seen, " .. state, function()
+			local o = got("sucker")
+			if o then o:force_visibility_state(state) end
+		end, watched)
+		step(0.2, "is it", function() local o = got("sucker"); if o then say("  seen: " .. tostring(o:get_visibility_state())) end end)
+	end
+	step(0.5, "bloodsucker away", function() ends(); away("sucker") end)
+	step(2, "a dog", function() begins("pet"); put("pet", "dog_normal_red", 10) end, watched)
+	step(6, "told to lie down", function() local o = got("pet"); if o then o:force_stand_sleep_animation(0) end end)
+	step(4, "let go", function() local o = got("pet"); if o then o:release_stand_sleep_animation() end end, watched)
+	step(5, "led by a script", function()
+		local o = got("pet")
+		if not o then return end
+		o:script(true, "bench")
+		local act = entity_action()
+		act:set_action(move(move.run_fwd, ahead(12, 6)))
+		act:set_action(cond(cond.move_end))
+		o:command(act, true)
+	end, watched)
+	step(1, "that dog away", function() local o = got("pet"); if o then o:script(false, "bench") end; ends(); away("pet") end)
+	step(1, "how the mutants end", count_npcs)
+end
+
+-- Things on slopes and steps, a stash that is left and visited again, and another MSAA
+local function plan_places() -- only if it is asked for
+	group = "places"
+	if not (groups and groups.places) then return end
+	local round = { "bochka_close_1", "bochka_close_2", "bidon", "balon_01", "wpn_ak74", "bochka_close_1", "bidon", "medkit" }
+	local down = vector():set(0, -1, 0)
+	local home
+	local function lie(what)
+		local through, moving = 0, 0
+		for i = 1, #round do
+			local name = "round" .. i
+			local obj = made[name] and level.object_by_id(made[name])
+			if not obj then say("  " .. name .. " is not there") else
+				local at = obj:position()
+				local height = free(vector():set(at.x, at.y + 0.3, at.z), down, 50, obj, rq_target.rqtStatic) - 0.3
+				if height > 45 then through = through + 1 end
+				if fallen[name] and at:distance_to(fallen[name]) > 0.02 then moving = moving + 1 end
+				say(string.format("  %s: %.2f m above the ground, %.2f m from the player, moved %.2f m", round[i], height,
+					at:distance_to(db.actor:position()), fallen[name] and at:distance_to(fallen[name]) or 0))
+				fallen[name] = vector():set(at)
+			end
+		end
+		say(string.format("  %s: %d still move, %d below the ground", what, moving, through))
+	end
+	step(1, "things all round", function()
+		home = vector():set(db.actor:position())
+		for i, section in ipairs(round) do
+			local angle = i * math.pi / 4
+			put("round" .. i, section, 0, 0, 0, vector():set(home.x + math.sin(angle) * 7, home.y + 2.5, home.z + math.cos(angle) * 7))
+		end
+	end)
+	step(3, "they are down", function() lie("falling") end)
+	step(1, "pushed hard", function()
+		lie("fallen")
+		for i = 1, #round do
+			local o = made["round" .. i] and level.object_by_id(made["round" .. i])
+			if o then
+				local h = hit()
+				h.power, h.impulse, h.type, h.draftsman = 0.01, 600, hit.strike, db.actor
+				h.direction = vector():set(o:position()):sub(home)
+				h.direction:normalize()
+				h:bone("")
+				o:hit(h)
+			end
+		end
+	end)
+	for i = 1, 4 do step(2, "they roll " .. i, function() lie("after the push") end) end
+	step(1, "they rest", function() lie("at rest") end)
+	step(1, "all of them away", function() for i = 1, #round do away("round" .. i) end end)
+
+	-- A stash
+	local box = { "bread", "medkit", "bandage", "ammo_9x18_fmj" }
+	local held_before
+	local usual
+	local function in_box(wanted_item)
+		local o, names, found = got("stash"), {}, nil
+		if o then o:iterate_inventory_box(function(_, item)
+			names[#names + 1] = item:section()
+			if item:section() == wanted_item then found = item end
+		end, o) end
+		table.sort(names)
+		say(string.format("  %d things in the stash: %s", #names, table.concat(names, " ")))
+		return #names, found
+	end
+	step(2, "a stash", function() put("stash", "inv_backpack", 2) end)
+	step(2, "filled", function()
+		local se = made.stash and alife_object(made.stash)
+		if se then for _, section in ipairs(box) do alife_create_item(section, se) end end
+	end)
+	step(2, "opened", function() in_box(); local o = got("stash"); if o then o:use(db.actor) end end)
+	step(1, "closed", close_windows)
+	step(2, "one of its things taken", function()
+		local o = got("stash")
+		local _, item = in_box("bread")
+		if item then o:transfer_item(item, db.actor) else say("  no bread in it") end
+	end)
+	step(15, "left alone", function() usual = alife():switch_distance(); alife():set_switch_distance(90); held_before = in_box(); db.actor:set_actor_position((far_place())) end)
+	step(1, "is it only listed", function()
+		local se = made.stash and alife_object(made.stash)
+		say("  stash " .. (not se and "is gone" or se.online and "is still there" or "is only listed"))
+	end)
+	step(12, "visited again", function() db.actor:set_actor_position(home) end)
+	step(1, "what is in it", function()
+		if in_box() ~= held_before then error("the stash holds something else than before") end
+		for _ = 1, 2 do local o = got("stash"); if o then o:use(db.actor) end end
+	end)
+	step(1, "stash away", function() close_windows(); away("stash"); alife():set_switch_distance(usual) end)
+
+	-- Another MSAA, and back; the settings are put back after the test
+	for _, samples in ipairs({ "4x", "st_opt_off", "2x" }) do
+		step(8, "msaa " .. samples, function() console_do("r3_msaa " .. samples); console_do("vid_restart") end)
+		step(0.5, "picture msaa", function() say("  picture msaa-" .. (samples:gsub("[^a-z]", "") .. (samples:match("%d") == "4" and "four" or samples:match("%d") and "two" or ""))) end)
+		step(2, "msaa " .. samples .. " goes on", function() screen_state() end, go_round)
+	end
+	step(1, "how it ends", count_npcs)
+end
+
+local function plan_controls()
+	plan_comings()
+	plan_minds()
+	plan_burers()
+	plan_skies()
+	plan_places()
+	group = "controls" -- only if it is asked for. What it changes is thrown away again
+	if groups and groups.controls then
+		local nobody = { ShowDialog = function() end, Show = function() end, SetMsg = function() end }
+		step(2, "options", function()
+			close_windows()
+			options_window = ui_options.UIOptions()
+			options_window.owner = nobody
+			remember_parts(options_window)
+			options_window:ShowDialog(true)
+		end)
+		click_into(1.5, "sound", tree(1, "", 2), 0.5, 0.5)
+		step(0.5, "sound as it is", function() chosen("as it is") end)
+		click_into(1.2, "list of devices open", part("ComboBox", 1), 0.5, 0, 12)
+		step(0.5, "picture controls-list", function() say("  picture controls-list") end)
+		click_into(1.2, "second of the list", part("ComboBox", 1), 0.4, 0, 60)
+		click_into(1.2, "slider", part("TrackBar", 1), 0.3, 0.5)
+		click_into(1.2, "slider further", part("TrackBar", 1), 0.8, 0.5)
+		click_into(1.2, "box", part("Check", 4), 0.5, 0.5)
+		step(0.5, "sound after that", function() chosen("after that") end)
+		step(0.5, "picture controls-sound", function() say("  picture controls-sound") end)
+		click_into(1.5, "controls", tree(1, "", 3), 0.5, 0.5)
+		click_into(1.5, "keys", tree(2, "control", 2), 0.5, 0.5)
+		step(0.5, "picture controls-keys", function() say("  picture controls-keys") end)
+		click_into(1, "a key chosen", function() return options_window and options_window.dlg_controls end, 0.68, 0.25)
+		step(0.5, "picture controls-key", function() say("  picture controls-key") end)
+		step(1, "F14 for it", function() mouse("DIK_F14") end)
+		step(0.5, "picture controls-key-set", function() say("  picture controls-key-set") end)
+		click_into(1.5, "cancel", function() return options_window and options_window.btn_cancel end, 0.5, 0.5)
+		step(0.5, "picture controls-question", function() say("  picture controls-question") end)
+		step(1.5, "yes", function() mouse("DIK_RETURN") end)
+		step(1, "options gone", function()
+			say("  still shown: " .. tostring(options_window and options_window:IsShown()))
+			if options_window and options_window:IsShown() then options_window:HideDialog() end
+			options_window = nil
+		end)
+		step(2, "PDA", function() press("kACTIVE_JOBS") end)
+		for i, tab in ipairs({ "eptRanking", "eptRelations", "eptContacts", "eptEncyclopedia", "eptRadio", "eptLogs", "eptTasks" }) do
+			step(1.5, "PDA " .. tab, function()
+				local pda = ActorMenu.get_pda_menu()
+				if not (pda and pda:IsShown()) then return say("  no PDA") end
+				pda:SetActiveSubdialog(tab)
+			end)
+			if i == 1 or i == 4 then step(0.5, "picture controls-" .. tab, function() say("  picture controls-" .. tab) end) end
+		end
+		for i, x in ipairs({ 366, 522, 600, 756, 288 }) do
+			step(1.2, "PDA tab clicked " .. i, function() point_at(x, 70) end, function(share) if share > 0.3 and spot ~= i then spot = i; mouse("MOUSE_1") end end)
+			step(0.3, "PDA tab is", function() say("  " .. tostring(ActorMenu.get_pda_menu():GetActiveSection())) end)
+		end
+		step(1, "PDA closed again", close_windows)
+	end
+
+	group = "falls" -- only if it is asked for
+	if groups and groups.falls then
+		step(1, "things in the air", function() for i, one in ipairs(stack) do put("stack" .. i, one[1], 4, 0, one[2]) end end)
+		step(1, "they fall", whole_stack)
+		step(3, "they fall on", whole_stack)
+		step(0.5, "picture falls", function() say("  picture falls") end)
+		step(6, "they lie", whole_stack)
+		step(3, "still there", whole_stack)
+		step(0.5, "grenade given", function() give("grenade_f1") end)
+		step(3, "somebody beside it", function() put("falls_man", "sim_default_stalker_2", 5, 1.5) end)
+		step(1, "dies", function() local n = got("falls_man"); if n then n:kill(db.actor) end end)
+		step(4, "blast at the stack", function()
+			local at = got("stack1")
+			if at then
+				local g = level.object_by_id(made.stack1):position()
+				local h = hit()
+				h.power, h.impulse, h.type, h.draftsman = 0.1, 400, hit.explosion, db.actor
+				h.direction = vector():set(0.3, 1, 0.3)
+				h:bone("")
+				for i = 1, #stack do local o = made["stack" .. i] and level.object_by_id(made["stack" .. i]); if o then o:hit(h) end end
+			end
+		end)
+		step(5, "after the blast", whole_stack)
+		step(5, "they lie again", whole_stack)
+		step(1, "all as it came to rest", whole_stack)
+		step(1, "all of it gone", function() for i = 1, #stack do away("stack" .. i) end; away("falls_man") end)
+	end
+end
+
+local function load_old(name)
+	step(60, "loads " .. name, function()
+		close_windows()
+		if not write_file(in_appdata(arrival), name) then error("cannot write " .. arrival) end
+		get_console():execute("load " .. name)
+	end)
+	step(1, "nothing was loaded", function() error(name .. " was not loaded") end)
+end
+
+local function plan()
+	local short = groups and groups.short -- the same with less time for the long steps
+
+	group = "still" -- only if it is asked for: before anything else, so that nothing the tour does is in it
+	if groups and groups.still then
+		step(2, "settles", function() end)
+		step(38, "stands still", function() end, count_frame)
+		step(1, "its frames", frame_times)
+	end
+
+	setup()
+
+	group = "guns"
+	gun("wpn_pm", 2, "ammo_9x18_fmj")
+	gun("wpn_mp412", 2, "ammo_357_hp_mag")
+	gun("wpn_bm16", 3, "ammo_12x70_buck")
+	gun("wpn_toz34", 3, "ammo_12x70_buck")
+	gun("wpn_spas12", 3, "ammo_12x70_buck", { last = 5 })
+	gun("wpn_ak74", 3, "ammo_5.45x39_fmj", { modes = true })
+	gun("wpn_svd", 3, "ammo_7.62x54_7h1")
+	step(1, "knife in the hands", function() if not mine("wpn_knife") then give("wpn_knife") end end)
+	step(1.5, "knife drawn", function() in_hand("wpn_knife", 1) end)
+	step(1.2, "knife slash", function() press("kWPN_FIRE", 200) end)
+	step(1.5, "knife stab", function() press("kWPN_ZOOM", 200) end)
+
+	group = "blasts"
+	step(0.5, "look up a little", function() look(-0.35) end)
+	step(1, "grenades given", function() give("grenade_f1", "grenade_rgd5") end)
+	for _, g in ipairs({ "grenade_f1", "grenade_rgd5" }) do
+		step(2, g .. " in the hands", function() in_hand(g, 4) end)
+		step(4.5, g .. " thrown", function() press("kWPN_FIRE", 900) end)
+	end
+	gun("wpn_rg-6", 3, "ammo_vog-25", { no_aim = true, last = 4, fire = 2 })
+	gun("wpn_rpg7", 3, "ammo_og-7b", { no_aim = true, last = 5, fire = 3 })
+	step(1, "gas tank and mine put down", function() put("tank", "explosive_tank", 12); put("mine", "mine_actor", 12, 3) end)
+	step(3, "gas tank and mine hit", function()
+		for _, name in ipairs({ "tank", "mine" }) do
+			local obj = got(name)
+			if obj then
+				local h = hit()
+				h.power, h.impulse, h.type, h.direction, h.draftsman = 10, 100, hit.explosion, vector():set(0, 1, 0), db.actor
+				obj:hit(h)
+			end
+		end
+	end)
+	step(0.5, "look ahead", function() look(0) end)
+
+	group = "items"
+	local food = { "medkit", "bandage", "antirad", "bread", "vodka", "conserva", "energy_drink" }
+	step(1.5, "food and medicine given", function() give(unpack(food)) end)
+	for _, section in ipairs(food) do step(0.7, section .. " used", function() eat(section) end) end
+	step(1, "bottle put down (needs the test section)", function() if ini_sys:section_exist("bench_bottle") then put("bottle", "bench_bottle", 3) end end)
+	step(1.5, "bottle hit", function()
+		local obj = made.bottle and got("bottle")
+		if obj then
+			local h = hit()
+			h.power, h.impulse, h.type, h.direction, h.draftsman = 5, 10, hit.fire_wound, vector():set(0, 0, 1), db.actor
+			obj:hit(h)
+		end
+	end)
+	step(1.5, "artefacts", function() put("af", "af_medusa", 3); put("af2", "af_fireball", 4, 1); give("af_medusa", "detector_simple", "detector_advanced") end)
+	step(1, "artefact on the belt", function() local a = mine("af_medusa"); if a then db.actor:move_to_belt(a) end end)
+	step(1, "detector in its slot", function() local d = mine("detector_simple"); if d then db.actor:move_to_slot(d, 9) end end)
+	step(4, "detector out", function() press("kDETECTOR") end)
+	step(1.5, "detector away", function() press("kDETECTOR") end)
+	step(1, "other detector in its slot", function() local d = mine("detector_advanced"); if d then db.actor:move_to_slot(d, 9) end end)
+	step(4, "other detector out", function() press("kDETECTOR") end)
+	step(1.5, "other detector away", function() press("kDETECTOR") end)
+	step(1.5, "torch", function() press("kTORCH") end)
+	step(1.5, "night vision", function() press("kNIGHT_VISION") end)
+	step(1, "something dropped", function() local b = mine("af_medusa"); if b then db.actor:drop_item(b) end end)
+
+	group = "moves"
+	step(2, "forward", function() press("kFWD", 1500) end)
+	step(2.5, "sprint", function() press("kFWD", 2000); press("kSPRINT_TOGGLE") end)
+	step(1.5, "jump", function() press("kJUMP", 150) end)
+	step(1.5, "crouch and forward", function() press("kCROUCH", 1200); press("kFWD", 1200) end)
+	step(1.2, "lean", function() press("kL_LOOKOUT", 800) end)
+	step(1.5, "back again", function() press("kBACK", 1300) end)
+
+	group = "windows"
+	step(2.5, "inventory", function() press("kINVENTORY") end)
+	step(1, "inventory closed", close_windows)
+	step(3, "PDA", function() press("kACTIVE_JOBS") end)
+	step(1.5, "PDA closed", close_windows)
+	step(3, "talk", function() local n = near_npc(true); if n then n:enable_talk(); db.actor:run_talk_dialog(n, false) end end)
+	step(1, "talk closed", close_windows)
+	step(2.5, "trade", function() local n = near_npc(true); if n then n:start_trade(db.actor) end end)
+	step(1, "trade closed", close_windows)
+	step(1, "a trader's new goods", function()
+		local n = near_npc(true)
+		if n then n:buy_supplies(ini_file("items\\trade\\trade_generic_barman.ltx"), "supplies_1") end
+	end)
+	step(2.5, "upgrades", function() local n = near_npc(true); if n then n:start_upgrade(db.actor) end end)
+	step(1, "upgrades closed", close_windows)
+	step(2.5, "item list of the debug menu", function()
+		item_list = ui_debug_launcher.UIDebug_ItemSpawn(nil)
+		item_list:ShowDialog(true)
+		item_list:Reset()
+	end)
+	step(1, "item list closed", function() if item_list then item_list:HideDialog(); item_list = nil end end)
+	step(2.5, "guns as solid icons", function()
+		icons = bench_tour_icons()
+		icons:ShowDialog(true)
+	end)
+	step(1, "icons away", function() if icons then icons:Close() end end)
+
+	group = "cards"
+	step(1.5, "clothes, a helmet and a gun with an upgrade", function()
+		give("wpn_ak74", "wpn_pm", "ammo_9x18_fmj", "novice_outfit", "stalker_outfit", "helm_respirator", "af_medusa", "medkit", "bread", "wpn_addon_silencer")
+	end)
+	step(1, "the upgrade", function()
+		local gun = mine("wpn_ak74")
+		if not gun or not ini_sys:line_exist("wpn_ak74", "upgrades") then return say("  no upgrades") end
+		local first = ini_sys:r_string("wpn_ak74", "upgrades"):match("[^,%s]+")
+		local upgrade = first and ini_sys:line_exist(first, "elements") and ini_sys:r_string(first, "elements"):match("[^,%s]+")
+		if upgrade then say("  " .. upgrade); gun:install_upgrade(upgrade) else say("  no upgrades") end
+	end)
+	step(1, "the inventory of the engine", function()
+		if not (ui_wpn_params and ui_wpn_params.GetRPM) then return say("  the base game's ui_wpn_params is missing, guns cannot be shown") end
+		engine_menu(true)
+		press("kINVENTORY")
+	end)
+	step(15, "where everything is", start_finding, find_items)
+	step(30, "cards of all that is in it", start_cards({ "wpn_ak74", "wpn_pm", "stalker_outfit", "novice_outfit", "helm_respirator", "af_medusa",
+		"bread", "medkit", "ammo_9x18_fmj", "wpn_addon_silencer" }, 24), show_cards)
+	click_step(1.5, "right click on a gun", "wpn_ak74", "MOUSE_2")
+	step(1, "its list closed again", function() if menu_open() then point_at(4, 4); mouse("MOUSE_1") end end)
+	for _, section in ipairs({ "wpn_pm", "helm_respirator", "stalker_outfit", "af_medusa", "bread" }) do
+		click_step(1.5, "double click on " .. section, section, "MOUSE_1", true)
+	end
+	step(1, "it is closed", close_windows)
+	step(1, "trade in the engine's window", function()
+		local n = near_npc(true)
+		if n then engine_menu(true); n:start_trade(db.actor) end
+	end)
+	step(15, "where the goods are", start_finding, find_items)
+	step(20, "cards with prices", start_cards({ "wpn_ak74", "novice_outfit", "medkit", "wpn_addon_silencer" }, 16), show_cards)
+	for _, section in ipairs({ "wpn_addon_silencer", "medkit" }) do
+		click_step(1.5, "into the trade: " .. section, section, "MOUSE_1", true)
+	end
+	step(1, "that is closed too", close_windows)
+	step(3, "somebody to search", function() put("body", "sim_default_stalker_2", 4, 1) end)
+	step(3, "dies", function() local n = got("body"); if n and n:alive() then n:kill(db.actor) end end)
+	step(1, "searched in the engine's window", function()
+		local n = got("body")
+		if n and not n:alive() then engine_menu(true); n:use(db.actor) end
+	end)
+	step(15, "what the body has", start_finding, find_items)
+	step(8, "cards of that", start_cards({}, 8), show_cards)
+	step(1, "all of it taken", function() if menu_open() then press("kSPRINT_TOGGLE") end end)
+	step(1, "body closed", close_windows)
+	upgrades_window()
+
+	group = "video"
+	for i = 1, 3 do
+		step(6, "video " .. i, function()
+			close_windows()
+			local all = files_of("$game_textures$", "*.ogm")
+			table.sort(all, function(a, b) if a.size ~= b.size then return a.size < b.size end return a.name < b.name end)
+			if #all == 0 then return say("  the game has no .ogm") end
+			local name = all[math.max(1, math.floor(#all * i / 3))].name:gsub("%.ogm$", "")
+			say("  " .. name .. ", one of " .. #all)
+			film = bench_tour_film(name)
+			film:ShowDialog(true)
+		end)
+	end
+	step(1, "videos closed", close_windows)
+
+	group = "zones"
+	local zones = { "zone_mine_gravitational_average", "zone_gravi_zone", "zone_witches_galantine_average", "zone_mine_electric_average", "zone_mine_acidic_average", "zone_mine_thermal_average", "zone_burning_fuzz_average" }
+	step(3, "anomalies", function()
+		for i, section in ipairs(zones) do
+			local se = put(section, section, 9, (i - 4) * 4)
+			local data = se and utils_stpk.get_anom_zone_data(se)
+			if data then
+				local shape = { shtype = 0, offset = vector():set(0, 0, 0), center = vector():set(0, 0, 0), radius = 2.5 }
+				data.shapes[1] = shape
+				utils_stpk.set_anom_zone_data(data, se)
+			end
+		end
+	end)
+	step(4, "a dog and a bolt's worth of things into them", function()
+		for i, section in ipairs(zones) do put("bait" .. i, "bread", 9, (i - 4) * 4, 1) end
+		put("dog0", "dog_weak_red", 9, -12, 0.5); put("dog1", "dog_weak_red", 9, -8, 0.5)
+	end)
+	step(1, "anomalies away", function() for _, section in ipairs(zones) do away(section) end end)
+
+	group = "mutants"
+	local beasts = { "dog_normal_red", "boar_normal", "flesh_01a_normal", "bloodsucker_normal", "snork_normal", "pseudodog_normal", "tushkano_normal", "zombie_normal", "cat_normal_a", "burer_normal", "chimera_normal", "gigant_normal", "psysucker_normal" }
+	for i = 1, #beasts, 3 do
+		step(7, "mutants from " .. beasts[i], function()
+			for k = i, math.min(i + 2, #beasts) do put(beasts[k], beasts[k], 12, (k - i - 1) * 5) end
+		end)
+		step(0.5, "those mutants away", function() for k = i, math.min(i + 2, #beasts) do away(beasts[k]) end end)
+	end
+
+	group = "fights"
+	step(1, "gun ready", function() if mine("wpn_ak74") then in_hand("wpn_ak74", 3) else give("wpn_ak74", "ammo_5.45x39_fmj") end end)
+	step(10, "NPCs of five sides", function()
+		for i, section in ipairs(sides) do put(section .. "a", section, 14 + i, (i - 3) * 4); put(section .. "b", section, 17 + i, (i - 3) * 4) end
+	end)
+	step(5, "player joins", function() press("kWPN_FIRE", 2500) end)
+	step(8, "it goes on", function() end)
+	step(2, "one of them dies", function() local n = got(sides[1] .. "a"); if n and n:alive() then n:kill(db.actor) end end)
+	step(2.5, "body searched", function() local n = made[sides[1] .. "a"] and got(sides[1] .. "a"); if n and not n:alive() then n:use(db.actor) end end)
+	step(1, "body closed", close_windows)
+
+	group = "car"
+	step(4, "car", function()
+		car_was = nil
+		local angle, dir, room = way_out()
+		say(string.format("  %.0f metres of even ground in the best direction", room))
+		local at = db.actor:position()
+		local se = put("car", "veh_niva", 0, 0, 0, vector():set(at.x + dir.x * 5, at.y + 1, at.z + dir.z * 5))
+		if se then se.angle = vector():set(0, angle, 0) end -- it is there from the next update on
+	end)
+	step(3, "into the car", function() local c = got("car"); if c then db.actor:attach_vehicle(c, true) end end)
+	-- kFWD starts the engine, and the gears change by themselves. kACCEL is gear up: in a high gear a slow car has no
+	-- strength, and each change lets the engine race and the wheels go without power. So that key comes last.
+	step(2, "engine and headlights", function()
+		press("kTORCH")
+		local c = car_state()
+		if c and not c:IsActiveEngine() then press("kDETECTOR") end
+	end)
+	step(6, "drive at 3 m/s", function()
+		local c = car_state()
+		if c then c:SetTargetSpeed(3) end
+		press("kFWD", 5500)
+	end, car_watch)
+	step(7, "drive", function()
+		local c = car_state()
+		if c then c:ClearTargetSpeed() end
+		press("kFWD", 6900)
+	end, car_watch)
+	step(1, "how fast it goes and what it sees", function()
+		local c, npc = car_state(), near_npc(true)
+		if c and npc then say("  sees somebody: " .. tostring(c:IsObjectVisible(npc))) end
+	end)
+	step(2.5, "brake", function() press("kJUMP", 1500) end)
+	step(3, "to the left", function() car_state(); press("kL_STRAFE", 2500); press("kFWD", 2500) end)
+	step(3, "to the right", function() car_state(); press("kR_STRAFE", 2500); press("kFWD", 2500) end)
+	step(4, "brake and back", function() car_state(); press("kBACK", 3800) end)
+	step(1.5, "camera behind it", function() car_state(); press("kCAM_2") end)
+	step(1.5, "free camera", function() press("kCAM_3") end)
+	step(1, "camera of the driver", function() press("kCAM_1") end)
+	step(5, "a steady speed by script", function()
+		local c = car_state()
+		if c then
+			if not c:IsActiveEngine() then c:StartEngine() end
+			c:SetTargetSpeed(6)
+			c:SetSteer(0.4)
+		end
+		press("kFWD", 4800)
+	end)
+	step(4, "gear up by hand", function()
+		local c = car_state()
+		if c then c:ClearTargetSpeed() end
+		press("kFWD", 3900)
+		press("kACCEL", 100)
+	end, car_watch)
+	step(1.5, "engine off", function()
+		local c = car_state()
+		if c then c:ClearTargetSpeed(); c:SetSteer(0); c:StopEngine() end
+	end)
+	step(2, "out of the car", function() db.actor:detach_vehicle(true) end)
+	step(3, "car hit", function()
+		local c = got("car")
+		if c then
+			local h = hit()
+			h.power, h.impulse, h.type, h.direction, h.draftsman = 50, 500, hit.explosion, vector():set(0, 1, 0), db.actor
+			c:hit(h)
+		end
+	end)
+
+	group = "drone"
+	step(3, "drone (needs the test section)", function()
+		if ini_sys:section_exist("bench_drone") then
+			if make_drone_model() then put("drone", "bench_drone", 6, 0, 1) end
+		else
+			say("  no section bench_drone")
+		end
+	end)
+	local drone_from -- the actor moves with it, so the height is from where it stood
+	local function fly(seconds, name, ...)
+		local keys = { ... }
+		step(seconds, "drone " .. name, function()
+			local d = made.drone and got("drone")
+			if not d then return end
+			local pos, vel, m = d:position(), d:get_car():CurrentVel(), d:xform()
+			drone_from = drone_from or vector():set(pos.x, pos.y, pos.z)
+			say(string.format("  engine %s, height %.1f, %.1f metres from the start, moves %.1f %.1f %.1f, up is %.2f %.2f %.2f", tostring(d:get_car():IsActiveEngine()),
+				pos.y - drone_from.y, pos:distance_to(drone_from), vel.x, vel.y, vel.z, m.j.x, m.j.y, m.j.z))
+			for _, key in ipairs(keys) do press(key, seconds * 900) end
+		end)
+	end
+	step(2, "into the drone", function() local d = made.drone and got("drone"); if d then db.actor:attach_vehicle(d, true) end end)
+	step(2, "engine of the drone", function()
+		local d = made.drone and got("drone")
+		if d and not d:get_car():IsActiveEngine() then d:get_car():StartEngine() end
+	end)
+	-- Without keys it brakes; with keys for the way ahead or aside it keeps the speed it has upwards too. So: a short time up,
+	-- a rest, and at the end down for long enough that nobody gets out in the air.
+	fly(1, "up", "kSPRINT_TOGGLE")
+	fly(3, "rests")
+	fly(2, "forward", "kFWD")
+	fly(2, "back", "kBACK")
+	fly(2, "to the left", "kL_STRAFE")
+	fly(2, "to the right", "kR_STRAFE")
+	fly(2, "turns", "kL_LOOKOUT")
+	fly(2, "turns the other way", "kR_LOOKOUT")
+	fly(2, "with keys against each other", "kFWD", "kBACK", "kSPRINT_TOGGLE", "kCROUCH")
+	fly(3, "hovers")
+	fly(3, "down", "kCROUCH")
+	fly(3, "down to the ground", "kCROUCH")
+	local down_next = 0
+	step(20, "drone lands, at most 20 seconds", function() down_next = 0 end, function()
+		local d = made.drone and got("drone")
+		if not d then return "enough" end
+		if time_global() < down_next then return end
+		down_next = time_global() + 200
+		local pos, vel = d:position(), d:get_car():CurrentVel()
+		local speed = math.sqrt(vel.x ^ 2 + vel.y ^ 2 + vel.z ^ 2)
+		local ground = free(vector():set(pos.x, pos.y + 1, pos.z), vector():set(0, -1, 0), 100, d, rq_target.rqtStatic) - 1
+		if ground < 1.5 and speed < 0.5 then
+			say(string.format("  stands, %.1f metres above the ground", ground))
+			return "enough"
+		end
+		press("kCROUCH", 300)
+	end)
+	step(2, "out of the drone", function() if made.drone and got("drone") then db.actor:detach_vehicle(true) end end)
+	step(1, "drone away", function() away("drone") end)
+
+	group = "turret"
+	step(3, "turret", function() put("turret", "stationary_mgun", 3, 2, 0.3) end)
+	step(3, "behind the turret", function() local t = got("turret"); if t then db.actor:attach_vehicle(t, true) end end)
+	step(3, "turret fired", function() press("kWPN_FIRE", 2000) end)
+	step(2, "away from the turret", function() db.actor:detach_vehicle(true) end)
+
+	group = "helicopter"
+	step(8, "helicopter", function() local se = utils_stpk.spawn_heli(); if se then made.heli = se.id end end)
+	step(1, "helicopter away", function() away("heli") end)
+
+	group = "rain"
+	step(6, "heavy rain", function() level.set_weather("w_storm1", true) end)
+	step(5, "into the sky", function() say(string.format("  rain %.2f", level.rain_factor())); look(-0.9) end)
+	step(5, "at the ground", function() look(0.6) end)
+	step(2, "clear again", function() look(0); level.set_weather("w_clear1", true) end)
+
+	group = "weather" -- only if it is asked for: kinds of weather, a surge and a psi storm
+	if groups and groups.weather then
+		for _, one in ipairs({ "w_foggy2", "w_storm2", "w_partly1", "default_rain", "w_clear1" }) do
+			step(4, one, function() level.set_weather(one, true); look(-0.25) end)
+			step(3, one .. ", three hours later", function() level.change_game_time(0, 3, 0); say(string.format("  weather %s, rain %.2f", level.get_weather(), level.rain_factor())) end)
+		end
+		step(3, "files read again", function() weather.reload(); say("  weather " .. level.get_weather()) end)
+		step(3, "changes slowly", function() level.set_weather("w_cloudy1", false) end)
+		step(35, "a surge", function() surge_manager.start_surge() end, function(share) look(0, 0.002) end)
+		step(8, "the surge ends", function() surge_manager.get_surge_manager():end_surge(true) end)
+		step(25, "a psi storm", function() psi_storm_manager.start_psi_storm() end)
+		step(8, "the psi storm ends", function() psi_storm_manager.stop_psi_storm() end)
+		step(2, "clear", function() look(0); level.set_weather("w_clear1", true); say("  weather " .. level.get_weather()) end)
+		step(1, "who is left", count_npcs)
+	end
+
+	group = "sounds"
+	step(short and 15 or 60, (short and 60 or 240) .. " sounds on all sides", function() sound_files() end, many_sounds(short and 60 or 240))
+	step(2, "quiet", silence)
+	step(short and 10 or 40, "the 16 longest at once, going round", function() long_sounds(16, sound_object.looped) end, go_round)
+	step(2, "quiet again", silence)
+	step(short and 5 or 20, "the four longest without a place", function() long_sounds(4, sound_object.s2d) end)
+	step(2, "quiet at last", silence)
+
+	plan_devices()
+	plan_controls()
+
+	group = "lights" -- only if it is asked for: stands still, for pictures to be compared
+	if groups and (groups.lights or groups.screens) then
+		local yaw = db.actor:get_actor_direction().x
+		local function torch() -- the item: the player has no switch for it, and the key only turns it round
+			return db.actor:item_in_slot(10)
+		end
+		local function torch_to(on)
+			local item = torch()
+			if not item then return say("  no torch in slot 10") end
+			-- item_device has its own switch and makes the torch follow it
+			if item_device and item_device.toggle_torch and (item_device.is_torch_active() == item:id()) ~= on then item_device.toggle_torch() end
+			if item:torch_enabled() ~= on then item:enable_torch(on) end
+		end
+		local function state()
+			local item = torch()
+			local people = 0
+			for _, id in pairs(db.OnlineStalkers) do
+				local npc = level.object_by_id(id)
+				if npc and IsStalker(npc) and npc:id() ~= 0 and npc:position():distance_to(db.actor:position()) < 40 then people = people + 1 end
+			end
+			say(string.format("  torch %s, weather %s, fog_distance %.1f, %02d:%02d, %d NPCs within 40 metres", item and tostring(item:torch_enabled()) or "none",
+				level.get_weather(), weather.get_value_numric("fog_distance"), level.get_time_hours(), level.get_time_minutes(), people))
+		end
+		local wanted_weather -- the game's scripts put theirs back, so it is set again whenever it has changed
+		local function keep()
+			if wanted_weather and level.get_weather() ~= wanted_weather then level.set_weather(wanted_weather, true) end
+		end
+		local function sky(hour, weather) clock_to(hour); wanted_weather = weather; keep() end
+		local function picture(name, setup)
+			step(6, name, setup, keep)
+			step(0.5, "picture " .. name, function() state(); say("  picture " .. name) end, keep)
+			step(12, name .. " stands still", function() end, keep) -- the log is written out when a step begins: only now is that line in the file
+			step(1, name .. " afterwards", state, keep)
+		end
+		local function view(turn, pitch) db.actor:set_actor_direction(yaw + turn, pitch) end
+		step(1, "no storms", function() -- moving the clock would start them
+			psi_storm_manager.get_psi_storm_manager()._delta = 1e9
+			surge_manager.get_surge_manager()._delta = 1e9
+		end)
+		step(1, "hands empty", function() db.actor:activate_slot(0) end)
+		if groups.lights then
+		picture("sun-ahead", function() torch_to(false); sky(8, "w_clear1"); view(0, 0) end)
+		picture("sun-behind", function() view(math.pi, 0) end)
+		picture("wet-ground", function() sky(14, "w_storm1"); view(0, 0.6) end)
+		picture("torch-in-fog", function() sky(23, "w_foggy1"); view(0, 0); torch_to(true) end)
+		picture("torch-off-in-fog", function() torch_to(false) end)
+		end
+		step(1, "noon", function() sky(12, "w_clear1") end)
+		step(1, "guns for the icons", function() give("wpn_ak74", "wpn_svd", "wpn_pm") end)
+		picture("solid-icons", function() icons = bench_tour_icons(); icons:ShowDialog(true) end)
+		step(1, "icons away", function() if icons then icons:Close() end end)
+		if groups.screens then -- what the interface draws, for pictures with and without -xr_rs_picture_list_off
+			step(1.5, "things to look at", function() give("detector_simple", "medkit", "bread", "novice_outfit", "helm_respirator", "ammo_7.62x54_7h1"); view(0, 0) end)
+			picture("inventory", function() press("kINVENTORY") end)
+			step(1, "inventory closed", close_windows)
+			picture("map", function() press("kACTIVE_JOBS") end)
+			step(1, "map closed", close_windows)
+			step(3, "a gun with a scope", function() in_hand("wpn_svd", 3) end)
+			picture("scope", function() press("kWPN_ZOOM", 19000) end)
+			step(2, "hands empty again", function() db.actor:activate_slot(0) end)
+			step(1, "detector in its slot", function() local d = mine("detector_simple"); if d then db.actor:move_to_slot(d, 9) end end)
+			picture("detector", function() press("kDETECTOR") end)
+			step(1.5, "detector away", function() press("kDETECTOR") end)
+		end
+	end
+
+	group = "night" -- only if it is asked for: the lamps of the level and of the NPCs, and the player's
+	if groups and groups.night then
+		local function dark() if level.get_weather() ~= "w_clear1" then level.set_weather("w_clear1", true) end end
+		local yaw = 0
+		local function round(share) dark(); db.actor:set_actor_direction(yaw + share * 6.283, 0) end
+		local function torch_to(on)
+			local item = db.actor:item_in_slot(10)
+			if not item then return say("  no torch in slot 10") end
+			if item_device and item_device.toggle_torch and (item_device.is_torch_active() == item:id()) ~= on then item_device.toggle_torch() end
+			if item:torch_enabled() ~= on then item:enable_torch(on) end
+		end
+		step(3, "it is 23 o'clock", function()
+			psi_storm_manager.get_psi_storm_manager()._delta = 1e9 -- moving the clock would start them
+			surge_manager.get_surge_manager()._delta = 1e9
+			torch_to(false)
+			clock_to(23)
+			dark()
+		end, dark)
+		step(12, "lamps all round", function() yaw = db.actor:get_actor_direction().x; count_npcs() end, round)
+		step(0.5, "picture night", function() say("  picture night") end, dark)
+		step(12, "with the player's torch", function() torch_to(true) end, round)
+		step(2, "noon", function() torch_to(false); clock_to(12) end)
+	end
+
+	group = "options" -- only if it is asked for: the page Visual > Basic of the options, which opens first. Nothing is changed there
+	if groups and groups.options then
+		step(2, "Visual > Basic", function()
+			close_windows()
+			options_window = ui_options.UIOptions()
+			options_window:ShowDialog(true)
+			if options_upscaling then say("  upscaling " .. (options_upscaling.can_upscale() and "can be chosen" or "is not possible, so there is a hint")) end
+		end)
+		step(0.5, "picture options", function() say("  picture options") end)
+		step(6, "stands still", function() end)
+		step(1, "its end", function() options_window.scroll_opt:ScrollToEnd() end)
+		step(0.5, "picture options-end", function() say("  picture options-end") end)
+		step(6, "stands still again", function() end)
+		step(1, "options closed", function() if options_window then options_window:HideDialog(); options_window = nil end end)
+	end
+
+	group = "files" -- only if it is asked for: what the game's list of files says, to be compared between two engines
+	if groups and groups.files then
+		local function names(list, name_of)
+			local all, sum = {}, 0
+			for i = 0, list:Size() - 1 do all[#all + 1] = name_of(list:GetAt(i)) end
+			table.sort(all)
+			for _, name in ipairs(all) do for k = 1, #name do sum = (sum * 31 + name:byte(k)) % 1000000007 end end
+			return #all, sum
+		end
+		local function plain(path, folder)
+			local list = getFS():file_list_open(path, folder, FS.FS_ListFiles)
+			local many, sum = names(list, function(item) return item end)
+			list:Free()
+			return many, sum
+		end
+		local function sorted(path, mask) return names(getFS():file_list_open_ex(path, FS.FS_ListFiles, mask), function(item) return item:NameFull() .. " " .. item:Size() end) end
+		step(1, "lists of files", function()
+			local fs = getFS()
+			for turn = 1, 2 do -- the second time after the other kind of list was asked for
+				say(string.format("  FILES unlocalizers %d, sum %d", plain("$game_config$", "unlocalizers\\")))
+				say(string.format("  FILES unlocalizers with sizes %d, sum %d", sorted("$game_config$", "unlocalizers\\*.ltx")))
+			end
+			say(string.format("  FILES configs %d, sum %d", sorted("$game_config$", "*.ltx")))
+			say(string.format("  FILES scripts %d, sum %d", sorted("$game_scripts$", "*.script")))
+			say(string.format("  FILES sounds %d, sum %d", sorted("$game_sounds$", "*.ogg")))
+			say(string.format("  FILES textures %d, sum %d", sorted("$game_textures$", "*.dds")))
+		end)
+		step(1, "files read, copied and deleted", function()
+			local fs = getFS()
+			for _, file in ipairs({ "system.ltx", "ui\\ui_options.xml", "text\\eng\\ui_mm_modded_exes.xml" }) do -- the last lies unpacked, over the archives
+				local r = fs:r_open("$game_config$", file)
+				local sum, size = 0, r:r_elapsed()
+				for i = 1, size do sum = (sum * 31 + r:r_u8()) % 1000000007 end
+				say(string.format("  FILES %s %d bytes, sum %d, at its end %s", file, size, sum, tostring(r:r_eof())))
+				-- fs:r_close(r) cannot be called from a script, in the original neither: it is exported with a reference to a pointer
+			end
+			local from, to = fs:update_path("$game_saves$", "bench_tour.scop"), fs:update_path("$game_saves$", "bench_tour_copy.scop")
+			fs:file_copy(from, to)
+			say(string.format("  FILES copied, as long: %s", tostring(fs:file_length(from) == fs:file_length(to))))
+			fs:file_delete(to)
+			say("  FILES deleted: " .. tostring(fs:exist(to) == nil))
+		end)
+	end
+
+	group = "saves" -- only if it is asked for: loads every bench_old_*.scop
+	if groups and groups.saves then
+		local first = old_saves()[1]
+		step(1, "old saves", function() say("  " .. table.concat(old_saves(), " ")) end)
+		if first then load_old(first) end
+	end
+
+	group = "reload" -- only if it is asked for: saves here, loads that and looks whether the game goes on
+	if groups and groups.reload then
+		step(8, "saved", function()
+			close_windows()
+			get_console():execute("save " .. saved_game)
+		end)
+		step(60, "that is loaded", function()
+			if getFS():exist("$game_saves$", saved_game .. ".scop") == nil then error("there is no " .. saved_game .. ".scop") end
+			if not write_file(in_appdata(arrival), saved_game) then error("cannot write " .. arrival) end
+			get_console():execute("load " .. saved_game)
+		end)
+		step(1, "nothing was loaded", function() error("the game went on without loading") end)
+	end
+
+	group = "village"
+	step(60, "to the level with the most people", function()
+		close_windows()
+		travel()
+	end)
+end
+
+-- Old saves: loads every bench_old_*.scop one after the other and says what is in it, to be compared between two engines
+local function sum_of(list) -- one number for a list of texts, whatever their order
+	table.sort(list)
+	local sum = 0
+	for _, text in ipairs(list) do
+		for i = 1, #text do sum = (sum * 31 + text:byte(i)) % 1000000007 end
+	end
+	return sum
+end
+local marks = { "red_location", "fast_travel", "alife_presentation_smart_default_neutral", "treasure_all_opened", "treasure", "explo_location", "artefact", "ui_pda2_trader_location",
+	"ui_pda2_special_location", "ui_pda2_scout_location", "ui_pda2_quest_npc_location", "ui_pda2_medic_location", "ui_pda2_mechanic_location",
+	"ui_pda2_companion_location", "ui_pda2_barman_location", "secondary_task_location", "storyline_task_location", "primary_task_location" }
+local function what_is_in(name)
+	local function tell(what, text) say(string.format("  save %s %s: %s", name, what, text)) end
+	local objects, kinds, marked, count = {}, {}, {}, 0
+	alife():iterate_objects(function(se)
+		local id = se.id
+		count = count + 1
+		objects[count] = id .. se:section_name()
+		if IsStalker(nil, se:clsid()) then kinds.people = (kinds.people or 0) + 1; kinds.dead = (kinds.dead or 0) + (se:alive() and 0 or 1) end
+		if IsMonster(nil, se:clsid()) then kinds.mutants = (kinds.mutants or 0) + 1 end
+		for _, mark in ipairs(marks) do
+			if level.map_has_object_spot(id, mark) ~= 0 then marked[#marked + 1] = id .. mark end
+		end
+	end)
+	tell("objects", string.format("%d, sum %d, people %d of them dead %d, mutants %d", count, sum_of(objects), kinds.people or 0, kinds.dead or 0, kinds.mutants or 0))
+	tell("map marks", string.format("%d, sum %d", #marked, sum_of(marked)))
+	local at, bag, tasks = db.actor:position(), {}, {}
+	tell("player", string.format("%s at %.1f %.1f %.1f, money %d, rank %d, reputation %d, community %s", level.name(), at.x, at.y, at.z, db.actor:money(),
+		db.actor:character_rank(), db.actor:character_reputation(), db.actor:character_community()))
+	db.actor:iterate_inventory(function(_, item) bag[#bag + 1] = item:id() .. item:section() .. string.format("%.2f", item:condition()) end, db.actor)
+	tell("bag", string.format("%d, sum %d", #bag, sum_of(bag)))
+	for id in pairs(task_manager.get_task_manager().task_info) do
+		local task = db.actor:get_task(id, true)
+		tasks[#tasks + 1] = tostring(id) .. (task and " " .. tostring(task:get_title()) or " not in the PDA")
+	end
+	table.sort(tasks)
+	tell("tasks", #tasks .. ": " .. table.concat(tasks, ", "))
+	tell("statistics", string.format("achievements %d, levels %d, places %d, killed %s and %s", game_statistics.get_actor_achievements_count(),
+		game_statistics.get_actor_visited_levels_count(), game_statistics.get_actor_visited_smarts_count(),
+		tostring(game_statistics.get_statistic_count("killed_stalkers")), tostring(game_statistics.get_statistic_count("killed_monsters"))))
+	local goodwill = {}
+	for _, side in ipairs({ "stalker", "bandit", "dolg", "freedom", "csky", "ecolog", "killer", "army", "monolith" }) do
+		goodwill[#goodwill + 1] = side .. " " .. relation_registry.community_goodwill(side, 0)
+	end
+	tell("relations", table.concat(goodwill, ", "))
+	tell("time", string.format("day %d, %d hours", level.get_time_days(), level.get_time_hours()))
+end
+local function plan_old(name) -- after one of them is loaded
+	group = "saves"
+	say("  save " .. name .. " is loaded")
+	local all, after = old_saves()
+	for i, other in ipairs(all) do if other == name then after = all[i + 1] end end
+	step(4, "what is in " .. name, function() get_console():execute("g_god on"); what_is_in(name) end)
+	step(5, "inventory", function() press("kINVENTORY") end)
+	step(3, "map", function() close_windows(); press("kACTIVE_JOBS") end)
+	step(4, "walks", function() close_windows(); press("kFWD", 3000) end)
+	step(1, "it goes on", count_npcs)
+	if after then load_old(after) end
+end
+
+-- After the group "reload"
+local function plan_loaded()
+	setup()
+	group = "reload"
+	step(10, "stands after loading", function() end)
+	step(1, "it goes on", function() count_npcs() end)
+	if groups and groups.reload and groups.village then
+		group = "village"
+		step(60, "to the level with the most people", function()
+			close_windows()
+			travel()
+		end)
+	end
+end
+
+-- After the group "newgame"
+local function plan_new()
+	setup()
+	group = "newgame"
+	step(15, "a new game stands", function() count_npcs(); say("  on " .. level.name() .. ", day " .. tostring(level.get_time_days()) .. string.format(", %02d:%02d, weather %s", level.get_time_hours(), level.get_time_minutes(), level.get_weather())) end)
+	step(3, "walks", function() press("kFWD", 2500) end)
+	step(3, "inventory", function() press("kINVENTORY") end)
+	step(1, "inventory closed", close_windows)
+	step(0.5, "picture new-game", function() say("  picture new-game") end)
+	step(8, "it goes on", count_npcs)
+	if groups and groups.village then -- a new game begins on an empty level; from there to where people are
+		group = "village"
+		step(60, "to the level with the most people", function()
+			close_windows()
+			travel()
+		end)
+	end
+end
+
+-- On the other level
+local function plan_village()
+	setup()
+	group = "village"
+	step(12, "people come near", function() look(0) end)
+	for i = 1, 8 do step(2, "looks around " .. i, function() if i == 1 then count_npcs() end; look(0, 0.785) end) end
+	for i = 1, 4 do step(3.5, "walks " .. i, function() look(0, 1.57); press("kFWD", 3000) end) end
+	step(4, "talk", function() local n = near_npc(true); if n then n:enable_talk(); db.actor:run_talk_dialog(n, false) end end)
+	step(1, "talk closed", close_windows)
+	step(4, "trade", function() local n = near_npc(true); if n then n:start_trade(db.actor) end end)
+	step(1, "trade closed", close_windows)
+	step(4, "inventory", function() press("kINVENTORY") end)
+	step(1, "inventory closed", close_windows)
+	upgrades_window()
+	step(60, "stands and looks around, nothing else", count_npcs, function(share) db.actor:set_actor_direction(share * 6.283, 0) end)
+	step(15, "night", function() level.change_game_time(0, 12, 0); press("kTORCH") end)
+	step(3, "day", function() level.change_game_time(0, 12, 0); press("kTORCH") end)
+	step(20, "twenty more, of five sides", function()
+		for i, section in ipairs(sides) do
+			for k = 1, 4 do put(section .. k, section, 12 + k * 3, (i - 3) * 5) end
+		end
+	end)
+	step(20, "the player joins", function()
+		if not mine("wpn_ak74") then give("wpn_ak74", "ammo_5.45x39_fmj", "ammo_5.45x39_fmj") end
+		count_npcs()
+	end)
+	step(3, "gun ready", function() in_hand("wpn_ak74", 3) end)
+	for i = 1, 4 do step(4, "fires " .. i, function() look(0, 0.5); press("kWPN_FIRE", 2000) end) end
+	step(30, "it goes on", count_npcs)
+	step(1, "how many are left", count_npcs)
+
+	if groups and groups.long then -- only if it is asked for: does the memory grow without end?
+		group = "long"
+		for i = 0, 25 do
+			step(i < 25 and 60 or 1, "minute " .. i, function()
+				count_npcs()
+				say(string.format("  scripts use %.1f MB", collectgarbage("count") / 1024))
+			end, function(share) db.actor:set_actor_direction(share * 6.283, 0) end)
+		end
+	end
+end
+
+-- Runs them --------------------------------------------------------------------------------------------------
+local function frame()
+	if not begun then return end
+	if not db.actor:alive() then
+		begun = nil
+		let_go(true)
+		engine_menu(false)
+		return say("TOUR STOPPED, the player died at step " .. (next_step - 1))
+	end
+	let_go()
+	local now = time_global() - begun
+	local s = steps[next_step]
+	frames = frames + 1
+	if s and now >= s.at then
+		local before = steps[next_step - 1]
+		if before and before.seconds >= 2 and now > frames_since then
+			say(string.format("  %.1f frames a second", frames * 1000 / (now - frames_since)))
+		end
+		frames, frames_since = 0, now
+		during = s.each_frame
+		next_step = next_step + 1
+		db.actor:set_health_ex(1)
+		say(string.format("step %d of %d, %s", next_step - 1, #steps, s.name))
+		local fine, why = pcall(s.work)
+		if not fine then
+			failed = failed + 1
+			say("STEP FAILED " .. s.name .. ": " .. tostring(why))
+		end
+	elseif not s and now >= at_ms then
+		begun = nil
+		let_go(true)
+		close_windows()
+		say(string.format("tour done, %d steps, %d failed", #steps, failed))
+	elseif during then
+		local before = steps[next_step - 1]
+		local fine, why = pcall(during, math.min(1, (now - before.at) / (before.seconds * 1000)))
+		if not fine then
+			during = nil
+			failed = failed + 1
+			say("STEP FAILED " .. before.name .. ": " .. tostring(why))
+		elseif why == "enough" then
+			during = nil
+			local rest = before.at + before.seconds * 1000 - now
+			begun, frames_since = begun - rest, frames_since + rest
+		end
+	end
+end
+local function heading_for() -- the level the tour wants to be on, once
+	local file = io.open(in_appdata(arrival), "r")
+	if not file then return end
+	local name = file:read("*l")
+	file:close()
+	if not name or name == "" then return end
+	write_file(in_appdata(arrival), "")
+	return name
+end
+local function level_up()
+	say("level is up: " .. level.name())
+	local there = heading_for()
+	if #steps > 0 and not there then return end
+	steps, at_ms, next_step, during, held, made, failed = {}, 0, 1, nil, {}, {}, 0
+	if there and there:sub(1, #old_save) == old_save then
+		plan_old(there)
+	elseif there == saved_game then
+		plan_loaded()
+	elseif there == new_game then
+		plan_new()
+	elseif there == level.name() then
+		plan_village()
+	else
+		if there then say("  this is not " .. there .. ", the tour starts from the beginning") end
+		plan()
+	end
+	say(string.format("tour of %d steps, %d seconds", #steps, at_ms / 1000))
+	frames, frames_since = 0, 0
+	begun = time_global() + 3000
+end
+
+function on_game_start()
+	local fs = getFS()
+	if fs:exist("$app_data_root$", marker) == nil then return end
+	local file = io.open(fs:update_path("$app_data_root$", marker), "r")
+	if file then
+		for name in file:read("*a"):gmatch("%a+") do
+			groups = groups or {}
+			groups[name] = true
+		end
+		if groups then groups.setup = true end
+		file:close()
+	end
+	RegisterScriptCallback("on_loading_screen_dismissed", level_up)
+	RegisterScriptCallback("actor_on_update", frame)
+end

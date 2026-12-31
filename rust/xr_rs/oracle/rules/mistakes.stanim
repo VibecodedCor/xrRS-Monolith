@@ -1,0 +1,179 @@
+mod.rs|undamaged copy|
+stanim.rs|standing is slower|/^pub fn is_standing(/,/^}$/{s/EPS_L/EPS_S/}
+stanim.rs|standing still walks|/^pub fn is_standing(/,/^}$/{s/ || game.*$//}
+stanim.rs|the talking head rests|/pub fn choose(/,/^    }$/{s/talks(game) as u32/!talks(game) as u32/}
+stanim.rs|a strapped weapon is in the hands|/fn torso(/,/^    }$/{/if game.is(Ask::IsStrapped)/d}
+stanim.rs|other things are like empty hands|/fn torso(/,/^    }$/{s/self\.thing(0, body, game)/self.empty_hands(body, game)/}
+stanim.rs|special moves with every weapon|/fn aim(/,/^    }$/{s/ \&\& slot == RIFLE//}
+stanim.rs|special moves that the model does not have|/fn aim(/,/^    }$/{s/>= 7/>= 4/}
+stanim.rs|special moves are never made|/fn aim(/,/^    }$/{s/>= 7/> 7/}
+stanim.rs|special walk is like running|/fn aim(/,/^    }$/{s/2 if special => 5/2 if special => 6/}
+stanim.rs|he is never at ease|/fn at_rest(/,/^    }$/{s/== FREE/== PANIC/}
+stanim.rs|at ease all look the same|/fn at_rest(/,/^    }$/{s/^\( *\)2 => game.*$/\12 => 0,/}
+stanim.rs|at ease in his own way|/fn at_rest(/,/^    }$/{s/^\( *\)1 => 0,$/\11 => 1,/}
+stanim.rs|at ease he runs when he walks|/fn at_rest(/,/^    }$/{s/action::WALK + game.number(Ask::GetMove)/action::WALK + 1/}
+stanim.rs|he walks like he stands|/fn at_rest(/,/^    }$/{s/{ 2 } else { 3 }/{ 0 } else { 3 }/}
+stanim.rs|he looks back when crouching|/fn look_back(/,/^    }$/{s/body != STAND || //}
+stanim.rs|he looks back with a pistol|/fn look_back(/,/^    }$/{s/ || slot != RIFLE//}
+stanim.rs|he looks back too soon|/fn look_back(/,/^    }$/{s/ || self\.change_direction_time > game\.number(Ask::Now)//}
+stanim.rs|he looks back when going ahead|/fn look_back(/,/^    }$/{s/!= BACKWARD/!= FORWARD/}
+stanim.rs|he looks back at the same moment|/fn look_back(/,/^    }$/{s/time > game/time >= game/}
+stanim.rs|always over the same shoulder|/fn look_back(/,/^    }$/{s/ + self\.looking_back - 1//}
+stanim.rs|another shoulder every time|/fn look_back(/,/^    }$/{s/if self\.looking_back == 0/if true/}
+stanim.rs|he does not aim with the other trigger|/fn thing(/,/^    }$/{s/HandAct::Fire2, //}
+stanim.rs|a pause between shots is not aiming|/fn thing(/,/^    }$/{s/HandAct::QueueWait1, //}
+stanim.rs|he looks back running as if walking|/fn thing(/,/^    }$/{s/walks as u32/1/}
+stanim.rs|he runs as if standing|/fn thing(/,/^    }$/{s/if walks { 0 } else { 3 }/0/}
+stanim.rs|weapons are strapped where he crouches|/fn thing(/,/^    }$/{s/List::Torso(STAND, /List::Torso(body, /}
+stanim.rs|strapping and unstrapping are the same|/fn thing(/,/^    }$/{s/action::UNSTRAP), 0/action::STRAP), 0/}
+stanim.rs|the end of strapping is its beginning|/fn thing(/,/^    }$/{s/action::STRAP), 1/action::STRAP), 0/}
+stanim.rs|he runs away crouching|/fn weapon(/,/^    }$/{/&& body == STAND/d}
+stanim.rs|he runs away without moving|/fn weapon(/,/^    }$/{/&& !scalar::is_zero/d}
+stanim.rs|he runs away walking|/fn weapon(/,/^    }$/{/== RUN$/d}
+stanim.rs|a jam is like any reload|/fn weapon(/,/^    }$/{s/2 | 4 => 2/2 => 2/}
+stanim.rs|he draws when he hides|/fn weapon(/,/^    }$/{s/HOLSTER/DRAW/}
+stanim.rs|a hidden weapon is still there|/fn weapon(/,/^    }$/{/state::HIDDEN/d}
+stanim.rs|the other trigger does not shoot|/fn weapon(/,/^    }$/{s/ | state::FIRE2//}
+stanim.rs|he shoots running as if walking|/fn weapon(/,/^    }$/{s/{ 0 } else { 3 }/{ 0 } else { 0 }/}
+stanim.rs|he throws before he is ready|/fn missile(/,/^    }$/{s/THROW_START => self\.this(list(action::ATTACK), 0)/THROW_START => self.this(list(action::ATTACK), 2)/}
+stanim.rs|he is bored in another way|/fn missile(/,/^    }$/{s/state::READY | state::BORE/state::READY/}
+stanim.rs|after the throw he goes on|/fn missile(/,/^    }$/{s/state::THROW_END | //}
+stanim.rs|with a grenade he runs as if walking|/fn missile(/,/^    }$/{s/_ => 3,/_ => 2,/}
+stanim.rs|legs never turn at once|/fn has_turned_round(/,/^    }$/{s/(FORWARD, BACKWARD) | //}
+stanim.rs|legs do not turn from left to right|/fn has_turned_round(/,/^    }$/{s/ | (RIGHT, LEFT)//}
+stanim.rs|legs turn at once|/fn turn_legs(/,/^    }$/{s/{ TURN_INTERVAL }/{ 0 }/}
+stanim.rs|legs turn a moment later|s/TURN_INTERVAL: u32 = 500/TURN_INTERVAL: u32 = 501/
+stanim.rs|legs forget where they wanted to go|/fn turn_legs(/,/^    }$/{/self\.target_direction = direction;/d}
+stanim.rs|the wait for the turn is not begun again|/fn turn_legs(/,/^    }$/{0,/self\.direction_start = now;/{//d}}
+stanim.rs|in panic he runs as always|/fn walk(/,/^    }$/{s/how == RUN \&\& mental == PANIC/false/}
+stanim.rs|he looks the other way|/fn walk(/,/^    }$/{s/(-game\.float(Ask::LookYaw))/(game.float(Ask::LookYaw))/}
+stanim.rs|the body stays behind the legs|/fn walk(/,/^    }$/{s/BACKWARD => PI,/BACKWARD => 0.0,/}
+stanim.rs|the body turns to the wrong side|/fn walk(/,/^    }$/{s/LEFT => PI_DIV_2/LEFT => -PI_DIV_2/}
+stanim.rs|a look back that waits is forgotten|/fn walk(/,/^    }$/{s/self\.change_direction_time\.max(game\.number(Ask::Now))/game.number(Ask::Now)/}
+stanim.rs|a turn does not slow him down|/fn walk(/,/^    }$/{/self\.previous_speed = 0\.0;/d}
+stanim.rs|he goes as fast backwards|/fn walk(/,/^    }$/{s/self\.go_at(direction, game)/self.go_at(FORWARD, game)/}
+stanim.rs|he forgets how fast he was|/fn go_at(/,/^    }$/{/self\.last_speed/d}
+stanim.rs|he crouches in the same way|/fn choose_crouch(/,/^    }$/{s/game\.number_of(Ask::Random, 2) as i32/0/}
+stanim.rs|he crouches as he likes|/fn choose_crouch(/,/^    }$/{s/== -1/!= -2/}
+stanim.rs|he crouches anew every time|/fn stand(/,/^    }$/{s/self\.stands_still = 1/self.stands_still = 0/}
+stanim.rs|he crouches when he stands|/fn stand(/,/^    }$/{s/CROUCH => self\.crouch as u32/_ => self.crouch as u32/;/^ *_ => 0,$/d}
+stanim.rs|at ease he does not turn|/fn stand(/,/^    }$/{s/ || !game\.is(Ask::IsTurningInPlace)/ || true/}
+stanim.rs|he turns though he does not have to|/fn stand(/,/^    }$/{s/if !is_free || !game/if !game/}
+stanim.rs|he turns to the other side|/fn stand(/,/^    }$/{s/{ 2 } else { 3 }/{ 3 } else { 2 }/}
+stanim.rs|he turns at ease as in danger|/fn stand(/,/^    }$/{s/index + 2/index/}
+stanim.rs|he turns when it is just enough|/fn stand(/,/^    }$/{s/current) < EPS_L/current) <= EPS_L/}
+stanim.rs|selectors are not asked|/fn whole(/,/^    }$/{s/if game\.is(Ask::HasSelector)/if game.is(Ask::HasSelector) \&\& false/}
+stanim.rs|he runs away on all fours|/fn whole(/,/^    }$/{s/body != STAND || //}
+stanim.rs|he panics without moving|/fn whole(/,/^    }$/{s/!scalar::is_zero(game\.float(Ask::Speed), EPS_S)/true/}
+stanim.rs|he is wounded anew every time|/fn critical_hit(/,/^    }$/{s/if game\.is(Ask::IsWholePlaying)/if false/}
+stanim.rs|wounds do not depend on the weapon|/fn critical_hit(/,/^    }$/{s/wrapping_mul(6)/wrapping_mul(0)/}
+stanim.rs|all wounds are as likely|/fn critical_hit(/,/^    }$/{s/How::AnyByWeight/How::Any/}
+stanim.rs|left is right|/^fn is_left(/,/^}$/{s/<= 0\.0/> 0.0/}
+stanim.rs|he goes sideways sooner|/^fn direction_of(/,/^}$/{s/<= PI_DIV_4/<= PI_DIV_4 * 0.9/}
+stanim.rs|ahead ends just before|/^fn direction_of(/,/^}$/{s/<= PI_DIV_4/< PI_DIV_4/}
+stanim.rs|behind begins just there|/^fn direction_of(/,/^}$/{s/> PI - PI_DIV_4/>= PI - PI_DIV_4/}
+stanim.rs|he talks when others do|/^fn talks(/,/^}$/{s/ \&\& game\.is(Ask::IsTalkMenuHis)//}
+stanim.rs|he moves his lips in danger|/^fn talks(/,/^}$/{s/ \&\& !game\.is(Ask::HasDangerSound)//}
+stanim.rs|he plays something else every time|/^pub fn any(/,/^}$/{s/if game\.is(Ask::IsSameList)/if false/}
+stanim.rs|weights beyond the list count|/^pub fn any(/,/^}$/{s/\.min(size)//}
+stanim.rs|weights are not heavy|/^pub fn any(/,/^}$/{s/sum >= chosen/sum + 5.0 >= chosen/}
+stanim.rs|no weight is no choice|/^pub fn any(/,/^}$/{s/sum >= chosen/sum > chosen/}
+stanim.rs|animations begin again every time|/^pub fn play(/,/^}$/{s/if game\.is(Ask::IsUpToDate)/if false/}
+stanim.rs|what was chosen is kept|/^pub fn play(/,/^}$/{s/if !game\.is(Ask::IsChosen)/if false/}
+stanim.rs|he is still moved by the last one|/^pub fn play(/,/^}$/{s/has_steps \&\& game\.is(Ask::HasMover)/false/}
+stanim.rs|steps begin from the start|/^pub fn play(/,/^}$/{s/how\.goes_on != 0/false/}
+stanim.rs|steps go on too far|/^pub fn play(/,/^}$/{s/time % length/time/}
+stanim.rs|steps are not told|/^pub fn play(/,/^}$/{/Ask::TellSteps/d}
+stanim.rs|every part is watched|/^fn play_whole(/,/^}$/{s/is_watched = game/let _ = game/}
+stanim.rs|the head plays with the body|/^fn play_whole(/,/^}$/{s/how\.parts \& 1 << part != 0/how.parts != 0 \&\& *part < 4/}
+stanim.rs|the fifth part of the body is left out|s/^const PARTS: u32 = 5/const PARTS: u32 = 4/
+stanim.rs|only the rule moves him|/^fn play_whole(/,/^}$/{s/how\.moves != 0 || game\.is(Ask::IsMover)/how.moves != 0/}
+stanim.rs|he looks back again at once|s/LOOK_BACK_INTERVAL: u32 = 2000/LOOK_BACK_INTERVAL: u32 = 0/
+stanim.rs|a script goes on for ever|/^pub fn on(/,/^}$/{/Ask::DropScript/d}
+stanim.rs|scripts are not told|/^pub fn on(/,/^}$/{/Ask::SetEnded/d}
+stanim.rs|ends are told again|/^fn tell(/,/^}$/{/Ask::SetEnded/d}
+stanim.rs|nobody waits for scripts|/^fn is_awaited(/,/^}$/{s/game\.is(Ask::HasScript) \&\& game\.is(Ask::HasScriptListener)$/false/}
+stanim.rs|nobody waits for legs|/^fn is_awaited(/,/^}$/{s/, Part::Legs\]/]/}
+stanim.rs|the dead move|/^fn frame(/,/^}$/{0,/if !game\.is(Ask::IsAlive)/{s//if false/}}
+stanim.rs|he walks in a car|/^fn frame(/,/^}$/{s/game\.is(Ask::IsInVehicle) || //}
+stanim.rs|torso and legs are out of step|/^fn frame(/,/^}$/{/Ask::KeepInStep/d}
+stanim.rs|legs play on under a script|/^fn play_script(/,/^}$/{s/, Part::Legs\]/]/}
+stanim.rs|a script begins where he is|/^fn play_script(/,/^}$/{/Ask::ScriptFromPlace/d}
+stanim.rs|the next script is moved like the last|/^fn play_script(/,/^}$/{/Ask::DropMover/d}
+stanim.rs|the script is always new|/^fn play_script(/,/^}$/{/Ask::IsScriptNew/,$ {/Ask::SetScriptNew/d}}
+stanim.rs|the whole body never rests|/^fn play_body(/,/^}$/{/Part::Whole as u32/d}
+stanim.rs|nobody changes the animation|/^fn play_body(/,/^}$/{/Ask::Modify/d}
+stanim.rs|legs change over at once|/^fn play_legs(/,/^}$/{s/\* share//}
+stanim.rs|the first step is like the others|/^fn play_legs(/,/^}$/{s/!is_first \&\& //}
+stanim.rs|he slides without moving|/^fn play_legs(/,/^}$/{s/if !scalar::is_zero(speed, EPS_S)/if true/}
+stalkers/animations.rs|numbered: gaps end the list|s/None if i < 10 => {}/None if i < 0 => {}/
+stalkers/animations.rs|numbered: looks further|s/None if i < 10 => {}/None if i < 13 => {}/
+stalkers/animations.rs|numbered: none that are played on top|s/match \[false, true\]\.into_iter/match [false, false].into_iter/
+stalkers/animations.rs|load: another action|s/"idle_", "prepare_"/"prepare_", "idle_"/
+stalkers/animations.rs|load: weapons begin at 1|s/{state}torso_{slot}_{name}")/{state}torso_{}_{name}", slot + 1)/
+stalkers/animations.rs|load: wounds in another order|s/"hend_left", "hend_right"/"hend_right", "hend_left"/
+stalkers/animations.rs|load: wounds without a weapon|s/chain(wounds)\.chain(\["panic_stand_".into()\])/chain(["panic_stand_".into()]).chain(wounds)/
+stalkers/animations.rs|load: bodies in another order|s/\["cr_", "norm_"/["norm_", "cr_"/
+stalkers/animations.rs|of model: all models have the same|s/find(|(of, _)| \*of == files)/find(|(of, _)| of.len() > 0 || *of == files)/
+stalkers/animations.rs|begin: the side he goes to is forgotten|/fn begin(/,/^    }$/{/speed_direction: mind\.speed_direction,/d}
+stalkers/animations.rs|begin: how he crouches is forgotten|/fn begin(/,/^    }$/{/crouch: mind\.crouch,/d}
+stalkers/animations.rs|begin: scripts stay|/fn begin(/,/^    }$/{/change_scripts/d}
+stalkers/animations.rs|begin: parts play on|/fn begin(/,/^    }$/{/reset_all/d}
+stalkers/animations.rs|begin: tells an end of before|/fn begin(/,/^    }$/{/has_ended/d}
+stalkers/animations.rs|begin: tells no end of the whole body|/fn begin(/,/^    }$/{s/has_ended\[0\]\.set(false)/has_ended[1].set(false)/}
+stalkers/animations.rs|reset: still plays it|/fn reset(/,/^    }$/{/seen\.motion/d}
+stalkers/animations.rs|reset: is watched on|/fn reset(/,/^    }$/{/seen\.blend/d}
+stalkers/animations.rs|reset: has to be played|/fn reset(/,/^    }$/{s/is_current\.set(true)/is_current.set(false)/}
+stalkers/animations.rs|reset: knows its list|/fn reset(/,/^    }$/{/chosen\.list/d}
+stalkers/animations.rs|reset: knows what it chose|/fn reset(/,/^    }$/{/chosen\.motion/d}
+stalkers/animations.rs|set: plays already|/fn set(/,/^    }$/{/is_current\.set/d}
+stalkers/animations.rs|set: plays the same again|/fn set(/,/^    }$/{s/is_current\.get() \&\& is_same/is_current.get() \&\& is_same \&\& false/}
+stalkers/animations.rs|set: is current when the same|/fn set(/,/^    }$/{s/seen\.is_current\.get() \&\& is_same/is_same/}
+stalkers/animations.rs|end: does not play it again|/fn end(/,/^    }$/{/is_current/d}
+stalkers/animations.rs|end: is watched on|/fn end(/,/^    }$/{/blend/d}
+stalkers/animations.rs|end: nobody is told|/fn end(/,/^    }$/{/TellPart/d}
+stalkers/animations.rs|take model: knows the old lists|/fn take_model(/,/^    }$/{/list\.set(None)/d}
+stalkers/animations.rs|take model: keeps the old one|/fn take_model(/,/^    }$/{s/replace(new\.clone())/borrow()/}
+stalkers/animations.rs|free head: scripts turn it too|/fn free_head(/,/^    }$/{s/ ^ 1 << (.*$/);/}
+stalkers/animations.rs|choose: selected ones never move him|/fn choose(/,/^    }$/{s/selected >> 32 != 0/false/}
+stalkers/animations.rs|choose: selectors are told that nothing moves him|/fn choose(/,/^    }$/{s/moves\.into(), 0/0, 0/}
+stalkers/animations.rs|choose: forgets what it knew|/fn choose(/,/^    }$/{/self\.view\.mind\.set(mind)/d}
+stalkers/animations.rs|choose: weights never count|/fn choose(/,/^    }$/{s/mind\.list, true, host/mind.list, false, host/}
+stalkers/animations.rs|choose: others are as before|/fn choose(/,/^    }$/{s/^        (motion, false)$/        (motion, moves)/}
+stalkers/animations.rs|select: chooses every time|/fn select(/,/^    }$/{/chosen\.list\.set/d}
+stalkers/animations.rs|select: does not know what it chose|/fn select(/,/^    }$/{/chosen\.motion\.set/d}
+stalkers/animations.rs|play: what is chosen is always forgotten|/fn play(/,/^    }$/{s/motion == chosen\.motion.*$/false).into(),/}
+stalkers/animations.rs|play: nothing is forgotten|/fn play(/,/^    }$/{/chosen\.list\.set(None)/d}
+stalkers/animations.rs|play: scripts are for one part|/fn play(/,/^    }$/{s/Part::Whole | Part::Script/Part::Whole/}
+stalkers/animations.rs|play: legs make no steps|/fn play(/,/^    }$/{s/whole || part == Part::Legs/whole/}
+stalkers/animations.rs|play: he is moved from where he is|/fn play(/,/^    }$/{s/place\.as_ref()\.map_or(null(), |place| place)/null()/}
+stalkers/animations.rs|play: all are local|/fn play(/,/^    }$/{s/, is_local };/, is_local: is_local || true };/}
+stalkers/animations.rs|play: never is current|/fn play(/,/^    }$/{s/seen\.is_current\.set(true)/()/}
+stalkers/animations.rs|play: the first part is not watched|/fn play(/,/^    }$/{/seen\.blend\.set(begun\.get())/d}
+stalkers/animations.rs|play: moves without a question|/fn play(/,/^    }$/{s/return host\.about(Ask::Moves, motion)/return 1/}
+stalkers/animations.rs|answer: turns at once|/fn answer(/,/^    }$/{s/mind\.change_direction_time = a/mind.change_direction_time = 0/}
+stalkers/animations.rs|answer: looks back for ever|/fn answer(/,/^    }$/{s/|mind| mind\.looking_back = 0/|_| ()/}
+stalkers/animations.rs|answer: scripts have no place|/fn answer(/,/^    }$/{s/front\.place\.is_some()/false/}
+stalkers/animations.rs|answer: scripts begin where he is|/fn answer(/,/^    }$/{s/place\.unwrap_or_else(|| host\.here())/{ let _ = place; host.here() }/}
+stalkers/animations.rs|answer: scripts turn the head|/fn answer(/,/^    }$/{s/parts: self\.parts_of_whole\.get()/parts: ALL_PARTS/}
+stalkers/animations.rs|answer: scripts go on|/fn answer(/,/^    }$/{s/moves: front\.moves\.into(), goes_on: 0/moves: 0, goes_on: 0/}
+stalkers/animations.rs|answer: a dropped script plays on|/fn answer(/,/^    }$/{/self\.reset(script as u32)/d}
+stalkers/animations.rs|answer: the last script is dropped|/fn answer(/,/^    }$/{s/pop_front/pop_back/}
+stalkers/animations.rs|answer: legs always go on|/fn answer(/,/^    }$/{s/Part::Legs, a != 0/Part::Legs, true/}
+stalkers/animations.rs|answer: the torso leads|/fn answer(/,/^    }$/{s/blend(Part::Torso), blend(Part::Legs)/blend(Part::Legs), blend(Part::Torso)/}
+stalkers/animations.rs|on: the whole body turns the head|/fn on(/,/^    }$/{s/parts: self\.parts_of_whole\.get()/parts: ALL_PARTS/}
+stalkers/animations.rs|on: the whole body is not local|/fn on(/,/^    }$/{s/how, true, host/how, false, host/}
+stalkers/animations.rs|on: the whole body never moves him|/fn on(/,/^    }$/{s/moves: moves\.into()/moves: { let _ = moves; 0 }/}
+stalkers/animations.rs|over: the end of the whole body is not told|/fn is_over(/,/^    }$/{/has_ended/d}
+stalkers/animations.rs|over: told though nobody listens|/fn is_over(/,/^    }$/{s/!= 0 {$/!= 7 {/}
+stalkers/animations.rs|over: the end of the torso is like any|/fn is_over(/,/^    }$/{/Part::Torso =>/d;s/Part::Head | Part::Legs/Part::Head | Part::Torso | Part::Legs/}
+stalkers/animations.rs|crouch: only the next time|s/(mind\.crouch_config, mind\.crouch) = (how, how)/mind.crouch_config = how/
+stalkers/animations.rs|hit: of another body|s/List::Whole(body, 0)/List::Whole(1, 0)/
+stalkers/animations.rs|repeat: goes on|/fn xr_rs_stalker_animations_repeat/,/^    }$/{/is_current/d}
+stalkers/animations.rs|scripts: the hands are free|s/uses_hands: uses_hands != 0/uses_hands: false \&\& uses_hands != 0/
+stalkers/animations.rs|scripts: the last one plays on|/fn xr_rs_stalker_animations_drop_scripts/,/^    }$/{/reset/d}
+stalkers/animations.rs|ends: another thread is not heard|/fn ends(/,/^    }$/{/fetch_or/d}
+stalkers/animations.rs|ends: his own update waits too|/fn ends(/,/^    }$/{s/== this_thread()/== 1/}
+stalkers/animations.rs|update: an end counts again and again|/fn update(/,/^    }$/{s/fetch_and(!bit, AcqRel)/load(Acquire)/}
+stalkers/animations.rs|scripts: whose hands is not noted|/fn change_scripts(/,/^    }$/{/uses_hands.store/d}
+stalkers/animations.rs|scripts: the hands of the last one|/fn change_scripts(/,/^    }$/{s/scripts\.front()/scripts.back()/}

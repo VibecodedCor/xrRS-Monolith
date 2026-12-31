@@ -1,0 +1,12 @@
+#include "common.h"
+
+// What is on the screen now, and whether a pixel is something of a mirror, which Screen Space Shaders 24 have found.
+// How much is packed in ways of each version, but it is nothing for all that is no mirror.
+Texture2D s_rays_screen;
+Texture2D s_rays_gloss;
+
+float4 main(p_screen input) : SV_Target
+{
+	const int3 pixel = int3(input.hpos.xy, 0);
+	return float4(s_rays_screen.Load(pixel).rgb, any(s_rays_gloss.Load(pixel) > 0) ? 1 : 0);
+}

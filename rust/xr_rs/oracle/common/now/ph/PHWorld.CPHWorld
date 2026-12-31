@@ -1,0 +1,4 @@
+	IC float FrameTime(bool frame_mark) { return m_rust->mark == frame_mark ? m_rust->left : m_rust->last_left; }
+	IC u16 StepsShortCnt() { return m_rust->steps_short; }
+	u16 DisableCount() { return m_rust->rest_count; } // steps until those that have just fallen asleep are looked at again
+	float FrameTime() { return m_rust->left; } // what its steps have left of the frame

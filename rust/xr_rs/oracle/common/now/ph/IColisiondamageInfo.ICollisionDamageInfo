@@ -1,0 +1,3 @@
+	virtual float ContactVelocity() const =0;
+	virtual void Reinit() =0;
+	virtual bool IsInitiated() const =0;

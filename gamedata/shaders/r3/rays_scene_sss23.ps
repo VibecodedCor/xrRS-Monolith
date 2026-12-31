@@ -1,0 +1,11 @@
+#include "common.h"
+
+// What is on the screen now, and how much of a mirror each pixel is, which Screen Space Shaders 23 have found
+Texture2D s_rays_screen;
+Texture2D s_rays_gloss;
+
+float4 main(p_screen input) : SV_Target
+{
+	const int3 pixel = int3(input.hpos.xy, 0);
+	return float4(s_rays_screen.Load(pixel).rgb, saturate(s_rays_gloss.Load(pixel).a * 10));
+}

@@ -1,9 +1,23 @@
 <Project>
-  <!-- /p:XrProfiler=true builds the Optick profiler into any configuration and leaves its other settings as they are -->
-  <!-- PROFILER_OPTICK carries the same body as profiler.h so its define there is no redefinition -->
-  <ItemDefinitionGroup Condition="'$(XrProfiler)'=='true'">
+  <!-- Rust parts of the engine (rust/xr_rs). On by default; /p:XrRust=false builds the pure C++ engine. -->
+  <PropertyGroup>
+    <XrRust Condition="'$(XrRust)'==''">true</XrRust>
+    <XrRustDir>$(SolutionDir)..\rust\xr_rs\</XrRustDir>
+    <XrRustLibDir>$(XrRustDir)target\x86_64-pc-windows-msvc\release\</XrRustLibDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(XrRust)'=='true'">
     <ClCompile>
-      <PreprocessorDefinitions>XRCORE_PROFILER;PROFILER_OPTICK=(1);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>XR_USE_RUST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <!-- Search cargo's output directly: xrLibDir differs between projects (the libraries build as Release-AVX, the engine as DX11-AVX). -->
+    <Link>
+      <!-- xr_rs, and the Windows libraries that the standard library of Rust needs -->
+      <AdditionalDependencies>xr_rs.lib;ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;synchronization.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(XrRustLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
   </ItemDefinitionGroup>
+  <!-- The engine's exe is the one project that links Rust. Build the library before it compiles. -->
+  <Target Name="XrRustBuild" BeforeTargets="ClCompile" Condition="'$(XrRust)'=='true' and '$(MSBuildProjectName)'=='xrEngine'">
+    <Exec Command="cargo build --lib --release --target x86_64-pc-windows-msvc --manifest-path &quot;$(XrRustDir)Cargo.toml&quot;" />
+  </Target>
 </Project>

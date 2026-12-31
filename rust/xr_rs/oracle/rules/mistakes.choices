@@ -1,0 +1,37 @@
+mod.rs|undamaged copy|
+choices.rs|cover: a bad one is looked at too|/^fn check_cover/,/^}/s/if !game.is(Ask::IsGood) {/if false {/
+choices.rs|cover: none is good enough|/^fn check_cover/,/^}/s/        return give_up();/        return;/
+choices.rs|cover: smart covers without a loophole|s/if game.is(Ask::IsSmart) \&\& !game.is(Ask::HasLoophole) {/if false {/
+choices.rs|cover: every cover has loopholes|s/if game.is(Ask::IsSmart) \&\& /if /
+choices.rs|cover: the search is not forgotten|/game.act(Ask::ForgetSearch, 0);/d
+choices.rs|cover: exactly far enough is too close|s/EnemyDistance) < least/EnemyDistance) <= least/
+choices.rs|cover: distance not squared|s/< least_distance \* least_distance/< least_distance/
+choices.rs|cover: exactly as bad is still fine|s/if rating >= game.float(Ask::HeldRating) + 1.0/if rating > game.float(Ask::HeldRating) + 1.0/
+choices.rs|cover: half as bad is too much|s/game.float(Ask::HeldRating) + 1.0/game.float(Ask::HeldRating) + 0.5/
+choices.rs|cover: searches for a better one each time|s/if game.is(Ask::HasAdvanced) {/if false {/
+choices.rs|cover: a better one is not remembered as searched for|/game.act(Ask::SetAdvanced, 0);/d
+choices.rs|cover: the squad does not hear that it stays|/^    if game.is(Ask::IsGood) {$/{n; d}
+choices.rs|cover: not good after the search|s/game.act(Ask::SetGood, 1)/game.act(Ask::SetGood, 0)/
+choices.rs|cover: changed for the same|s/if game.is(Ask::Search) \&\& (/if (game.is(Ask::Search) || true) \&\& (/
+choices.rs|cover: the script has no say|s/ || game.is(Ask::MayChange))/ || true)/
+choices.rs|cover: the script is asked about the first cover too|s/(!game.is(Ask::HasCover) || game.is(Ask::MayChange))/game.is(Ask::MayChange)/
+choices.rs|cover: no cover is a good one|s/game.float(Ask::Rate) } else { f32::MAX }/game.float(Ask::Rate) } else { 0.0 }/
+choices.rs|distances: pistols are shotguns|s/span.most = g_ai_cover_pistol_max_dist.get()/span.most = g_ai_cover_shotgun_max_dist.get()/
+choices.rs|distances: one kind of sniper rifle|s/11 | 12 => {/11 => {/
+choices.rs|distances: sniper rifles without a limit|s/if least > 0.0 {/if true {/
+choices.rs|distances: other weapons reach further|s/_ => span.most = .*,/_ => {}/
+choices.rs|distances: scripts say infinity|s/is_valid(said) \&\& said >= 0.0/!said.is_nan() \&\& said >= 0.0/
+choices.rs|distances: scripts cannot say 0|s/is_valid(said) \&\& said >= 0.0/is_valid(said) \&\& said > 0.0/
+choices.rs|distances: scripts say less than 0|s/is_valid(said) \&\& said >= 0.0/is_valid(said)/
+choices.rs|distances: nobody hears of nonsense|s/game.act_on(Ask::Complain, limit as u32, said.to_bits());//
+choices.rs|distances: the wrong way round|s/if span.least > span.most {/if false {/
+stalkers/fighter.rs|cover: always good|s/Cover::IsGood => return self.view.is_cover_good.get().into(),/Cover::IsGood => return 1,/
+stalkers/fighter.rs|cover: does not note that it is good|s/Cover::SetGood => self.view.is_cover_good.set(a != 0),/Cover::SetGood => {}/
+stalkers/fighter.rs|cover: rating is lost|s/Cover::HoldRating => self.cover_rating.set(f32::from_bits(a)),/Cover::HoldRating => {}/
+stalkers/fighter.rs|cover: has not advanced|s/Cover::SetAdvanced => self.advanced.set(cover.get()),/Cover::SetAdvanced => {}/
+stalkers/fighter.rs|cover: advances nowhere|/Cover::Advance =>/,/}/s/cover.set(host.thing(0));//
+stalkers/fighter.rs|cover: changes without need|s/return (found.get() != cover.get()).into();/return 1;/
+stalkers/fighter.rs|cover: does not change|/Cover::Change =>/,/}/s/cover.set(found.get());//
+stalkers/fighter.rs|cover: has advanced to a new one|/Cover::Change =>/,/}/s/self.advanced.set(null());//
+choices.rs|distances: without a weapon as with any|s/u32::MAX => {}/77 => {}/
+choices.rs|distances: the usual least one|s/least: 3.0, most: 170.0/least: 4.0, most: 170.0/

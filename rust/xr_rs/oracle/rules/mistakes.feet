@@ -1,0 +1,208 @@
+mod.rs|nothing|
+shape.rs|the toe looks as if it were straight|s/n0.dot(n1) < 0.99/n0.dot(n1) < 0.9/
+shape.rs|the other bone is in charge|s/if n0.dot(n1) < 0.99/if n0.dot(n1) >= 0.99/
+shape.rs|directions are turned as directions|s/(FOOT, TOE) => self.link.transform_tiny(v)/(FOOT, TOE) => self.link.transform_dir(v)/
+shape.rs|directions are turned as directions the other way|s/self.link.invert().transform_tiny(v)/self.link.invert().transform_dir(v)/
+shape.rs|the heel is a little further forward|s/dot(direction) \* 0.2/dot(direction) * 0.21/
+shape.rs|the toe is as far to the side as the toe bone has it|s/self.toe.x = scalar::max(pos.x, self.toe.x);//
+shape.rs|the toe looks for the way of the sole only|s/&to_toe, normal.add(direction).normalize()/\&to_toe, normal/
+shape.rs|the heel looks for the way of the sole only|s/&to_foot, normal.sub(direction).normalize()/\&to_foot, normal/
+shape.rs|the sole is as thick as measured from the object|s/self.toe.sub(foot_in_bone.c)/self.toe/
+shape.rs|the toe is in the foot bone|s/self.toe_bone = self.bone;/self.toe_bone = FOOT;/
+shape.rs|the bones are linked the other way|s/self.link = to_foot.mul_43(&binds\[1\])/self.link = to_toe.mul_43(\&binds[0])/
+shape.rs|a turned foot is measured without the slope|s/self.shape.width \* normal.dot(n).abs()/self.shape.width/
+shape.rs|a foot that is in the ground is free|s/return (state::ALIGNED, angle);/return (state::FREE, 0.0);/
+shape.rs|turns when it is above the ground|s/ || point_below < foot_height {/ {/
+shape.rs|turns when the point is straight below|s/ || point_below > radius - EPS_S//
+shape.rs|turns the other way|s/-(touching - now)/touching - now/
+shape.rs|turns about a longer way|s/to_point.sub(axis.mul(to_point.dot(axis))).magnitude()/to_point.magnitude()/
+shape.rs|turns by 35 degrees|s/-PI \/ 6.0, PI \/ 6.0/-PI \/ 5.0, PI \/ 5.0/
+shape.rs|the axis the other way round|s/hit.plane.n.cross(normal)/normal.cross(hit.plane.n)/
+shape.rs|flat is less flat|s/scalar::is_zero(sin, EPS_S)/scalar::is_zero(sin, 0.01)/
+shape.rs|the foot turns about the object|s/^        foot.c = c;//
+shape.rs|the side has the toe|s/hit.point == HEEL || hit.point == SIDE/hit.point == HEEL/
+shape.rs|the heel has the toe|s/hit.point == HEEL || hit.point == SIDE/hit.point == SIDE/
+shape.rs|the heel is in the bone in charge|s/self.bone_in_foot().invert().transform_tiny(self.shape.heel)/self.shape.heel/
+shape.rs|reaches further|s/height.abs() > REACH/height.abs() > 0.6/
+shape.rs|a foot without ground is on it|s/hit.collided == 0 || //
+shape.rs|moved and turned is only turned|s/state::ROTATIONAL => state::MIXED/state::ROTATIONAL => state::ROTATIONAL/
+shape.rs|moved is not moved|s/state::UNDEFINED | state::FREE => state::TRANSLATIONAL/state::UNDEFINED => state::TRANSLATIONAL/
+shape.rs|a foot that nothing moved is undefined|s/None if state == state::UNDEFINED => state = state::FREE,//
+shape.rs|the side is half as far|s/side.mul(toe.sub(heel).magnitude()/side.mul(0.5 * toe.sub(heel).magnitude()/
+shape.rs|the other side|s/normal.cross(direction)/direction.cross(normal)/
+shape.rs|the side starts at the heel|s/\[toe, heel, middle.add(side)\]/[toe, heel, heel.add(side)]/
+shape.rs|steeper ground is met along the ray|s/LEAST_DOT: f32 = 0.9/LEAST_DOT: f32 = 0.8/
+shape.rs|a foot above the ground is pulled down|s/if collide && way > 0.0/if false/
+shape.rs|exactly on the ground is above it|s/if collide && way > 0.0/if collide \&\& way >= 0.0/
+shape.rs|moved without a limit|s/scalar::clamp(way, -REACH, REACH)/way/
+ground.rs|the rays start lower|s/self.dir.mul(REACH)/self.dir.mul(0.4)/
+ground.rs|the rays are shorter|s/BELOW: f32 = 1.5/BELOW: f32 = 1.4/
+ground.rs|the old answer holds for longer|s/new.pos.similar(self.pos, EPS_L)/new.pos.similar(self.pos, 0.1)/
+ground.rs|the old answer never holds|s/before.is_like(ray)) as u32/before.is_like(ray) \&\& false) as u32/
+ground.rs|two like rays are enough|s/self.before.iter().zip/self.before[..2].iter().zip/
+ground.rs|the points may be further apart|s/magnitude() \* 1.5/magnitude() * 1.6/
+ground.rs|the plane the other way|s/normal_of(v\[0\], v\[1\], v\[2\]).neg()/normal_of(v[0], v[1], v[2])/
+ground.rs|the ray stops at what feet go through|s/self.ends = !self.passes as u32/self.ends = 1/
+ground.rs|the ray goes on at the same place|s/self.next = self.next.add(self.dir.mul(EPS_L));//
+ground.rs|the ray goes on without a push from behind|s/self.next = self.next.add(self.plane.n.mul(EPS_L));//
+ground.rs|the ray goes on as far as before*|s/self.left -= EPS_L;//
+ground.rs|a bone that was missed ends the ray|s/self.ends = self.meets as u32;/self.ends = 1;/
+ground.rs|goes on behind a bone at the same place|s/self.dir.mul(self.at + EPS_L)/self.dir.mul(self.at)/
+ground.rs|goes on behind a bone as far as before*|s/self.range - self.at - EPS_L/self.range - self.at/
+ground.rs|the place on a bone is on its box|s/self.dir.mul(self.bone_at)/self.dir.mul(self.at)/
+ground.rs|a bone faces the other way|s/let n = self.bone_normal.neg()/let n = self.bone_normal/
+ground.rs|the plane of three points may look down|s/if plane.n.dot(self.planes\[0\].n) < 0.0/if false/
+ground.rs|two points are enough|s/if near(1, heel) && near(2, side)/if near(1, heel)/
+ground.rs|the lowest point counts|s/self.places\[i\].y > height/self.places[i].y < height/
+ground.rs|the side does not count|s/for i in \[1, 2\]/for i in [1]/
+ground.rs|the toe counts though it found nothing|s/if self.hit\[0\] != 0 { toe.y } else { -f32::MAX }/toe.y/
+guess.rs|not late|s/let start = speed.mul(to.time)/let start = speed.mul(from.time)/
+guess.rs|noted every 60 ms|s/last) < 50/last) < 60/
+guess.rs|noted a little late|s/last) < 50/last) <= 50/
+guess.rs|turns first|s/self.r.mul(o.r)/o.r.mul(self.r)/
+guess.rs|goes on as fast after no time|s/passed > EPS_S/passed > 0.06/
+shift.rs|moves further|s/MOST: f32 = 1.0/MOST: f32 = 0.5/
+shift.rs|small ones up may be larger|s/SMALL_UP: f32 = 0.1/SMALL_UP: f32 = 0.12/
+shift.rs|small ones down may be larger|s/SMALL_DOWN: f32 = 0.15/SMALL_DOWN: f32 = 0.2/
+shift.rs|a little faster|s/SPEED: f32 = 0.2/SPEED: f32 = 0.21/
+shift.rs|comes up earlier|s/LOW: f32 = 0.3/LOW: f32 = 0.25/
+shift.rs|the camera moves further|s/MOST_SEEN: f32 = 0.1/MOST_SEEN: f32 = 0.12/
+shift.rs|a frozen body moves|s/if self.freeze != 0 {/if false {/
+shift.rs|the body does not stop there|s/if now > self.target_time { self.target_time } else { now })/now)/
+shift.rs|the jerk is stronger|s/self.jerk \* tt \* t \/ 6.0/self.jerk * tt * t \/ 5.0/
+shift.rs|the order of the jerk|s/self.jerk \* tt \* t \/ 6.0/self.jerk * t * tt \/ 6.0/
+shift.rs|starts again though it gets there anyway|s/scalar::is_zero(target - self.at_any(now + time), EPS_S)/false/
+shift.rs|does not remember how long it goes on|s/self.target_time = now + time;$//
+shift.rs|the speed goes on after the end|s/self.target_time - self.time } else/now - self.time } else/
+shift.rs|the speed starts at nothing|s/self.speed = self.speed + self.accel \* passed + self.jerk \* passed \* passed \/ 2.0/self.speed = 0.0/
+shift.rs|swings three times as far|s/> 2.0 \* x.abs()/> 3.0 * x.abs()/
+shift.rs|a swing does not matter|s/turns.is_some_and(/false \&\& turns.is_some_and(/
+leg.rs|the hip is lower than it is|s/-g.y - (length/g.y - (length/
+shift.rs|one foot counts for all|s/up \/= count as f32;/up \/= 1.0;/
+shift.rs|the smallest way down|s/if down < self.down\[i\]/if down > self.down[i]/
+shift.rs|the body is where it was|s/self.up\[i\] + self.now/self.up[i]/
+shift.rs|feet in the air count too|s/self.on_ground\[i\] != 0/self.on_ground[i] < 2/
+shift.rs|up though the legs are too short|s/ || -down < up {/ {/
+shift.rs|the last foot instead of the first|s/if time < down.map_or(f32::MAX, |d| d.0)/if time < f32::MAX/
+shift.rs|the way up as far as the foot|s/(time, 0.0)))/(time, 0.1)))/
+shift.rs|up goes before down|s/down.or(up.map(|time| (time, 0.0)))/up.map(|time| (time, 0.0)).or(down)/
+leg.rs|the limits are not turned round|s/(turned(l.y), turned(l.x))/(turned(l.x), turned(l.y))/
+leg.rs|the hip uses the limits about z|s/limits(hip\[1\]), limits(hip\[1\])/limits(hip[1]), limits(hip[2])/
+leg.rs|the knee is not free|s/(0.0, 2.0 \* PI), limits/(0.1, 2.0 * PI), limits/
+leg.rs|the hip starts earlier|s/limb.least\[1\] += 1.0;//
+leg.rs|the hip opens further|s/limb.most\[0\] = 2.0 \* PI - PI \* 2.0 \/ 3.0;//
+leg.rs|the foot turns less|s/for i in 4..7/for i in 5..7/
+leg.rs|the axes stay as they are|s/AXES.mul_43(m).mul_43(&AXES)/*m/
+leg.rs|the foot goes where the bone in charge goes|s/foot.to_foot(&object.invert().mul_43(goal))/{ let _ = foot; object.invert().mul_43(goal) }/
+leg.rs|the hip is where its bind pose is|s/hip.c = self.hip;//
+leg.rs|the knee stays where it is|s/transform_tiny(self.moved_knee())/transform_tiny(self.knee)/
+leg.rs|the knee is as far along as before|s/new_leg.mul(1.0 \/ length \* dot)/along.mul(dot)/
+leg.rs|a knee turns the other way|s/Matrix::rotate_y(y)$/Matrix::rotate_y(-y)/
+leg.rs|x before z|s/mul_43(&Matrix::rotate_z(-z)).mul_43(&Matrix::rotate_x(-x))/mul_43(\&Matrix::rotate_x(-x)).mul_43(\&Matrix::rotate_z(-z))/
+goal.rs|gets faster sooner|s/FASTER: (f32, f32) = (10.0, 40.0)/FASTER: (f32, f32) = (11.0, 40.0)/
+goal.rs|turns faster sooner|s/FASTER: (f32, f32) = (10.0, 40.0)/FASTER: (f32, f32) = (10.0, 41.0)/
+goal.rs|near is less near|s/NEAR: (f32, f32) = (0.0000001, 0.00005)/NEAR: (f32, f32) = (0.001, 0.005)/
+goal.rs|draws one more number|s/^        self.state.stands = place;/        frame.random().rand_i_range(0, 2);\n&/
+goal.rs|stands for longer|s/STANDS: (i32, i32) = (500, 1200)/STANDS: (i32, i32) = (500, 1300)/
+goal.rs|stuck further away|s/STUCK: (f32, f32) = (0.3, PI \/ 4.0)/STUCK: (f32, f32) = (0.4, PI \/ 4.0)/
+goal.rs|stuck when turned further|s/STUCK: (f32, f32) = (0.3, PI \/ 4.0)/STUCK: (f32, f32) = (0.3, PI \/ 3.0)/
+goal.rs|the frame before may be older|s/OLD: u32 = 100/OLD: u32 = 200/
+goal.rs|the toe is not in the foot|s/if bone == TOE { self.toe } else { self.toe.invert() }/if bone == TOE { self.toe.invert() } else { self.toe }/
+goal.rs|the way of the animation|s/self.way \*= 1.5;/self.way *= 1.4;/
+goal.rs|a free foot is always turned|s/frame.align_free, true)/true, true)/
+goal.rs|a step without ground is a step|s/(near && self.state.foot_step != 0)/(self.state.foot_step != 0)/
+goal.rs|a free foot does not go over|s/} else if frame.blend_free {/} else if false {/
+goal.rs|the ground moves it from where it was|s/self.shift = self.state.goal.m.c.sub(self.state.anim.c)/self.shift = self.state.goal.m.c.sub(self.before.anim.c)/
+goal.rs|a new step does not go over|s/ || before.foot_step != state.foot_step)/)/
+goal.rs|forgets where it stands|s/state.stands = before.place_for(bone, &before.stands);//
+goal.rs|forgets when it may go|s/state.unstuck_time = before.unstuck_time;//
+goal.rs|goes while the game is paused|s/if frame.paused { 0.0 } else { way \/ frame.frame }/way \/ frame.frame/
+goal.rs|the speed does not grow|s/self.state.speed += FASTER.0 \* frame.frame;//
+goal.rs|the way is with the old speed|s/self.way = self.state.speed \* frame.frame;//
+goal.rs|stands without glue|s/if self.before.foot_step == 0 || !self.glue/if self.before.foot_step == 0/
+goal.rs|a new step stands where the old one did|s/if self.before.foot_step == 0 || !self.glue/if !self.glue/
+goal.rs|a standing person is not idle|s/self.state.idle = 1;//
+goal.rs|corrects its place too soon|s/frame.now_ms > self.state.unstuck_time/frame.now_ms >= self.state.unstuck_time/
+goal.rs|corrects more|s/(10.0 \* EPS_L, EPS_L)/(20.0 * EPS_L, EPS_L)/
+goal.rs|jumps to its new place|s/^            self.state.blending = 1;//
+goal.rs|stands after it went|s/self.state.blend_to = self.state.stands;//
+goal.rs|the speed goes on when a step starts|s/if steps.0 != steps.1 {/if false {/
+goal.rs|goes in the world|s/if frame.local_blending \&\& /if false \&\& /
+goal.rs|goes in the bone that was in charge|s/let old_to = self.before.place_for(bone, &self.before.blend_to);/let old_to = self.before.blend_to;/
+goal.rs|goes from the bone that was in charge|s/let from = self.before.place_for(bone, &self.before.goal);/let from = self.before.goal;/
+goal.rs|goes through the ground|s/if frame.collide_blend {/if false {/
+goal.rs|never gets there|s/self.state.blending = !there as u32;//
+goal.rs|the speed goes on when it is there|s/^        if there {/        if false {/
+marks.rs|a new animation cannot be used|s/self.state != blend::ACCRUE && self.state != blend::FALLOFF/self.state != blend::FALLOFF/
+marks.rs|an animation without a motion|s/!self.has_motion/false/
+marks.rs|an animation of no length|s/ || self.total <= 0.0 || scalar::is_zero(self.total, EPS_S)//
+marks.rs|a time before the start|s/ || !ok(self.now) {/ {/
+marks.rs|a weight below nothing|s/!ok(self.amount) || !ok(self.power) || //
+marks.rs|a speed that is no number|s/ || !scalar::is_valid(self.speed) {/ {/
+marks.rs|marks that are no numbers|s/marks.iter().flatten().any(|&v| !scalar::is_valid(v))/false/
+marks.rs|an animation is played once|s/(f64::from(now) % f64::from(total)) as f32/now/
+marks.rs|the next mark is the first one|s/first + total - now/first/
+marks.rs|the order to the first mark|s/first + total - now/total - now + first/
+marks.rs|no mark is far away|s/^        total - now$/        total/
+marks.rs|nearly over is over|s/amount < power - EPS_L/amount < power/
+marks.rs|the same animation goes over|s/is_other && //
+marks.rs|both have to be idle|s/let any_idle = old_idle || new_idle/let any_idle = old_idle \&\& new_idle/
+marks.rs|one idle is enough|s/idle = old_idle && new_idle/idle = old_idle || new_idle/
+marks.rs|glued by the old one|s/(any_idle && new)/(any_idle \&\& old)/
+marks.rs|both have to step|s/else { old || new }/else { old \&\& new }/
+marks.rs|a single animation is not glued|s/(new, true, new_idle)/(new, new, new_idle)/
+marks.rs|an animation that the model does not have any more|s/if !new.is_there {/if false {/
+marks.rs|the one before may be gone|s/old.is_there \&\& //
+marks.rs|the one before may have ended|s/!old.has_ended() \&\& //
+marks.rs|another animation in the same place goes on|s/ \&\& old.motion == self.current_motion);/);/
+marks.rs|the one before may be broken|s/old.check(self.current)?;//
+marks.rs|remembers one without marks|s/^            self.current = Animation::NONE;\n            return Ok(());/            return Ok(());/;/if !new.has_marks {/,/}/s/self.current = Animation::NONE;//
+marks.rs|glued before there is an animation|s/step: false, glue: true/step: false, glue: false/
+marks.rs|who stands takes steps|s/if self.is_idle || marks.is_empty()/if marks.is_empty()/
+marks.rs|no marks are a step at the end|s/if self.is_idle || marks.is_empty()/if self.is_idle/
+marks.rs|the first mark may be at the start|s/time_to_next_mark(marks, EPS_S))/time_to_next_mark(marks, -EPS_S))/
+ground.rs|the last answer is not kept|s/^        self.last = \*hit;//
+ground.rs|the last rays are not kept|s/^        self.before = rays.rays;/        let before = rays.rays;/;s/in self.before.iter().enumerate()/in before.iter().enumerate()/
+guess.rs|the older pose stays|s/self.first = 1 - self.first;//
+guess.rs|from the newer to the older one|s/later(&self.points\[first\], &self.points\[1 - first\], time)/later(\&self.points[1 - first], \&self.points[first], time)/
+guess.rs|noted every time|s/self.last_update = now_ms;//
+legs.rs|a broken animation leaves the marks|s/^        self.marks = Marks::NEW;//
+legs.rs|a broken animation leaves the ground|s/^        self.hit.collided = 0;$//
+legs.rs|a broken animation leaves the next step|s/^        self.next = NextStep::NONE;//
+legs.rs|a broken animation leaves the foot|s/^        self.before = State { bone.*//
+legs.rs|a broken animation leaves the body|s/^        self.shift = Shift::default();//
+legs.rs|a broken animation leaves the way|s/^        self.track.start(.*//
+legs.rs|asks for an animation that is gone again|s/^            self.blend = Animation::NONE;$//
+legs.rs|told every time|s/>= TOLD/>= 0/
+legs.rs|told once|s/is_none_or(|told| .*TOLD);/is_none();/
+legs.rs|told though nobody wants to hear|s/frame.warns \&\& //
+legs.rs|told a little later|s/TOLD: u32 = 5000/TOLD: u32 = 5100/
+legs.rs|the ground counts after a pause|s/if !self.before.is_fresh(frame) {/if false {/
+legs.rs|the next step is another time|s/track.later(frame.now + self.next.time)/track.later(frame.now)/
+legs.rs|the next step is where the foot is now|s/world.later(&self.bones, self.next.time)/world.later(\&self.bones, 0.0)/
+legs.rs|the next step with the bone of now|s/then.shape.bone = bone;/let _ = bone;/
+legs.rs|the next step only out of the ground|s/then.step(&anim, &hit, false, true, true)/then.step(\&anim, \&hit, true, true, true)/
+legs.rs|the next step is not turned|s/then.step(&anim, &hit, false, true, true)/then.step(\&anim, \&hit, false, false, true)/
+legs.rs|the next step uses the ground of this one|s/self.next.ground.look(/self.ground.look(/
+legs.rs|the bone in charge stays|s/^        self.foot.bone = self.foot.in_charge(.*//
+legs.rs|on the ground without a step|s/foot_step: self.marks.step as u32/foot_step: 1/
+legs.rs|on the ground without marks|s/^        self.collides = has_marks;/        self.collides = has_marks || true;/
+legs.rs|the frame is not kept|s/^        self.before = goal.state;//
+legs.rs|the ground does not move the body|s/^        self.up = goal.shift.y;//
+legs.rs|the last leg bends before it stands|s/^            leg.put(frame, world);/            leg.put(frame, world);\n            leg.bend(frame, world);/
+legs.rs|the hip is where the body has gone|s/^        hip.y -= now;//
+legs.rs|the body moves while the game is paused|s/self.shift.freeze = frame.paused as u32;//
+legs.rs|never thinks of the next step|s/if legs().any(|leg| leg.before.foot_step == 0)/if false/
+legs.rs|thinks of the next step while it stands|s/if legs().any(|leg| leg.before.foot_step == 0)/if true/
+legs.rs|the camera does not matter to who walks|s/frame: frame.frame, is_eye: frame.is_eye as u32/frame: frame.frame, is_eye: 0/
+legs.rs|the camera does not matter to who stands|s/now, is_eye: frame.is_eye as u32/now, is_eye: 0/
+legs.rs|the end of an animation is a mistake|s/world.playing(self.blend, 0).has_ended()/false/
+world.rs|a bone is bent from the wrong one|s/above: models::parent(self.model, bone)/above: bone/
+world.rs|the callbacks stay|s/models::tie_as(self.model, \*bone, tie);//
+world.rs|the animations stay ahead|s/^                \*blend = was;//
+world.rs|one that has faded out still counts|s/(\*blend).amount = 0.0;//
+world.rs|the root is called too|s/&Tie { call: None, overwrites: true, ..tie }/\&Tie { overwrites: true, ..tie }/
+world.rs|only what is seen goes up|s/^            (\*models::bone(self.model, bone)).c.y += up;//
+made.rs|the limits of the hip for all|s/models::limits(model, bone, limits)/models::limits(model, bones[0], limits)/
+made.rs|the toe is never in charge|s/bone = TOE;//
+made.rs|the corners of the foot for both|s/&corners(model, bones\[3\])/\&corners(model, bones[2])/

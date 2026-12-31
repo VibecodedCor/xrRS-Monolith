@@ -1,0 +1,15 @@
+# What layout.py reports and what is meant to be so: how its line begins, a tab, and why. Add a line only after having read both sides.
+# Rust makes these, C++ has only their address and knows the front:
+XrRsBag / BagKept: 96 bytes	behind it are the slots
+XrRsPhGeoms / PartShapes: 56 bytes	behind it is the list of shapes
+XrRsKnife / Knife: 136 bytes	behind it is what the knife has seen
+XrRsLifeMovement / Movement: 120 bytes	behind it are the places on the way
+XrRsBindWeak / Weak: 16 bytes	behind it is who owns it
+XrRsLegsRay / Found: 88 bytes	behind it are the answers
+# The same bytes, which one side only keeps:
+xr_rs_npc_mind / Mind: at 16	lists that only Rust reads, C++ keeps their place
+ShaderBus::lane / Lane	Rust compares the bits of the numbers
+xr_rs_stalker_himself / Himself: at 180	Rust keeps the bits of the three numbers
+XrRsGiven / Given: at 8	Rust copies the union as it is
+CBlend / Blend: at 16	four members that this part of Rust does not use, as one row
+XrRsArtefact / Artefact: at 47	has_shadow is only for Rust

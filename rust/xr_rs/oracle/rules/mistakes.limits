@@ -1,0 +1,5 @@
+mod.rs|undamaged copy|
+@navigation/zones.rs|    pub fn changes|    fn border_of_rule
+@navigation/zones.rs|pub fn joined|#[cfg(test)]
+@navigation/zones_ffi.rs|pub unsafe extern "C" fn xr_rs_zones_welcome|/// The NPC is gone.
+@navigation/zones_ffi.rs|pub unsafe extern "C" fn xr_rs_level_close_cells(|/// The border number

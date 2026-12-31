@@ -1,0 +1,84 @@
+graphics/fog/numbers.rs|slices: corners in another order|s/\[0, 1, 2, 0, 2, 3\]/[0, 1, 2, 2, 3, 0]/
+graphics/fog/numbers.rs|slices: cells at the edge not left out|s/corner(w - 1.0, 1.0)/corner(w, 1.0)/
+graphics/fog/numbers.rs|slices: the first one too|s/(1..depth - 1).flat/(0..depth - 1).flat/
+graphics/fog/numbers.rs|place: y goes up|s/Vec3::new(dim.x, -dim.y, dim.z)/Vec3::new(dim.x, dim.y, dim.z)/
+graphics/fog/numbers.rs|place: middle|s/Vec3::new(0.5, -0.5, 0.5)))/Vec3::new(0.5, 0.5, 0.5)))/
+graphics/fog/numbers.rs|sides: size of the wrong side|s/p.w \*= size\[i \/ 2\]/p.w *= size[i % 3]/
+graphics/fog/numbers.rs|sides: distance not made shorter|s/p.z \* by, p.w \* by)$/p.z * by, p.w)/
+graphics/fog/numbers.rs|speed: rounded differently|s/1.0 \/ step \/ (30.0 \* 2.0) \* 6.0/6.1 \/ (step * 60.0)/
+graphics/fog/numbers.rs|bounds: whole size|s/(b.center(), b.half_size())/(b.center(), b.half_size().mul(2.0))/
+graphics/fog/numbers.rs|flow: shortest period|s/if d.period < 0.0001 { 0.0001 }/if d.period < 0.0001 { 0.0002 }/
+graphics/fog/numbers.rs|flow: phase left out|s/(time + d.phase)/time/
+graphics/fog/numbers.rs|light: half as bright|s/l.color.mul(near \* 2.0)/l.color.mul(near)/
+graphics/fog/numbers.rs|picture: longest side in 32 bits|s/(3.0 \* 3f64.sqrt() \* f64::from(largest)) as u32/(5.0 * largest) as u32/
+graphics/fog/numbers.rs|picture: longest side|s/} else if height > width {/} else if height < width {/
+graphics/fog/numbers.rs|spline: rounded differently|s/1.0 - (w0 + w1), w0 + w1\]/w0 + w1, w0 + w1]/
+graphics/fog/volume.rs|fields: not empty at first|s/^            card.clear(target.0, &BLACK);$//
+graphics/fog/volume.rs|fields: fewer slices drawn into|s/VOLUME, 0, 0, depth\]/VOLUME, 0, 0, depth - 1]/
+graphics/fog/volume.rs|fields: not for shaders|s/= 8 | 32;/= 32;/
+graphics/fog/volume.rs|profile: Fire only in this case|s/eq_ignore_ascii_case(b"Fire")/eq(b"Fire")/
+graphics/fog/volume.rs|profile: other light if none is given|s/unwrap_or(0.2)/unwrap_or(0.25)/
+graphics/fog/volume.rs|profile: other whirls if none are given|s/unwrap_or(0.06)/unwrap_or(0.05)/
+graphics/fog/volume.rs|profile: does not fade if nothing is given|s/unwrap_or(0.994)/unwrap_or(1.0)/
+graphics/fog/volume.rs|profile: rises if nothing is given|s/unwrap_or(0.0),/unwrap_or(0.1),/
+graphics/fog/volume.rs|profile: whole grid for places in the world|s/Vec3::new(w - 1.0, h - 1.0, d - 1.0)/Vec3::new(w, h, d)/
+graphics/fog/volume.rs|profile: number without a zero|s/emitter{i:02}/emitter{i}/
+graphics/fog/volume.rs|profile: all emitters are steady|s/is_draught.then(/false.then(/
+graphics/fog/volume.rs|profile: speed left out|s/\.mul(needed(from, c"FlowSpeed"))//
+graphics/fog/volume.rs|profile: density and flow swapped|s/apply_density: needed(from, c"ApplyDensity")/apply_density: needed(from, c"ApplyImpulse")/
+graphics/fog/volume.rs|volume: pressure of four numbers|s/pressure: field(HALF)?/pressure: field(HALVES)?/
+graphics/fog/simulation.rs|names: velocity and pressure swapped|s/(&self.velocity, &volume.velocity), (&self.pressure, &volume.pressure)/(\&self.velocity, \&volume.pressure), (\&self.pressure, \&volume.velocity)/
+graphics/fog/simulation.rs|picture: not of the size of a slice|s/0.0, w as f32, h as f32, 0.0, 1.0/0.0, w as f32, h as f32, 0.0, 0.5/
+graphics/fog/simulation.rs|depth stays|s/^        host.no_depth();$//
+graphics/fog/simulation.rs|colors not swapped|s/core::mem::swap(&mut self.new_color.field, &mut volume.color);//
+graphics/fog/simulation.rs|swapped color not shown|s/^        self.new_color.texture.show(.*$//
+graphics/fog/simulation.rs|names stay|s/^            texture.show_nothing();$/            let _ = texture;/
+graphics/fog/simulation.rs|obstacles of the last frame stay|s/^        self.clear(&s.obstacles.field);$//
+graphics/fog/simulation.rs|speed of obstacles not drawn|s/^        (host.set_target)(1, s.obstacle_velocity.field.target.0);$//
+graphics/fog/simulation.rs|things: shader set for none|s/let mut is_first = true;/s.obstacle.set(host, element::MOVES); let mut is_first = false; core::hint::black_box(\&mut is_first);/
+graphics/fog/simulation.rs|things: not turned back to the world|s/&grid.invert());/\&grid);/
+graphics/fog/simulation.rs|things: turn and flow swapped|s/&speed(body.turn, STEP)/\&speed(body.flow, STEP)/
+graphics/fog/simulation.rs|things: the level's boxes are as large|s/Vec3::new(1.0, 1.0, 1.0)))/Vec3::new(0.5, 1.0, 1.0)))/
+graphics/fog/simulation.rs|things: the second target stays|s/^        (host.set_target)(1, NOTHING);$//
+graphics/fog/simulation.rs|color: moved forward twice|s/self.draw_moved(1.0, -1.0);/self.draw_moved(1.0, 1.0);/
+graphics/fog/simulation.rs|color: moved one not read|s/^        s.temporary_velocity.texture.bind(.*$//
+graphics/fog/simulation.rs|color: fire moves like fog|s/s.advect.set(host, element::ADVECT_CORRECTED + kind(is_fire));/s.advect.set(host, element::ADVECT_CORRECTED);/
+graphics/fog/simulation.rs|color: does not fade|s/self.set(c"modulate", volume.settings.decay);/self.set(c"modulate", 1.0);/
+graphics/fog/simulation.rs|color: middle of the grid|s/n as f32 \/ 2.0/n as f32/
+graphics/fog/simulation.rs|velocity: rises at any number|s/>= 0.000_001/> 0.0/
+graphics/fog/simulation.rs|whirls: strength|s/self.set(c"epsilon", volume.settings.confinement);/self.set(c"epsilon", STEP);/
+graphics/fog/simulation.rs|emitters: density|s/let density = 1.5 \* e.density/let density = e.density/
+graphics/fog/simulation.rs|emitters: all give fog|s/filter(|e| e.apply_density)/filter(|_| true)/
+graphics/fog/simulation.rs|emitters: do not tremble|s/(host.chance() - 0.5) \* 5.0/host.chance() * 0.0/
+graphics/fog/simulation.rs|emitters: flow into the color|N;s/self.draw_into(&s.new_velocity.field);\n        for e in/for e in/;P;D
+graphics/fog/simulation.rs|pressure: fewer steps|s/const PRESSURE_STEPS: u32 = 6/const PRESSURE_STEPS: u32 = 4/
+graphics/fog/simulation.rs|pressure: reads what it draws|s/^            s.pressure.bind(s.pressure_place);$/            s.temporary.texture.bind(s.pressure_place);/
+graphics/fog/simulation.rs|velocity: result lost|s/self.draw_into(&volume.velocity);/self.draw_into(\&s.new_velocity.field);/
+graphics/fog/drawing.rs|grid: not in the middle|s/scale.mul(-0.5)/scale.mul(0.5)/
+graphics/fog/drawing.rs|cube: corners in another order|s/(i >> 2) as f32, (i >> 1 \& 1) as f32, (i \& 1) as f32/(i \& 1) as f32, (i >> 1 \& 1) as f32, (i >> 2) as f32/
+graphics/fog/drawing.rs|cube: one side wrong|s/0, 2, 4, 2, 6, 4,/0, 2, 4, 2, 4, 6,/
+graphics/fog/drawing.rs|screen: upside down|s/\[(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)\]/[(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]/
+graphics/fog/drawing.rs|noise: from 0 to 255|s/(host.chance() \* 256.0)/(host.chance() * 255.0)/
+graphics/fog/drawing.rs|spline: format|s/const HALVES: u32 = 10/const HALVES: u32 = 2/
+graphics/fog/drawing.rs|pictures: rays of one number|s/c"$user$rayDataTexSmall", size, FOUR/c"$user$rayDataTexSmall", size, ONE/
+graphics/fog/drawing.rs|pictures: fog of the size of the screen|s/c"$user$rayCastTex", size/c"$user$rayCastTex", screen/
+graphics/fog/drawing.rs|pictures: names not free|s/^        self.pictures = None;.*$//
+graphics/fog/drawing.rs|light: weather left out|s/\.add(now.ambient)//
+graphics/fog/drawing.rs|light: of the sky as it is|s/now.sky.mul(volume.settings.hemi)/now.sky/
+graphics/fog/drawing.rs|rays: of the last volume|s/^        now.card.clear(to.rays.target, &BLACK);$//
+graphics/fog/drawing.rs|rays: front before the back|s/pub const FRONT: u32 = 1;/pub const FRONT: u32 = 0;/
+graphics/fog/drawing.rs|rays: smaller ones for the size of the screen|s/eye.set(host, now, place, to.size);/eye.set(host, now, place, now.screen);/
+graphics/fog/drawing.rs|fog: only a part of its picture|0,/^        host.whole_view();$/s/^        host.whole_view();$//
+graphics/fog/drawing.rs|fog: fire drawn as fog|s/element::FOG + kind/element::FOG/
+graphics/fog/drawing.rs|scene: fire put in as fog|s/element::COPY + kind/element::COPY/
+graphics/fog/drawing.rs|scene: light left out|s/^        host.set_vector(c"DiffuseLight".*$//
+graphics/fog/drawing.rs|eye: length with a rounding of its own|s/(seen.i.x \* seen.i.x + seen.i.y \* seen.i.y + seen.i.z \* seen.i.z).sqrt()/seen.i.x.hypot(seen.i.y).hypot(seen.i.z)/
+graphics/fog/drawing.rs|eye: before the grid is in the middle|s/host.invert(&seen).rows()/host.invert(\&host.multiply(place, \&now.view)).rows()/
+graphics/fog/drawing.rs|eye: near and far swapped|s/c"ZNear", now.near/c"ZNear", now.far/
+graphics/fog/drawing.rs|eye: place left out|s/^        host.set_world(place);$/        let _ = place;/
+graphics/fog/mod.rs|color of the volume not shown|s/^    fog.simulation.color.show(.*$//
+graphics/fog/mod.rs|color of the volume stays|s/^    fog.simulation.color.show_nothing();$//
+graphics/fog/mod.rs|place: sphere|s/radius: bounds.radius()/radius: bounds.radius() * 1.1/
+graphics/fog/mod.rs|obstacles: one missing|s/(0..count as usize)/(1..count as usize)/
+graphics/fog/host.rs|boxes of all things together|s/boxes = rest;/let _ = rest;/
+graphics/fog/host.rs|things are never given back|s/^        (self.drop)(self.is);$//

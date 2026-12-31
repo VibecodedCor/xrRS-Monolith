@@ -12,6 +12,124 @@
 		<text>Monitor</text>
 	</string>
 
+	<string id="ui_mm_video_basic_upscaling_unavailable">
+		<text>DLSS and FSR can't be used here. They need the Screen Space Shaders mod, and DLSS also needs an NVIDIA RTX card.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler">
+		<text>Upscaling</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_desc">
+		<text>Draws the game at a lower resolution and enlarges the picture, for more frames per second. DLSS needs an NVIDIA RTX card, FSR runs on any card. Choosing one turns MSAA off; if MSAA was on when the game started, restart the game once.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_resolution">
+		<text>Upscaling quality</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_resolution_desc">
+		<text>How large the picture is drawn before it is enlarged. A lower share gives more frames per second and a softer picture. Used only while upscaling is on.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_dlss_preset">
+		<text>DLSS model</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_dlss_preset_desc">
+		<text>Which of NVIDIA's models DLSS uses. Automatic lets NVIDIA choose for each quality: DLSS 4.5 for the two performance settings, DLSS 4 for the others. Models M and L are DLSS 4.5; L looks best and costs the most speed.</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_sharp">
+		<text>Upscaling sharpness</text>
+	</string>
+	<string id="ui_mm_video_basic_ssfx_upscaler_sharp_desc">
+		<text>How much the enlarged picture is sharpened. 0 turns it off. Used only while upscaling is on.</text>
+	</string>
+	<string id="ui_mm_video_advanced_ray_tracing_about">
+		<text>Ray tracing (experimental). Needs a graphics card with DirectX Raytracing, and MSAA off. If the card can't do it, the switches go back to off.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_shadows">
+		<text>Ray-traced sun shadows</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_shadows_desc">
+		<text>Finds the shadows of the sun with rays in place of shadow maps, so they stay sharp near an object and at any distance. Grass keeps its present shadows.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_ambient">
+		<text>Ray-traced ambient light</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_ambient_desc">
+		<text>Finds with rays how much of the sky lights each place, and what walls and ground throw back. Rooms and corners get darker, places near sunlit walls brighter.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_reflections">
+		<text>Ray-traced reflections</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_reflections_desc">
+		<text>Smooth and wet surfaces show what is around them, also what is not on the screen. Water and glass keep their present reflections.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_quality">
+		<text>Ray tracing quality</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_quality_desc">
+		<text>How many rays look for ambient light. Low: one for every two pixels, medium: one for each pixel, high: two. More give less noise and cost more speed.</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_bounce">
+		<text>Bounced light</text>
+	</string>
+	<string id="ui_mm_video_advanced_r_rt_bounce_desc">
+		<text>How strong the light is that surfaces throw back, with ray-traced ambient light. 0 turns it off and is faster.</text>
+	</string>
+	<string id="ui_mm_lst_rt_off">
+		<text>Off</text>
+	</string>
+	<string id="ui_mm_lst_rt_on">
+		<text>On</text>
+	</string>
+	<string id="ui_mm_lst_rt_low">
+		<text>Low</text>
+	</string>
+	<string id="ui_mm_lst_rt_medium">
+		<text>Medium</text>
+	</string>
+	<string id="ui_mm_lst_rt_high">
+		<text>High</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_off">
+		<text>Off</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_dlss">
+		<text>NVIDIA DLSS</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_fsr">
+		<text>AMD FSR 3</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_native">
+		<text>DLAA / Native (100%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_quality">
+		<text>Quality (67%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_balanced">
+		<text>Balanced (58%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_performance">
+		<text>Performance (50%)</text>
+	</string>
+	<string id="ui_mm_lst_upscaler_ultra_performance">
+		<text>Ultra Performance (33%)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_default">
+		<text>Automatic</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_m">
+		<text>DLSS 4.5, faster (M)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_l">
+		<text>DLSS 4.5, best picture (L)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_k">
+		<text>DLSS 4 (K)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_j">
+		<text>DLSS 4, less ghosting (J)</text>
+	</string>
+	<string id="ui_mm_lst_dlss_model_f">
+		<text>DLSS 3, outdated (F)</text>
+	</string>
+
 	<string id="ui_mm_video_weather_persistent_weather">
 		<text>Persistent Weather</text>
 	</string>

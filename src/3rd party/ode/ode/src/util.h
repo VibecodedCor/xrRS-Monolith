@@ -26,16 +26,10 @@
 #include "objects.h"
 #include "float.h"
 
-void dInternalHandleAutoDisabling (dxWorld *world, dReal stepsize);
 extern "C"
 {
-	void dxStepBody (dxBody *b, dReal h);
+	void dxStepBody (dxBody *b, dReal h); // in Rust: rust/xr_rs/src/physics/ode/step.rs
 }
-typedef void (*dstepper_fn_t) (dxWorld *world, dxBody * const *body, int nb,
-        dxJoint **joint, int nj, dReal stepsize);
-
-
-void dxProcessIslands (dxWorld *world, dReal stepsize, dstepper_fn_t stepper);
 
 inline bool		dValid	(const float x)
 {

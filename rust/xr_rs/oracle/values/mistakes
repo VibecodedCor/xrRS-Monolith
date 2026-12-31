@@ -1,0 +1,35 @@
+graphics/values.rs|a detail picture repeats as often as written, not its range|s|1.0 / self.settings.detail_range.read()|self.settings.detail_range.read()|
+graphics/values.rs|eye lerp keeps nothing|s/self.late\[which\] = Vec3::new(was.x \* rest + to.x/self.late[which] = Vec3::new(to.x * rest + to.x/
+graphics/values.rs|a size without that of a pixel|s|\[w, h, 1.0 / w, 1.0 / h\]|[w, h, 1.0 / h, 1.0 / w]|
+graphics/values.rs|picture place upside down|s/j: Vec3::new(0.0, -0.5, 0.0)/j: Vec3::new(0.0, 0.5, 0.0)/
+graphics/values.rs|fog plane rounded differently|s/\[-x \* b, -y/[-x \/ (far - near), -y/
+graphics/values.rs|fog begins elsewhere|s/\[-near \* by, near/[near * by, near/
+graphics/values.rs|hours of the game with minutes|s/hours.floor()/hours/
+graphics/values.rs|far plane of the screen|s/far_plane \* 0.75/far_plane/
+graphics/values.rs|unproject|s|let x = -y / get|let x = y / get|
+graphics/values.rs|bloom of the weather the wrong way round|s/bloom_of_weather) != 0/bloom_of_weather) == 0/
+graphics/values.rs|jitter: the picture before|s/frame.wrapping_sub(1)\]/frame.saturating_add(1)]/
+graphics/values.rs|jitter: strength|s/y \/ height \* strength/y \/ height/
+graphics/values.rs|jitter although it is off|s/ \&\& w.options.smooth != 0//
+graphics/values.rs|wrong matrix|s/c"m_wv_prev": Placed(Which::WorldViewBefore)/c"m_wv_prev": Placed(Which::ViewProjectBefore)/
+graphics/values.rs|wrong place of a tree|s/c"c_bias": Tree(6)/c"c_bias": Tree(5)/
+graphics/values.rs|sun not made one long|s/transform_dir(w.look().sun_dir).normalize()/transform_dir(w.look().sun_dir)/
+graphics/values.rs|wetness and rain|s/\[w.look().rain_density, get!(w.game.wetness)/[get!(w.game.wetness), w.look().rain_density/
+graphics/values.rs|HDR: how the tones are made|s/1u32.wrapping_shl(get!(h.tone) as u32) as f32/get!(h.tone) as f32/
+graphics/values.rs|HDR: gamma|s|1.0 / get!(h.gamma)|get!(h.gamma)|
+graphics/values.rs|fog box: largest side|s/if y > z { y } else { z }/z/
+graphics/values.rs|lane: not marked as told|s/lane.told.write(self.frame.number.read());//
+graphics/values.rs|lane: only one row|s/count == 0 { slice::from_raw_parts(lane.value, 1) }/count < 3 { slice::from_raw_parts(lane.value, 1) }/
+graphics/values.rs|lane: every constant a giver of its own|s/entry((kind, lane.lane as usize))/entry((kind, lane.lane as usize + name_len()))/; $a fn name_len() -> usize { use std::sync::atomic::*; static N: AtomicUsize = AtomicUsize::new(0); N.fetch_add(1, Ordering::Relaxed) }
+graphics/values.rs|lane: larger constants as one row|s/l.class <= 3 \&\& l.size <= 16/l.class <= 3/
+graphics/values.rs|lane: rows not rounded up|s/l.size.wrapping_add(15) \/ 16/l.size \/ 16/
+graphics/values.rs|lane: one more for objects|s/MOST_OBJECT_LANES: u32 = 16/MOST_OBJECT_LANES: u32 = 17/
+graphics/values.rs|lane: too many rows|s/MOST_ROWS: u32 = 4096/MOST_ROWS: u32 = 4095/
+graphics/values.rs|lane: buffer of whole numbers|s/if whole { "\$user\$busbufu_" }/if !whole { "$user$busbufu_" }/
+graphics/values.rs|lane: over the picture of the material|s/if (host.has_picture)(host.pass, place) != 0/if false/
+graphics/values.rs|lane: unused constants too|s/if !c.used {/if false {/
+graphics/values.rs|places of pictures|s/(place - GEOMETRY) % 256 < 16/(place - GEOMETRY) % 256 <= 16/
+graphics/values.rs|no detail|s/bytes == b"dt_params"/bytes == b"dt_param"/
+graphics/constants.rs|rows: the rest stays|s/rest.fill(0);//
+graphics/constants.rs|rows: no change noted|s/Other(_mm_cvtsi32_si128(other as i32))/Other(_mm_cvtsi32_si128(0))/
+graphics/constants.rs|inverse not made|s/            self.tell_inverse(to);\n//; s/return self.tell_inverse(to);/return;/

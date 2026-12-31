@@ -1,0 +1,3 @@
+	void add_self_mass(dMass& m, const Fvector& ref_point, float density) { xr_rs_ph_geom_add_mass(&m_rust, &ref_point, density, &m); }
+	IC u16& element_position() { return dGeomGetUserData(geom())->element_position; }
+	void set_shape_flags(const Flags16& _flags) { m_rust.flags = _flags; }

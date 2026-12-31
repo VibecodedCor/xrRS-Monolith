@@ -1,0 +1,46 @@
+graphics/wallmark.rs|same corners: a bit farther away too|s/position(|p| p.similar(v, EPS))/position(|p| p.similar(v, 2.0 * EPS))/
+graphics/wallmark.rs|same corners: grid with exact places only|s/const REACH: f64 = EPS as f64 \* 1.1;/const REACH: f64 = 0.0;/
+graphics/wallmark.rs|same corners: any, not the first|s/(Some(a), Some(b)) => Some(u32::min(a, b)),/(Some(a), Some(b)) => Some(u32::max(a, b)),/
+graphics/wallmark.rs|same corners: first ones not in the grid|s/^            for (i, &v) in self.verts.iter().enumerate() {/            for (i, \&v) in self.verts.iter().enumerate().skip(1) {/
+graphics/wallmark.rs|box: too small|s/self.size \* 2.5/self.size * 0.5/
+graphics/wallmark.rs|camera: up not changed for floors|s/if normal.y.abs() > 0.99 {/if false {/
+graphics/wallmark.rs|camera: from the other side|s/contact.sub(normal), up)/contact.add(normal), up)/
+graphics/wallmark.rs|size: twice as big|s/1.0 \/ self.size, deg2rad/0.5 \/ self.size, deg2rad/
+graphics/wallmark.rs|turned the other way|s/deg2rad(self.rotation)/deg2rad(-self.rotation)/
+graphics/wallmark.rs|clipped also in front|s/P_LEFT | P_RIGHT | P_TOP | P_BOTTOM);/P_LEFT | P_RIGHT | P_TOP | P_BOTTOM | crate::frustum::P_NEAR);/
+graphics/wallmark.rs|clipped on three sides|s/P_LEFT | P_RIGHT | P_TOP | P_BOTTOM);/P_LEFT | P_RIGHT | P_TOP);/
+graphics/wallmark.rs|triangles taken more than once|s/if core::mem::replace(&mut seen\[t\], true) {/if core::mem::replace(\&mut seen[t], true) \&\& mark.len() > 30 {/
+graphics/wallmark.rs|u the wrong way round|s/(1.0 + uv.x) \* 0.5/(1.0 - uv.x) * 0.5/
+graphics/wallmark.rs|v the wrong way round|s/(1.0 - uv.y) \* 0.5/(1.0 + uv.y) * 0.5/
+graphics/wallmark.rs|polygon: strip, not fan|s/\[points\[0\], pair\[0\], pair\[1\]\]/[pair[0], pair[1], points[0]]/
+graphics/wallmark.rs|neighbours in the other order|s/near\[t \* 3..t \* 3 + 3\].iter().rev()/near[t * 3..t * 3 + 3].iter()/
+graphics/wallmark.rs|only two neighbours|s/near\[t \* 3..t \* 3 + 3\]/near[t * 3..t * 3 + 2]/
+graphics/wallmark.rs|around every corner|s/ && !(normal_of(next as usize).dot(normal) < 0.034899)//
+graphics/wallmark.rs|only up to 80 degrees|s/< 0.034899/< 0.17365/
+graphics/wallmark.rs|colour: for ever means gone|s/if lasts == -1.0 { 0.0 }/if lasts == -1.0 { 1.0 }/
+graphics/wallmark.rs|colour: rounded up|s/i_floor(gone \* 255.0)/i_floor(gone * 255.0 + 0.5)/
+graphics/wallmark.rs|colour: gets clearer|s/rgba(128, 128, 128, i_floor(gone/rgba(128, 128, 128, 255 - i_floor(gone/
+graphics/wallmark.rs|colour: not limited|s/i_floor(gone \* 255.0).clamp(0, 255) as u32/i_floor(gone * 255.0) as u32/
+graphics/wallmark.rs|hit triangle twice|s/if hit.id as u32 != self.first {/if true {/
+graphics/wallmark.rs|nothing near, but still a mark|s/near.then_some((faces, verts.verts))/Some((faces, verts.verts))/
+graphics/wallmark.rs|same place: larger distance|s/similar(bounds.p, 0.02)/similar(bounds.p, 0.03)/
+graphics/wallmark.rs|same place: both stay|s/Some(old) => \*old = mark,/Some(_) => marks.push(mark),/
+graphics/wallmark.rs|same place: in any sector|s/find(|(s, _)| \*s == sector)/find(|_| true)/
+graphics/wallmark.rs|over: marks for ever too|s/self.lasts != -1.0 \&\& //
+graphics/wallmark.rs|over: from the start on|s/now > self.start + self.lasts/now > self.start/
+graphics/wallmark.rs|over: order kept|s/marks.swap_remove(i);/marks.remove(i);/
+graphics/wallmark.rs|over: one after it skipped|s/marks.swap_remove(i);/marks.swap_remove(i); i += 1;/
+graphics/wallmark.rs|over: empty lists stay|s/^                !marks.is_empty()/                true/
+graphics/wallmark.rs|view: all of them|s/^        seen.then(|| bounds.r/        (seen || true).then(|| bounds.r/
+graphics/wallmark.rs|view: small ones not counted|s/^                    seen.level += 1;/                    if large { seen.level += 1; }/
+graphics/wallmark.rs|size: small ones drawn|s/ >= self.smallest)/ >= 0.0)/
+graphics/wallmark.rs|size: not squared|s|bounds.r \* bounds.r /|bounds.r /|
+graphics/wallmark.rs|sectors: hidden ones too|s/if !on_level || !is_sector_visible(\*sector) {/if !on_level {/
+graphics/wallmark.rs|colour of the mark kept|s/Corner { color, \.\.\*corner }/*corner/
+graphics/wallmark.rs|pictures: each mark has its own slot|s/position(|s| s.picture == picture)/position(|_| false)/
+graphics/wallmark.rs|pictures: not given back|s/^        let shot = Shot/&/;s/slots.retain(/core::mem::forget(slots.first().map(|s| s.picture.clone())); &/
+graphics/wallmark.rs|pieces: one too many corners|s/if self.count + count > room {/if self.count + count > room + 3 {/
+graphics/wallmark.rs|pieces: always from the first corner|s/mark.corners\[first as usize\.\.\]/mark.corners[0 * first as usize..]/
+graphics/wallmark.rs|pieces: not drawn before the next picture|s/^            pen.end(false);//
+graphics/wallmark.rs|camera: not nearer|s/c.eye.mad(c.direction, ps_r__WallmarkSHIFT_V.get())/c.eye/
+graphics/wallmark.rs|projection: stays|s/^        c.project.c.z = depth;//

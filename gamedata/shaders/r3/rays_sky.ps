@@ -1,0 +1,17 @@
+#include "common.h"
+
+// The light of the sky that rays have found, in place of what the level has for it
+Texture2D s_rays_surface;
+Texture2D s_rays_kept;
+Texture2D s_rays_light;
+
+float4 main(p_screen input) : SV_Target
+{
+	const int3 pixel = int3(input.hpos.xy, 0);
+	if (s_rays_surface.Load(pixel).w <= 0)
+		discard;
+	const float sky = saturate(s_rays_light.Load(pixel).y);
+	// A little more, as only whole steps of the material are kept, and the last bits were rounded
+	const float material = s_rays_kept.Load(pixel).x + 0.01;
+	return gbuf_pack_hemi_mtl(sky, material);
+}

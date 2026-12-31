@@ -51,3 +51,7 @@ compressor/mod/
 *~
 
 __pycache__/
+
+# Rust build output
+/rust/xr_rs/target
+/rust/engine/target

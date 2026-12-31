@@ -1,0 +1,50 @@
+graphics/shader_compile.rs|key: size of the shadow map with five digits|s/&size.as_bytes()\[..4\]/size.as_bytes()/
+graphics/shader_compile.rs|key: size not filled up|s/format!("{:04}", s.shadow_map)/format!("{:4}", s.shadow_map)/
+graphics/shader_compile.rs|switch: defined though off|s/        if on != 0 {/        if on != 2 {/
+graphics/shader_compile.rs|switch: not in the key|s/^        self.digit(on);/        self.digit(1);/
+graphics/shader_compile.rs|two settings mixed up|s/p.switch(c"USE_SUNFILTER", s.sun_filter);/p.switch(c"USE_SUNFILTER", s.static_sun);/
+graphics/shader_compile.rs|order of the key|s/p.key.extend_from_slice(b"100");/p.key.extend_from_slice(b"001");/
+graphics/shader_compile.rs|half of the data|s/if s.ssao_half_data != 0 { 2 } else { 1 }/if s.ssao_half_data != 0 { 1 } else { 2 }/
+graphics/shader_compile.rs|vectorized always|s/if s.hbao_vectorized != 0 {/if true {/
+graphics/shader_compile.rs|sample forgotten|s/p.define(c"ISAMPLE", 0);//
+graphics/shader_compile.rs|no bones|s/(s.skinning < 0) as u32/(s.skinning <= 0) as u32/
+graphics/shader_compile.rs|bones|s/(s.skinning == bones as i32) as u32/(s.skinning > bones as i32) as u32/
+graphics/shader_compile.rs|advanced effects ignored|s/(s.advanced != 0 \&\& on != 0) as u32/(on != 0) as u32/
+graphics/shader_compile.rs|sun shafts by their quality|s/advanced(s.sun_shafts_mode) != 0, s.sun_shafts/advanced(s.sun_shafts) != 0, s.sun_shafts/
+graphics/shader_compile.rs|level: not in the key|s/self.digit(if is_used { v } else { 0 });/self.digit(is_used as u32);/
+graphics/shader_compile.rs|maker of the card|s/0x1002 => p.define/0x1003 => p.define/
+graphics/shader_compile.rs|maker of the card in the key|s/0x10DE => p.define(c"INT_RENDER_NVIDIA", 1)/0x10DE => p.switch(c"INT_RENDER_NVIDIA", 1)/
+graphics/shader_compile.rs|quality: at 0 too|s/if v > 0.0 {/if v >= 0.0 {/
+graphics/shader_compile.rs|quality: rounded|s/    v as i32 as u8 as i32/    v.round() as i32 as u8 as i32/
+graphics/shader_compile.rs|water: limit|s/between(s.water\[1\], 3.0)/between(s.water[1], 4.0)/
+graphics/shader_compile.rs|water: below 0|s/let v = if v < 0.0 { 0.0 } else { v };//
+graphics/shader_compile.rs|lower limit|s/s.ao.clamp(2, 8)/s.ao.clamp(0, 8)/
+graphics/shader_compile.rs|upper limit|s/clamp(1, 24)/clamp(1, 26)/
+graphics/shader_compile.rs|samples|s/p.digit(s.msaa_samples);/p.digit(4);/
+graphics/shader_compile.rs|kinds of alpha test mixed up|s/(s.msaa_alpha_test == 3) as u32/(s.msaa_alpha_test == 2) as u32/;s/(s.msaa_alpha_test == 2) as u32);$/(s.msaa_alpha_test == 3) as u32);/
+graphics/shader_compile.rs|key without samples|s/b"000000"/b"00000"/
+graphics/shader_compile.rs|version of the shader bus|s/p.number(c"SHADER_BUS", s.shader_bus);/p.define(c"SHADER_BUS", s.shader_bus); p.digit(s.shader_bus as u32);/
+graphics/shader_compile.rs|options of the shader last|s/more.iter().copied().chain(own)/own.chain(more.iter().copied())/
+graphics/shader_compile.rs|options of the shader forgotten|s/if job.option_count == 0 {/if true {/
+graphics/shader_compile.rs|file of the game: any setting|s/k == n || \*n == b'_'/k == n || *n == b'_' || *k == b'_'/;s/all(|(k, n)| k == n/all(|(k, n)| true || k == n/
+graphics/shader_compile.rs|file of the game: any place|s/k == n || \*n == b'_'/k == n/
+graphics/shader_compile.rs|file of the game: other length|s/(key.len() == name.len()).then(||/(key.len() <= name.len()).then(||/
+graphics/shader_compile.rs|file of the game: the last that fits|s/for name in files.list(&folder, b"\*") {/for name in files.list(\&folder, b"*").into_iter().rev() {/
+graphics/shader_compile.rs|only the own cache|s/if settings::psDeviceFlags2.get() & flags::rsPrecompiledShaders == 0 {/if true {/
+graphics/shader_compile.rs|include: only of this renderer|s/\.or_else(|| shader_file(name)) else/ else/
+graphics/shader_compile.rs|include: first of all renderers|s/shader_file(&\[FOLDER, name\].concat()).or_else(|| shader_file(name))/shader_file(name).or_else(|| shader_file(\&[FOLDER, name].concat()))/
+graphics/shader_compile.rs|include: no zero at the end|s/    text.push(0);/    text.push(1);/
+graphics/shader_compile.rs|include: the zero counts|s/\*size = file.len() as u32;/*size = file.len() as u32 + 1;/
+graphics/shader_compile.rs|version of the language also for other functions|s/CStr::from_ptr(job.entry) == c"main" \&\& //
+graphics/shader_compile.rs|version of the language for geometry|s/b'v' | b'p' | b'g' | b'c'/b'v' | b'p' | b'c'/
+graphics/shader_compile.rs|version of the language on newer cards|s/LEVELS_11.contains(&level)/level >= LEVELS_11[0]/
+graphics/shader_compile.rs|short files|s/if file.len() <= heads \* 4 {/if file.len() < heads * 4 {/
+graphics/shader_compile.rs|text has changed|s/source.filter(|&now| now != number(0))/source.filter(|\&now| now == 1)/
+graphics/shader_compile.rs|damaged code|s/ != number(heads - 1) {/ == 1 {/
+graphics/shader_compile.rs|numbers in the file swapped|s/let heads = \[source.unwrap_or(checksum), checksum\];/let heads = [checksum, source.unwrap_or(checksum)];/
+graphics/shader_compile.rs|a checksum of the text in files of the game|s/heads.as_ptr(), 1 + source.is_some() as u32/heads.as_ptr(), 2/
+graphics/shader_compile.rs|errors are not told|s/if errors.is_some() {/if false {/
+graphics/shader_compile.rs|not compiled when the card refuses|s/if answer >= 0 { answer } else { compile/if answer != FAIL + 1 \&\& name.is_empty() { answer } else if answer >= 1 { answer } else { compile/
+graphics/shader_compile.rs|memory of the compiler|s/            unsafe { ((\*\*self.0.0).release)(self.0) };//
+graphics/shader_compile.rs|file of the game: in a folder below|s/                continue; .. in a folder below//
+graphics/shader_compile.rs|rows first|s/ROWS_FIRST: u32 = 8/ROWS_FIRST: u32 = 16/

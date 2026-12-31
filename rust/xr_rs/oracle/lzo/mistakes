@@ -1,0 +1,15 @@
+lzo1x.rs|a long length is one more|s/return Ok(t + base + b);/return Ok(t + base + b + 1);/
+lzo1x.rs|a zero adds 254|s/checked_add(255)/checked_add(254)/
+lzo1x.rs|short literals step one less|0,/self.ip += n;/s//self.ip += n - 1;/
+lzo1x.rs|short matches from one further back|s/&before\[from..from + 16\]/\&before[from - 1..from + 15]/
+lzo1x.rs|short matches only need eight bytes distance|s/distance >= 16 \&\& self/distance >= 1 \&\& self/;s/after\[..16\].copy_from_slice(.*$/for k in 0..16 { after[k] = if from + k < before.len() { before[from + k] } else { 0 }; }/
+lzo1x.rs|overlapping ones are copied at once|s/} else if distance >= n {/} else if distance + 1 >= n {/
+lzo1x.rs|far matches one nearer|s/distance + 0x4000/distance + 0x3fff/
+lzo1x.rs|far bit lost|s/(t \& 8) << 11/(t \& 8) << 10/
+lzo1x.rs|match after literals|s/(1 + M2_MAX_OFFSET) +/M2_MAX_OFFSET +/
+lzo1x.rs|near match one longer|s/(t >> 5) + 1/(t >> 5) + 2/
+lzo1x.rs|two bits of the wrong byte|s/c.input\[c.ip - 2\]/c.input[c.ip - 1]/
+lzo1x.rs|the rest is not cleared|s/out\[n..\].fill(0);//
+lzo1x.rs|bytes behind the end count as damage|s/Ok(()) | Err(Error::InputNotConsumed)/Ok(())/
+lzo1x.rs|damage is not told|s/\*damaged = .*/*damaged = 0;/
+lzo1x.rs|a match before the start is let through|s/if distance > self.op {/if distance > self.op + 1 {/

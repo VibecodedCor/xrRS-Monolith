@@ -1,0 +1,11 @@
+	void setMassMC(float M, const Fvector& mass_center) { xr_rs_ph_part_weigh(&m_part, M, false, &mass_center); }
+	void setDensityMC(float M, const Fvector& mass_center) { xr_rs_ph_part_weigh(&m_part, M, true, &mass_center); }
+	dMass* getMassTensor() { return &m_part.mass; }
+	void GetAirResistance(float& linear, float& angular) { linear = m_part.air_speed, angular = m_part.air_turn; }
+	void applyImpulseVsMC(const Fvector& pos, const Fvector& dir, float val) { xr_rs_ph_part_hit_at(&m_part, xr_rs_ph_push_hit_at_own, &dir, &pos, val); }
+	void setQuaternion(const Fquaternion& quaternion) { xr_rs_ph_part_put(&m_part, 0, &quaternion); }
+	void SetGlobalPositionDynamic(const Fvector& position) { xr_rs_ph_part_put(&m_part, &position, 0); }
+	void TransformPosition(const Fmatrix& form, motion_history_state history_state) { xr_rs_ph_part_shift(&m_part, &form, history_state); }
+	void applyImpulseVsGF(const Fvector& pos, const Fvector& dir, float val) { xr_rs_ph_part_hit_at(&m_part, xr_rs_ph_push_hit, &dir, &pos, val); }
+	void applyRelForce(const Fvector& dir, float val) { applyRelForce(dir.x * val, dir.y * val, dir.z * val); }
+	void applyRelForce(float x, float y, float z) { Push(xr_rs_ph_push_own_force, x, y, z); }

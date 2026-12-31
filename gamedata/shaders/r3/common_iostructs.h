@@ -423,7 +423,7 @@ struct	v_tree
 struct        v_detail                    
 {
         float4 pos : POSITION; // (float,float,float,1)
-#ifdef USE_DX11
+#if defined(USE_DX11) && !defined(DETAIL_ARRAY) // the engine defines it for shaders that do not draw instances
         float2 tc : TEXCOORD0; // texcoord
 #else
         int4 misc : TEXCOORD0;        // (u(Q),v(Q),frac,matrix-id)

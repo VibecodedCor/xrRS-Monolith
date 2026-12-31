@@ -24,6 +24,9 @@
 
 internal data structures and functions for collision detection.
 
+shapes and spaces as they lie in memory. Rust makes them and works on them:
+keep in step with rust/xr_rs/src/physics/ode/{spaces,shapes}.rs.
+
 */
 
 #ifndef _ODE_COLLISION_KERNEL_H_
@@ -35,25 +38,7 @@ internal data structures and functions for collision detection.
 #include "objects.h"
 
 //****************************************************************************
-// constants and macros
-
-// mask for the number-of-contacts field in the dCollide() flags parameter
-#define NUMC_MASK (0xffff)
-
-#define IS_SPACE(geom) \
-  ((geom)->type >= dFirstSpaceClass && (geom)->type <= dLastSpaceClass)
-
-//****************************************************************************
 // geometry object base class
-
-// position vector and rotation matrix for geometry objects that are not
-// connected to bodies.
-
-struct dxPosR {
-  dVector3 pos;
-  dMatrix3 R;
-};
-
 
 // geom flags.
 //
@@ -71,22 +56,17 @@ enum {
   GEOM_DIRTY	= 1,	// geom is 'dirty', i.e. position unknown
   GEOM_AABB_BAD	= 2,	// geom's AABB is not valid
   GEOM_PLACEABLE = 4,	// geom is placeable
-  GEOM_ENABLED = 8,		// geom is enabled
-
-  // Ray specific
-  RAY_FIRSTCONTACT = 0x10000,
-  RAY_BACKFACECULL = 0x20000,
-  RAY_CLOSEST_HIT  = 0x40000
+  GEOM_ENABLED = 8		// geom is enabled
 };
 
 
 // geometry object base class. pos and R will either point to a separately
-// allocated buffer (if body is 0 - pos points to the dxPosR object) or to
-// the pos and R of the body (if body nonzero).
-// a dGeomID is a pointer to this object.
+// allocated buffer (if body is 0) or to the pos and R of the body (if body
+// nonzero). a dGeomID is a pointer to this object.
 
-struct dxGeom : public dBase {
-  int type;		// geom type number, set by subclass constructor
+struct dxGeom {
+  const void *unused;		// was for the virtual functions
+  int type;		// geom type number
   int gflags;		// flags used by geom and space
   void *data;		// user-defined data pointer
   dBodyID body;		// dynamics body associated with this object (if any)
@@ -100,58 +80,10 @@ struct dxGeom : public dBase {
   dxSpace *parent_space;// the space this geom is contained in, 0 if none
   dReal aabb[6];	// cached AABB for this space
   unsigned long category_bits,collide_bits;
-
-  dxGeom (dSpaceID _space, int is_placeable);
-  virtual ~dxGeom();
-
-  virtual void computeAABB()=0;
-  // compute the AABB for this object and put it in aabb. this function
-  // always performs a fresh computation, it does not inspect the
-  // GEOM_AABB_BAD flag.
-
-  virtual int AABBTest (dxGeom *o, dReal aabb[6]);
-  // test whether the given AABB object intersects with this object, return
-  // 1=yes, 0=no. this is used as an early-exit test in the space collision
-  // functions. the default implementation returns 1, which is the correct
-  // behavior if no more detailed implementation can be provided.
-
-  // utility functions
-
-  // compute the AABB only if it is not current. this function manipulates
-  // the GEOM_AABB_BAD flag.
-
-  void recomputeAABB() {
-    if (gflags & GEOM_AABB_BAD) {
-      computeAABB();
-      gflags &= ~GEOM_AABB_BAD;
-    }
-  }
-
-  // add and remove this geom from a linked list maintained by a space.
-
-  void spaceAdd (dxGeom **first_ptr) {
-    next = *first_ptr;
-    tome = first_ptr;
-    if (*first_ptr) (*first_ptr)->tome = &next;
-    *first_ptr = this;
-  }
-  void spaceRemove() {
-    if (next) next->tome = tome;
-    *tome = next;
-  }
-
-  // add and remove this geom from a linked list maintained by a body.
-
-  void bodyAdd (dxBody *b) {
-    body = b;
-    body_next = b->geom;
-    b->geom = this;
-  }
-  void bodyRemove();
 };
 
 //****************************************************************************
-// the base space class
+// the space
 //
 // the contained geoms are divided into two kinds: clean and dirty.
 // the clean geoms have not moved since they were put in the list,
@@ -163,40 +95,62 @@ struct dxSpace : public dxGeom {
   int count;			// number of geoms in this space
   dxGeom *first;		// first geom in list
   int cleanup;			// cleanup mode, 1=destroy geoms on exit
-
-  // cached state for getGeom()
-  int current_index;		// only valid if current_geom != 0
-  dxGeom *current_geom;		// if 0 then there is no information
+  int current_index;		// not used any more, nor is the next one
+  dxGeom *current_geom;
 
   // locking stuff. the space is locked when it is currently traversing its
-  // internal data structures, e.g. in collide() and collide2(). operations
-  // that modify the contents of the space are not permitted when the space
-  // is locked.
+  // internal data structures. operations that modify the contents of the
+  // space are not permitted when the space is locked.
   int lock_count;
-
-  dxSpace (dSpaceID _space);
-  ~dxSpace();
-
-  void computeAABB();
-
-  void setCleanup (int mode);
-  int getCleanup();
-  int query (dxGeom *geom);
-  int getNumGeoms();
-  virtual dxGeom *getGeom (int i);
-
-  virtual void add (dxGeom *);
-  virtual void remove (dxGeom *);
-  virtual void dirty (dxGeom *);
-
-  virtual void cleanGeoms()=0;
-  // turn all dirty geoms into clean geoms by computing their AABBs and any
-  // other space data structures that are required. this should clear the
-  // GEOM_DIRTY and GEOM_AABB_BAD flags of all geoms.
-
-  virtual void collide (void *data, dNearCallback *callback)=0;
-  virtual void collide2 (void *data, dxGeom *geom, dNearCallback *callback)=0;
 };
 
+//****************************************************************************
+// a geom that puts another one at a place of its own
+
+struct dxGeomTransform : public dxGeom {
+  dxGeom *obj;		// object that is being transformed
+  int cleanup;		// 1 to destroy obj when destroyed
+  int infomode;		// 1 to put Tx geom in dContactGeom g1
+
+  // cached final object transform (body tx + relative tx). it is valid while
+  // the AABB is valid.
+  dVector3 final_pos;
+  dMatrix3 final_R;
+};
+
+extern "C" {
+  void dxComputeAABB (dxGeom *g); // finds g->aabb anew, whatever the flags say
+}
+
+
+// Where Rust looks for things
+#define XR_RS_AT(type, field, at) static_assert(offsetof(type, field) == at, "layout known to Rust")
+XR_RS_AT(dxGeom, type, 8);
+XR_RS_AT(dxGeom, gflags, 12);
+XR_RS_AT(dxGeom, data, 16);
+XR_RS_AT(dxGeom, body, 24);
+XR_RS_AT(dxGeom, body_next, 32);
+XR_RS_AT(dxGeom, pos, 40);
+XR_RS_AT(dxGeom, R, 48);
+XR_RS_AT(dxGeom, next, 56);
+XR_RS_AT(dxGeom, tome, 64);
+XR_RS_AT(dxGeom, parent_space, 72);
+XR_RS_AT(dxGeom, aabb, 80);
+XR_RS_AT(dxGeom, category_bits, 104);
+XR_RS_AT(dxGeom, collide_bits, 104 + sizeof(long));
+XR_RS_AT(dxSpace, count, sizeof(dxGeom));
+XR_RS_AT(dxSpace, first, sizeof(dxGeom) + 8);
+XR_RS_AT(dxSpace, cleanup, sizeof(dxGeom) + 16);
+XR_RS_AT(dxSpace, lock_count, sizeof(dxGeom) + 32);
+XR_RS_AT(dxGeomTransform, obj, sizeof(dxGeom));
+XR_RS_AT(dxGeomTransform, cleanup, sizeof(dxGeom) + 8);
+XR_RS_AT(dxGeomTransform, infomode, sizeof(dxGeom) + 12);
+XR_RS_AT(dxGeomTransform, final_pos, sizeof(dxGeom) + 16);
+XR_RS_AT(dxGeomTransform, final_R, sizeof(dxGeom) + 32);
+#undef XR_RS_AT
+static_assert(sizeof(dxGeom) == 104 + 2 * sizeof(long) && sizeof(dContactGeom) == 56, "layouts known to Rust");
+static_assert(dCCylinderClass == 2 && dPlaneClass == 4 && dRayClass == 5 && dGeomTransformClass == 6 && dSimpleSpaceClass == 8 &&
+              dTriListClass == 11 && dCylinderClassUser == 12, "classes known to Rust");
+static_assert(GEOM_DIRTY == 1 && GEOM_AABB_BAD == 2 && GEOM_PLACEABLE == 4 && GEOM_ENABLED == 8, "flags known to Rust");
 
 #endif

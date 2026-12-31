@@ -29,29 +29,17 @@
 extern "C" {
 #endif
 
-struct dContactGeom;
-
-typedef void dNearCallback (void *data, dGeomID o1, dGeomID o2);
-
+/* all of these are in Rust: rust/xr_rs/src/physics/ode/shapes.rs. there is only one kind of space. */
 
 dSpaceID dSimpleSpaceCreate (dSpaceID space);
-dSpaceID dHashSpaceCreate (dSpaceID space);
-dSpaceID dQuadTreeSpaceCreate (dSpaceID space, dVector3 Center, dVector3 Extents, int Depth);
-
 void dSpaceDestroy (dSpaceID);
-
-void dHashSpaceSetLevels (dSpaceID space, int minlevel, int maxlevel);
-void dHashSpaceGetLevels (dSpaceID space, int *minlevel, int *maxlevel);
-
 void dSpaceSetCleanup (dSpaceID space, int mode);
-int dSpaceGetCleanup (dSpaceID space);
-
 void dSpaceAdd (dSpaceID, dGeomID);
 void dSpaceRemove (dSpaceID, dGeomID);
-int dSpaceQuery (dSpaceID, dGeomID);
-void dSpaceClean (dSpaceID);
 int dSpaceGetNumGeoms (dSpaceID);
-dGeomID dSpaceGetGeom (dSpaceID, int i);
+
+/* new bounds for all that has moved: only for the test rigs */
+void dSpaceClean (dSpaceID);
 
 
 #ifdef __cplusplus

@@ -1,0 +1,26 @@
+[package]
+name = "xr_rs"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../License.txt"
+description = "The X-Ray Monolith engine in Rust."
+publish = false
+
+[lib]
+# staticlib is linked into the engine by MSBuild; rlib lets `cargo test` and other crates use it.
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# Physical objects that a rig makes up: oracle/physics_world. The engine is built without it.
+rigs = []
+
+[profile.release]
+# Not "abort": C++ exceptions thrown by callbacks must get through (`extern "C-unwind"`). A Rust panic
+# still ends the program where it reaches an `extern "C"` function.
+panic = "unwind"
+opt-level = 3
+codegen-units = 1
+debug = true
+
+[profile.dev]
+panic = "unwind"

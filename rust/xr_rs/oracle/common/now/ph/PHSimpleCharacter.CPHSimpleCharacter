@@ -1,0 +1,45 @@
+	virtual bool ContactWas()
+	{
+		if (b_meet_control)
+		{
+			b_meet_control = false;
+			return true;
+		}
+		else return false;
+	}
+	virtual EEnvironment CheckInvironment()
+	{
+		if (b_lose_control)
+			return peInAir;
+		else if (m_elevator_state.ClimbingState())
+			return peAtWall;
+
+		return peOnGround;
+	}
+	virtual float ContactVelocity() const
+	{
+		const float speed = m_hit.speed;
+		m_hit.speed = 0;
+		return speed;
+	}
+	virtual bool IsInitiated() const { return m_hit.is_initiated; }
+	virtual void Reinit()
+	{
+		m_hit.by = u16(-1);
+		m_hit.speed = 0;
+		m_hit.is_initiated = false;
+	}
+	virtual bool UpdateRestrictionType(CPHCharacter* ach) { return xr_rs_ph_figure_change_kind(*this, *ach->Figure()); }
+	virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback) { xr_rs_ph_figure_set_callback(*this, callback); }
+	virtual void SetWheelContactCallback(ObjectContactCallbackFun* callback) { dGeomUserDataSetObjectContactCallback(m_wheel, callback); }
+	virtual void SetStaticContactCallBack(ContactCallbackFun* callback) { xr_rs_ph_figure_set_level_callback(*this, callback); }
+	virtual void SwitchOFFInitContact() { xr_rs_ph_figure_look_at_contacts(*this, false); }
+	virtual void SwitchInInitContact() { xr_rs_ph_figure_look_at_contacts(*this, true); }
+	virtual void SetAcceleration(Fvector accel) { xr_rs_ph_figure_accelerate(*this, accel); }
+	virtual void SetCamDir(const Fvector& cam_dir) { m_cam_dir = cam_dir; }
+	virtual const Fvector& CamDir() const { return m_cam_dir; }
+	virtual void GetSmothedVelocity(Fvector& vvel) { vvel = b_exist ? m_last_move : Fvector().set(0, 0, 0); }
+	virtual void IPosition(Fvector& pos) { xr_rs_ph_figure_shown(*this, &pos); }
+	virtual void ApplyForce(const Fvector& force) { xr_rs_ph_figure_add_force(*this, force); }
+	virtual void ApplyForce(const Fvector& dir, float force) { ApplyForce(Fvector().mul(dir, force)); }
+	virtual void ApplyForce(float x, float y, float z) { ApplyForce(Fvector().set(x, y, z)); }

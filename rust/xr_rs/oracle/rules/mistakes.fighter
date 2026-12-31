@@ -1,0 +1,31 @@
+stalkers/fighter.rs|undamaged copy|
+stalkers/fighter.rs|begins: a weapon stays|s/for thing in \[&view.weapon, &view.ammo, &view.seen_weapon, &view.seen_ammo, &view.cover, &view.throw_ignores\]/for thing in [\&view.ammo]/
+stalkers/fighter.rs|begins: throws nowhere|/fn begin(/,/^    }/s/view.throw_target.set(NOWHERE);/view.throw_target.set(Vec3::ZERO);/
+stalkers/fighter.rs|begins: may not throw|s/self.set(Setting::CanThrow, 1);/self.set(Setting::CanThrow, 0);/
+stalkers/fighter.rs|begins: throws more often|s/Setting::ThrowPause, 20000/Setting::ThrowPause, 2000/
+stalkers/fighter.rs|wounds: shorter words|s/item(weights, i, 16)/item(weights, i, 4)/
+stalkers/fighter.rs|wounds: without the last|s/(0..item_count(weights))/(1..item_count(weights))/
+stalkers/fighter.rs|spread: walking and running change places|s/c"disp_walk_crouch", c"disp_run_stand"/c"disp_run_stand", c"disp_walk_crouch"/
+stalkers/fighter.rs|spread: zoom does not matter|s/c"disp_stand_stand_zoom"/c"disp_stand_stand"/
+stalkers/fighter.rs|may not choose a weapon|s/self.set(Setting::CanSelectWeapon, 1);//
+stalkers/fighter.rs|bursts: from the other section|s/if_there(bursts, &key(format!("{weapon}_{}_{}"/if_there(from, \&key(format!("{weapon}_{}_{}"/
+stalkers/fighter.rs|bursts: distance from the other section|s/if_there(bursts, &key(format!("{weapon}_queue/if_there(from, \&key(format!("{weapon}_queue/
+stalkers/fighter.rs|bursts: pistol close|s/\[3, 5, 500, 750\]/[3, 4, 500, 750]/
+stalkers/fighter.rs|bursts: pistol medium|s/\[2, 4, 750, 1000\]/[2, 4, 750, 1250]/
+stalkers/fighter.rs|bursts: pistol far|s/\[1, 1, 1000, 1250\]/[1, 1, 1250, 1250]/
+stalkers/fighter.rs|bursts: shotgun close|s/\[1, 1, 500, 1000\]/[1, 2, 500, 1000]/
+stalkers/fighter.rs|bursts: shotgun medium|s/\[1, 1, 750, 1250\]/[1, 1, 750, 1000]/
+stalkers/fighter.rs|bursts: shotgun far|s/\[1, 1, 1250, 1500\]/[1, 1, 1000, 1500]/
+stalkers/fighter.rs|bursts: sniper|s/("snp", \[\[1, 1, 3000, 4000\]/("snp", [[1, 1, 3000, 3000]/
+stalkers/fighter.rs|bursts: machine gun close|s/("mchg", \[\[4, 10, 300, 500\]/("mchg", [[4, 6, 300, 500]/
+stalkers/fighter.rs|bursts: automatic far|/("auto"/s/\[1, 6, 500, 1000\]/[1, 6, 500, 750]/
+stalkers/fighter.rs|bursts: close is far|s/\["close", "medium", "far"\]/["far", "medium", "close"]/
+stalkers/fighter.rs|bursts: pause is length|s/\["min_queue_size", "max_queue_size", "min_queue_interval", "max_queue_interval"\]/["min_queue_interval", "max_queue_size", "min_queue_size", "max_queue_interval"]/
+stalkers/fighter.rs|bursts: medium distance|s/("med", 15.0)/("med", 10.0)/
+stalkers/fighter.rs|bursts: far distance|s/("far", 30.0)/("far", 40.0)/
+stalkers/fighter.rs|rank: above the best|s/rank.clamp(0, 100)/rank.max(0)/
+stalkers/fighter.rs|rank: below the worst|s/rank.clamp(0, 100)/rank.min(100)/
+stalkers/fighter.rs|rank: rounded|s/rank.clamp(0, 100) as f32 \/ 100.0/(rank.clamp(0, 100) \/ 100) as f32/
+stalkers/fighter.rs|rank: hurts the experienced more|s/(novice + (experienced - novice) \* part)/(experienced + (novice - experienced) * part)/
+stalkers/fighter.rs|rank: spread the wrong way|s/(1.0 - part)/part/
+stalkers/fighter.rs|rank: spread and wounds change places|s/c"dispersion_novice_k"/c"immunities_novice_k"/

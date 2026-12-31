@@ -1,0 +1,39 @@
+graphics/animation/plays.rs|full bone: the oldest goes|s/if (\*b).amount < (\*self.items\[weakest\]).amount/if false/
+graphics/animation/plays.rs|full bone: last of the weakest|s/amount < (\*self.items/amount <= (*self.items/
+graphics/animation/plays.rs|full bone: fading ones get in|s/if (\*blend).fall_at_end != 0 {/if false {/
+graphics/animation/plays.rs|removing changes the order|s/self.items.copy_within(at + 1..count, at);/self.items[at] = self.items[count - 1];/
+graphics/animation/plays.rs|fade: all channels|s/if !is_in(channels, (\*b).channel) {/if false {/
+graphics/animation/plays.rs|fade: the end still told|s/(\*b).stop_at_end_callback = 0;.*//
+graphics/animation/plays.rs|fade: looping motions silenced too|s/if (\*b).stop_at_end != 0 {/if true {/
+graphics/animation/plays.rs|fade: speed of before|s/^        (\*b).falloff = falloff;//
+graphics/animation/plays.rs|close: one forgotten after each|/unsafe fn close/,/^    }/s/(\*list).remove(i);/(*list).remove(i); i += 1;/
+graphics/animation/plays.rs|close: place not free|/unsafe fn close/,/^    }/s/(\*blend).state = FREE_SLOT;//
+graphics/animation/plays.rs|close: bones keep it|/unsafe fn close/,/^    }/s/Self::take(.*;$/let _ = bones;/
+graphics/animation/plays.rs|end: bones keep it|/unsafe fn step/,/^    }/s/Self::take(this, bones.*;$/let _ = bones;/
+graphics/animation/plays.rs|end: place not free|/unsafe fn step/,/^    }/s/(\*blend).state = FREE_SLOT;//
+graphics/animation/plays.rs|end: the game is not told|s/^ *((\*this).calls.ended)((\*this).model, blend);$//
+graphics/animation/plays.rs|end: next one overlooked|/unsafe fn step/,/^        }/s/(\*list).remove(i);/(*list).remove(i); i += 1;/
+graphics/animation/plays.rs|end: goes although it is to stay|s/ && !leave {/ {/
+graphics/animation/plays.rs|time: twice in a frame|s/if !force && (\*blend).frame == frame {/if false {/
+graphics/animation/plays.rs|time: not even if forced|s/if !force && (\*blend).frame == frame {/if (*blend).frame == frame {/
+graphics/animation/plays.rs|time: motions started meanwhile move at once|s/^            while i < end {/            while i < end.max((*list).as_slice().len()) {/
+graphics/animation/plays.rs|time: the game asked twice|s/if (\*this).updated == now.time {/if false {/
+graphics/animation/plays.rs|time: what the game says ignored|s/if instead != 0 {/if true {/
+graphics/animation/plays.rs|effect: bones keep it|s/Self::take(this, Self::branch.*;$//
+graphics/animation/plays.rs|effect: only the bone itself|s/Self::give(this, Self::branch(this, bone).iter()/Self::give(this, [bone].iter()/
+graphics/animation/plays.rs|effect: no bone is not the root|s/if start.bone_or_part == NONE { (\*(\*this).body).root() }/if start.bone_or_part == NONE { 1 }/
+graphics/animation/plays.rs|cycle: time not moved on before|/unsafe fn play(/,/^    }/s/Self::update(this, now);//
+graphics/animation/plays.rs|last free place|s/\.find(|&b| (\*b).state == FREE_SLOT)/.filter(|\&b| (*b).state == FREE_SLOT).last()/
+graphics/animation/plays.rs|cycle: mixing the other way round|s/if start.mixing != 0/if start.mixing == 0/
+graphics/animation/plays.rs|cycle: falloff of its own|s/(\*blend).falloff = 0.0;/(*blend).falloff = start.falloff + 1.0;/
+graphics/animation/plays.rs|cycle: fades at its end on channel 1|s/start.channel > 1/start.channel > 0/
+graphics/animation/plays.rs|cycle: looping ones fade too|s/start.stop_at_end != 0 && //
+graphics/animation/plays.rs|cycle: old time kept|0,/(\*blend).time_current = 0.0;/s///
+graphics/animation/plays.rs|cycle: not told about the end|0,/(\*blend).stop_at_end_callback = 1;/s///
+graphics/animation/plays.rs|effect: power ignored|s/(\*blend).power = start.power;/(*blend).power = 1.0;/
+graphics/animation/plays.rs|effect: old callback kept|s/(\*blend).callback = None;//
+graphics/animation/plays.rs|effect: stops at its end|s/(\*blend).stop_at_end = 0;/(*blend).stop_at_end = 1;/
+graphics/animation/plays.rs|effect: old channel kept|s/(\*blend).channel = 0;//
+graphics/animation/moves.rs|first file counts|s/if \*id == NO_MOTION {/if more != NO_MOTION {/
+graphics/animation/moves.rs|kinds of motions mixed up|s/ids\[kind as usize\] = id;/ids = [id; 3];/
+graphics/animation/moves.rs|names in the wrong order|s/names.sort_by_key(|&(name, _)| name);/names.sort_by_key(|\&(name, _)| core::cmp::Reverse(name));/

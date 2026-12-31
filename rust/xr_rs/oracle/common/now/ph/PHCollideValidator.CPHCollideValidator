@@ -1,0 +1,12 @@
+	static void RegisterObjToLastGroup(CPHObject& obj) { RegisterObjToGroup(LastGroupRegistred(), obj); }
+	static bool IsAnimatedObject(const CPHObject& obj) { return !!obj.collide_class_bits().test(cbClassAnimated); }
+	static u32 RegisterGroup() { return xr_rs_ph_group_new(); }
+	static u32 LastGroupRegistred() { return xr_rs_ph_group_last(); }
+	static IC const u32& GetGroup(const CPHObject& obj) { return obj.collide_bits(); }
+	static void RegisterObjToGroup(u32 group, CPHObject& obj)
+	{
+		R_ASSERT(group < LastGroupRegistred() + 1);
+		obj.collide_bits() = group;
+		Set(obj, cbNCGroupObject);
+	}
+	static bool IsGroupObject(const CPHObject& obj) { return !!obj.collide_class_bits().test(cbNCGroupObject); }

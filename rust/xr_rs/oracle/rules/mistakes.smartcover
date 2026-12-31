@@ -1,0 +1,269 @@
+mod.rs|undamaged copy|
+smart_covers.rs|update: he does not go to the cover|s/if game.is(Ask::IsCoverWanted) { Ask::EnterCover } else { Ask::WalkOn }/Ask::WalkOn/
+smart_covers.rs|update: what to fire at is taken before he is at the loophole|s/if game.is(Ask::IsCoverWanted) \&\& game.is(Ask::IsAtLoophole) {/if game.is(Ask::IsCoverWanted) {/
+smart_covers.rs|update: he stays between the loopholes|0,/game.act(Ask::WalkBetween, 0);/s///
+smart_covers.rs|close: as far as the limit is close enough|s/game.float(Ask::DistanceLeft) < limit/game.float(Ask::DistanceLeft) <= limit/
+smart_covers.rs|close: also on an old path|s/game.is(Ask::IsRouteWalkable) \&\& game.is(Ask::IsPathReady) \&\& /game.is(Ask::IsRouteWalkable) \&\& /
+smart_covers.rs|entrance: also where he may not go|s/if !game.is(Ask::IsFree) {/if game.number(Ask::IsFree) == 9 {/
+smart_covers.rs|entrance: he goes in before he is there|0,/if !game.is(Ask::HasArrived) || !game.is(Ask::LooksThere) {/s//if !game.is(Ask::LooksThere) {/
+smart_covers.rs|entrance: he need not look the right way|0,/if !game.is(Ask::HasArrived) || !game.is(Ask::LooksThere) {/s//if !game.is(Ask::HasArrived) {/
+smart_covers.rs|entrance: without a rifle|s/if game.is(Ask::CanFire) \&\& !game.is(Ask::HasRifle) {/if false {/
+smart_covers.rs|entrance: he needs a rifle where he cannot fire|s/if game.is(Ask::CanFire) \&\& !game.is(Ask::HasRifle) {/if !game.is(Ask::HasRifle) {/
+smart_covers.rs|entrance: takes the rifle while the hands do something else|s/^        if game.is(Ask::AreHandsReady) {/        if true {/
+smart_covers.rs|entrance: no animation|s/if game.is(Ask::IsAnimated) { Ask::PlayEntrance } else { Ask::BeInside }/Ask::BeInside/
+smart_covers.rs|walking: he does not look along the path|s/if is_close(near, game) { Ask::LookAtLoophole } else { Ask::LookAlongPath }/if is_close(near, game) { Ask::LookAtLoophole } else { Ask::Follow }/
+smart_covers.rs|walking: he goes on forever|s/game.act(Ask::StopWalk, 0);//
+smart_covers.rs|walking: the next action does not begin|s/game.act(Ask::FinishWalk, 0);//
+smart_covers.rs|walking: he goes to where he was|s/game.act(Ask::SetNextPlace, 0);//
+../stalkers/in_covers.rs|loophole: never chosen anew|s/if orders.begin_choice(self.now) {/if orders.chosen_loophole().is_null() \&\& orders.begin_choice(self.now) {/
+../stalkers/in_covers.rs|loophole: only one from where the enemy is far enough|s/cover.best(self.hides_from(), None)/cover.best(self.hides_from(), Some(cover.traits.enter_distance))/
+../stalkers/in_covers.rs|loophole: the chosen one counts more than what he is told|s/if let Some(told) = orders.told_loophole() {/if let (Some(told), true) = (orders.told_loophole(), orders.chosen_loophole().is_null()) {/
+../stalkers/in_covers.rs|hides: the place that a script gave is ignored|/fn hides_from/,/^    }/s/if let Some(place) = wanted.fire_place() {/if let (Some(place), true) = (wanted.fire_place(), false) {/
+../stalkers/in_covers.rs|hides: from what he fires at now|/fn hides_from/,/^    }/s/self.moves().wanted()/self.moves().now()/
+../stalkers/in_covers.rs|hides: from where something is, not where he remembers it|s/return if self.remember(thing) { self.remembered_at() } else/return if self.remember(thing) { self.place_of(thing) } else/
+../stalkers/in_covers.rs|hides: from where he remembered something, also if he does not|s/return if self.remember(thing) { self.remembered_at() } else { self.place_of(thing) };/self.remember(thing); return self.remembered_at();/
+../stalkers/in_covers.rs|hides: the enemy is where he is|/fn hides_from/,/^    }/s/enemy => self.remembered_place(enemy),/enemy => self.place_of(enemy),/
+../stalkers/in_covers.rs|hides: from the middle of the world if there is no enemy|/fn hides_from/,/^    }/s/0 => self.own_place(),/0 => Vec3::ZERO,/
+../stalkers/in_covers.rs|fire: a place that a script gave is ignored|/fn could_fire/,/^    }/s/now.fire_place().or_else/None.or_else/
+../stalkers/in_covers.rs|fire: he knows where the enemy is|/fn could_fire/,/^    }/s/enemy => Some(self.remembered_place(enemy)),/enemy => Some(self.place_of(enemy)),/
+../stalkers/in_covers.rs|fire: only from another loophole|/fn could_fire/,/^    }/s/|| self.post(now)/|| false \&\& self.post(now)/
+../stalkers/in_covers.rs|fire: only from his loophole|/fn could_fire/,/^    }/s/cover.best(place, Some(cover.traits.enter_distance)).0.is_some()/false/
+../stalkers/in_covers.rs|fire: any distance from his loophole|s/ \&\& cover.reaches(loophole, place))/)/
+../stalkers/in_covers.rs|fire: at an enemy who is too close|s/cover.best(place, Some(cover.traits.enter_distance)).0.is_some()/cover.best(place, None).0.is_some()/
+../stalkers/in_covers.rs|fire: as far as if nobody was in the cover|s/Some(cover.traits.enter_distance)/Some(cover.traits.exit_distance)/
+../stalkers/in_covers.rs|target: something is where he shall fire next|/fn place_of_target/,/^    }/s/self.moves().now()/self.moves().wanted()/
+../stalkers/in_covers.rs|target: he knows where the enemy is|/fn place_of_target/,/^    }/s/self.remembered_place(self.enemy())/self.place_of(self.enemy())/
+../stalkers/in_covers.rs|target: everything is in view|s/Some(cover.sees(loophole, false, self.place_of_target(target)?))/Some(self.place_of_target(target)? != Vec3::ONE)/
+../stalkers/in_covers.rs|look: aside with the head only|/fn look_aside/,/^    }/s/0, true, false);/0, false, false);/
+../stalkers/in_covers.rs|look: at something without aiming|s/(Target::Thing, _) => self.look(sort::FIRE_OBJECT/(Target::Thing, _) => self.look(sort::OBJECT/
+../stalkers/in_covers.rs|look: at the enemy without aiming|s/(Target::Enemy, _) => self.look(sort::FIRE_OBJECT/(Target::Enemy, _) => self.look(sort::OBJECT/
+../stalkers/in_covers.rs|look: where the enemy is remembered, always|s/(Target::Place, _) | (_, Look::Remembered) =>/(Target::Place | Target::Enemy, _) | (_, Look::Remembered) =>/
+../stalkers/in_covers.rs|look: along the path instead of the animation|/fn look_along_animation/,/^    }/s/sort::ANIMATION_DIRECTION/sort::PATH_DIRECTION/
+../stalkers/in_covers.rs|look: along the path with the weapon|s/self.look(sort::PATH_DIRECTION, Vec3::ZERO, 0, false, false)/self.look(sort::PATH_DIRECTION, Vec3::ZERO, 0, true, false)/
+../stalkers/in_covers.rs|is: always in the cover that is wanted|s/Ask::IsCoverThere => yes(now.is_same_cover(wanted)),/Ask::IsCoverThere => yes(true),/
+../stalkers/in_covers.rs|is: never at the loophole|s/Ask::IsAtLoophole => yes(self.loophole(now) == self.loophole(wanted)),/Ask::IsAtLoophole => yes(false),/
+../stalkers/in_covers.rs|is: he goes on between loopholes|s/Ask::StopWalk => done(visit.is_between.set(false)),/Ask::StopWalk => done(()),/
+../stalkers/in_covers.rs|is: he runs now, not next|s/Ask::Run => done(wanted.movement.set(RUNS)),/Ask::Run => done(now.movement.set(RUNS)),/
+../stalkers/in_covers.rs|is: he runs next, not now|s/Ask::RunBetween => done(now.movement.set(RUNS)),/Ask::RunBetween => done(wanted.movement.set(RUNS)),/
+../stalkers/in_covers.rs|is: he can fire everywhere|s/Ask::CanFireHere => yes(now.cover()?.traits.can_fire),/Ask::CanFireHere => yes(true),/
+../stalkers/in_covers.rs|is: he needs no rifle|s/Ask::CanFire => yes(wanted.cover()?.traits.can_fire),/Ask::CanFire => yes(false),/
+../stalkers/in_covers.rs|is: what a script wants is forgotten|s/yes(visit.wants_default.get())/yes(false)/
+../stalkers/in_covers.rs|is: he does not fight here|s/yes(visit.fights_here.get())/yes(false)/
+../stalkers/in_covers.rs|is: he fires at anything|s/yes(visit.checks_for_kill.get())/yes(false)/
+../stalkers/in_covers.rs|is: he fires at the old target|s/Ask::TakeTarget => done(now.fire_as(wanted)),/Ask::TakeTarget => done(()),/
+../stalkers/in_covers.rs|is: nothing to fire at|s/Ask::HasThing => yes(now.fire_object() != 0),/Ask::HasThing => yes(false),/
+../stalkers/in_covers.rs|is: sees every enemy|s/Ask::SeesEnemy => yes(self.sees(self.enemy())),/Ask::SeesEnemy => yes(true),/
+../stalkers/in_covers.rs|is: always one enemy|s/Some(self.squad()?.enemy_count())/Some(1)/
+../stalkers/in_covers.rs|is: always looks there|s/yes(self.looks_there())/yes(true)/
+../stalkers/in_covers.rs|near: closer than scripts say|s/near.get(), game)/near.get() * 0.5, game)/
+../stalkers/routes.rs|way out: to the middle of the level|s/self.himself().moves().wanted().place().unwrap_or_else(/None.unwrap_or_else(/
+../stalkers/moves.rs|cover: fires at what is wanted, not the place|/fn fire_as(&self/,/^    }/s/self.set_fire_place(other.fire_place());//
+smart_covers.rs|edge: always the left one|s/if left.dot(to) > right.dot(to) {/if true {/
+smart_covers.rs|edge: the other one|s/if left.dot(to) > right.dot(to) {/if left.dot(to) < right.dot(to) {/
+smart_covers.rs|edge: the view is twice as wide|s/let half = 0.5 \* view;/let half = view;/
+smart_covers.rs|edge: seen from the middle of the cover|s/position.sub(cover.transform_tiny(loophole)).normalize()/position.sub(cover.c).normalize()/
+smart_covers.rs|look: straight at a place out of view|s/at(Target::Place, Look::Aside);/at(Target::Place, Look::Straight);/
+smart_covers.rs|look: straight at something out of view|s/if is_in_view(Target::Thing) { Look::Straight } else { Look::Aside }/Look::Straight/
+smart_covers.rs|look: he knows where an enemy is that he does not see|s/^                Look::Remembered$/                Look::Straight/
+smart_covers.rs|look: he does not turn at once|s/^        if now {/        if false {/
+smart_covers.rs|fire: he need not look there|s/game.is(Ask::LooksThere) \&\& is_firing/is_firing/
+smart_covers.rs|fire: he goes on after the animation|s/game.is(Ask::LooksThere) \&\& is_firing \&\&/game.is(Ask::LooksThere) \&\&/
+smart_covers.rs|fire: also if it makes no sense|s/(!game.is(Ask::ChecksForKill) || game.is(Ask::MakesFireSense))/true/
+smart_covers.rs|animation: always the first one|s/^    draw(random, count)$/    draw(random, count) * 0/
+smart_covers.rs|interval: rounded|s/(1000.0 \* random.rand_f_range(least, most)) as i64/(1000.0 * random.rand_f_range(least, most)).round() as i64/
+smart_covers.rs|fire time: also against one enemy|s/if enemies > 1 {/if enemies > 0 {/
+smart_covers.rs|fire time: too long|s/6000 + draw(random, 3000)/6000 + draw(random, 4000)/
+smart_covers.rs|enough: with an empty magazine too|s/game.number(Ask::AmmoLeft) as i32 <= /game.number(Ask::AmmoLeft) as i32 * 9 + 999 <= /
+smart_covers.rs|enough: one round less|s/game.number(Ask::AmmoLeft) as i32 <= /(game.number(Ask::AmmoLeft) as i32) < /
+smart_covers.rs|enough: at any time|s/if time == 0 || !game.is(Ask::IsTimeUp) {/if time == 0 {/
+smart_covers.rs|next animation: the end is not told|s/game.act(Ask::EndAction, 0);//
+smart_covers.rs|next animation: it ends again and again|s/game.act(Ask::SetEnded, 0);//
+smart_covers.rs|next animation: the plan is not looked at again|s/game.act(Ask::UpdatePlan, 0);//
+smart_covers.rs|next animation: also for actions without one|s/if !game.is(Ask::IsActionAnimated) {/if false {/
+smart_covers.rs|marks: with too few of them|s/if game.number(Ask::MarkCount) < 3 {/if game.number(Ask::MarkCount) < 4 {/
+smart_covers.rs|marks: a tenth of a second late|s/game.float(Ask::PlayingTime) + 0.1;/game.float(Ask::PlayingTime);/
+smart_covers.rs|marks: seen twice|0,/game.act(Ask::SetTime, time.to_bits());/s///
+smart_covers.rs|marks: time does not go back|s/let before = clamp(before, 0.0, time);//
+smart_covers.rs|speed: reloading does not count|s/^    min(speed, max(left, 0.0) \/ (weapon + 0.1))$/    speed/
+smart_covers.rs|speed: it may get faster|s/^    min(speed, max(left, 0.0) \/ (weapon + 0.1))$/    max(left, 0.0) \/ (weapon + 0.1)/
+smart_covers.rs|speed: exactly as long as the weapon|s/(weapon + 0.1))$/weapon)/
+smart_covers.rs|speed: backwards|s/max(left, 0.0)/left/
+smart_covers.rs|inside: balls are where the cover is|s/return Vec3::new(d\[0\], d\[1\], d\[2\]).distance_to(position)/return cover.transform_tiny(Vec3::new(d[0], d[1], d[2])).distance_to(position)/
+smart_covers.rs|inside: all sides count|s/^            .any(|&(a, b, c)| Plane/            .all(|\&(a, b, c)| Plane/
+smart_covers.rs|inside: one side is forgotten|s/, (1, 0, 6)\]/]/
+smart_covers.rs|steps: runs with closed eyes|/^pub fn begin_run/,/^}/s/game.act(Ask::FreeSight, 0);//
+smart_covers.rs|steps: walks|/^pub fn begin_run/,/^}/s/game.act(Ask::Run, 0);//
+smart_covers.rs|steps: does not start to run|/^pub fn begin_run/,/^}/s/game.act(Ask::StartBetween, 0);//
+smart_covers.rs|steps: looks around before he closes his eyes|/^pub fn begin_run/,/^}/{s/CloseEyes/XX/;s/FreeSight/CloseEyes/;s/XX/FreeSight/}
+smart_covers.rs|steps: closes his eyes for an exit without an animation|/^pub fn begin_exit/,/^}/s/if game.is(Ask::HasStepAnimation)/if game.is(Ask::HasStepAnimation) || true/
+smart_covers.rs|steps: is out before the animation ends|s/if !game.is(Ask::HasStepAnimation) {/if !game.is(Ask::HasStepAnimation) || true {/
+smart_covers.rs|steps: walks out|/^pub fn end_exit/,/^}/s/game.act(Ask::Run, 0);//
+smart_covers.rs|steps: never gets out|/^pub fn end_exit/,/^}/s/game.act(Ask::NextLoophole, 0);//
+smart_covers.rs|steps: cannot look around outside|/^pub fn end_exit/,/^}/s/game.act(Ask::FreeSight, 0);//
+../stalkers/routes.rs|way in: through closed loopholes too|s/filter(|loophole| loophole.can_enter)/filter(|_| true)/
+../stalkers/routes.rs|way in: how far the loophole is does not count|s/let cost = form.transform_tiny(door.place).distance_to(from) + inside;/let cost = inside;/
+../stalkers/routes.rs|way in: how long it is inside does not count|s/distance_to(from) + inside;/distance_to(from) + inside * 0.0;/
+../stalkers/routes.rs|way in: the cover is not turned|s/form.transform_tiny(door.place).distance_to(from)/door.place.add(form.c).distance_to(from)/
+../stalkers/routes.rs|way in: the last of equal ones|/^fn way_in/,/^}/s/if !(cost >= best)/if !(cost > best)/
+../stalkers/routes.rs|way in: he starts inside|s/^        stops.insert(0, Stop::Enter);$//
+../stalkers/routes.rs|way out: through closed loopholes too|s/filter(|loophole| loophole.can_leave)/filter(|_| true)/
+../stalkers/routes.rs|way out: the last step is free|s/let cost = cost + description.cost(Stop::At(door.name), Stop::Exit);//
+../stalkers/routes.rs|way out: how far it is then does not count|s/let cost = cost + further;/let _ = further;/
+../stalkers/routes.rs|way out: the longest one|s/let cost = cost + further;/let cost = -(cost + further);/
+../stalkers/routes.rs|way out: always as if he left for good|s/let inside = next.map(|cover| (cover, game.loophole(End::There)));/let inside: Option<(\&Cover, Option<\&Loophole>)> = None;/
+../stalkers/routes.rs|way out: stands however he likes|s/let body = if next.is_some() { STANDS } else { game.himself().moves().wanted().body.get() };/let body = STANDS;/
+../stalkers/routes.rs|way out: as he should stand outside also into a cover|s/let body = if next.is_some() { STANDS } else { game.himself().moves().wanted().body.get() };/let body = game.himself().moves().wanted().body.get();/
+../stalkers/routes.rs|way out: any passage into the next cover|s/^        if next.is_none() {$/        if true {/
+../stalkers/routes.rs|way out: stays inside|s/self.stops.borrow_mut().push(Stop::Exit);//
+../stalkers/routes.rs|way out: to the middle of the next cover|s/transform_tiny(loophole.place))/transform_tiny(loophole.place.mul(0.0)))/
+../stalkers/routes.rs|passage: the first one even if its script says no|s/find(|passage| game.is_open(passage))/find(|passage| game.is_open(passage) || true)/
+../stalkers/routes.rs|exit: also where a script says no|s/^        if game.is_open(passage) {$/        if game.is_open(passage) || true {/
+../stalkers/routes.rs|exit: of the first passage|s/Exit { passage: owners\[i\], place: spot.place }/{ let _ = i; Exit { passage: owners[0], place: spot.place } }/
+../stalkers/routes.rs|exit: he sees everything|s/|place| game.sees(place))/|_| true)/
+../stalkers/routes.rs|route: kept if it starts at the wrong loophole|s/^        if first != here.map_or(Stop::Enter, Stop::At) {$/        if false {/
+../stalkers/routes.rs|route: kept if it ends at the wrong loophole|s/self.stops.borrow().last() == Some(&there.map_or(Stop::Exit, Stop::At))/true/
+../stalkers/routes.rs|route: always found again|s/^        if self.is_right(game) {$/        if self.is_right(game) \&\& false {/
+../stalkers/routes.rs|route: out and in are mixed up|s/if !game.is_same_cover() => self.leave(here, Some(there), game)/if !game.is_same_cover() => self.leave(here, None, game)/
+../stalkers/routes.rs|route: the loophole in another cover counts|s/let there = if game.is_same_cover() { name_of(game.loophole(End::There)) } else { None };/let there = game.there.and_then(|_| name_of(game.loophole(End::There)));/
+../stalkers/routes.rs|step: he goes on at the end of the route|s/(_, None) => Next::Stay,/(_, None) => Next::Change,/
+../stalkers/routes.rs|step: he does not leave|s/(_, Some(Stop::Exit)) => Next::Leave,//
+../stalkers/routes.rs|step: he enters like any other|s/(Some(Stop::Enter), _) => Next::Enter,//
+../stalkers/routes.rs|step: never an animation|s/passage.and_then(|passage| game.step(passage))/None/
+../stalkers/smart_covers.rs|animation: the first of a passage|s/^        wanted.or_else(|| any(\&self.steps, random))$/        let _ = random; wanted.or_else(|| self.steps.first())/
+../stalkers/smart_covers.rs|animation: however it ends|s/find(|step| step.body == body)/find(|step| step.body != body)/
+../stalkers/smart_covers.rs|cells: of the loophole before|s/^        place.and_then(|i| self.cells.get(i).copied())/        place.and_then(|i| self.cells.get(i.max(1) - 1).copied())/
+../stalkers/smart_covers.rs|best: also of those that are not there|s/let list: Vec<&Loophole> = self.open.iter()/let list: Vec<\&Loophole> = (0..self.cells.len() as u32).collect::<Vec<_>>().iter()/
+../stalkers/smart_covers.rs|sight: danger is not looked for|s/^            if looks_for_danger { (/            if looks_for_danger \&\& false { (/
+../stalkers/smart_covers.rs|search: the way costs the same everywhere|s/^        self.ways.0\[self.at as usize\].1\[i as usize\].cost$/        let _ = i; 1.0/
+../navigation/steering.rs|entrance: first of equals|s/^        if sqr > best_sqr {$/        if sqr >= best_sqr {/
+../navigation/steering.rs|entrance: any height|s/similar(ground, place.y, 2.0)/similar(ground, place.y, 20.0)/
+../navigation/steering.rs|entrance: through walls|s/ || !in_sight(place) {/ || { in_sight(place); false } {/
+../navigation/steering.rs|entrance: posture ignored|s/if wanted_body.is_some_and/if false \&\& wanted_body.is_some_and/
+../navigation/steering.rs|loophole: too near is fine|s/if direction.magnitude() < 1.0 {/if direction.magnitude() < 0.1 {/
+../navigation/steering.rs|loophole: whole angle to each side|s/if angle >= self.field_of_view \/ 2.0/if angle >= self.field_of_view/
+../navigation/steering.rs|loophole: direction not normalized|s/cover.transform_dir(self.direction).normalize()/cover.transform_dir(self.direction).mul(1.0001)/
+../navigation/steering.rs|loophole: unusable ones too|s/.filter(|(_, l)| l.usable != 0)//
+../navigation/steering.rs|loophole: least distance ignored|s/ || distance <= min_distance {/ || distance < min_distance * 0.5 {/
+../navigation/steering.rs|loophole: ratings compared|s/^        if angle >= value {$/        if rating >= value {/
+../navigation/steering.rs|loophole: last of equals|s/^        if angle >= value {$/        if angle > value {/
+plans.rs|the smart cover is left the wrong way|/^        ExitSmartCover:/s/-LoopholeCanExitWithAnimation/+LoopholeCanExitWithAnimation/
+world.rs|orders do not matter in a smart cover|s/game.is(Ask::HasOrders) || //
+world.rs|a place to shoot at does not matter|s/game.is(Ask::HasFirePosition) || //
+world.rs|he shoots from a smart cover at nothing|s/game.is(Ask::HasFirePosition) || game.is(Ask::IsEnemyInView)/true/
+world.rs|idle and looking out are mixed up|s/if game.is(Ask::IsIdle) != is_idle {/if game.is(Ask::IsIdle) == is_idle {/
+world.rs|he gets up a bit too early|s/if now <= game.number(Ask::Since)/if now < game.number(Ask::Since)/
+world.rs|the other does not begin|s/    game.act(Ask::BeginOther, 0);//
+world.rs|he goes on being idle|s/game.act(Ask::SetIdle, !is_idle as u32)/game.act(Ask::SetIdle, is_idle as u32)/
+../stalkers/cover_plans.rs|begin: he does not hear of hits|0,/        w.act_on(Ask::ListenToHits, 1);/s///
+../stalkers/cover_plans.rs|begin: his head keeps the speed of the last stay|s/^        self.head_speed.set(f32::from_bits(w.number(Ask::HeadSpeed)));$//
+../stalkers/cover_plans.rs|begin: always looks out|s/if self.planner.target.borrow().list().is_empty() {/if true {/
+../stalkers/cover_plans.rs|begin: the old animation goes on|/fn begin(&self/,/^    }/s/self.has_ended.set(true);//
+../stalkers/cover_plans.rs|begin: bones wait for the animation|s/^        w.act(Ask::UpdateAnimations);$//
+../stalkers/cover_plans.rs|begin: marks go on|/fn begin(&self/,/^    }/s/self.is_first.set(true);//
+../stalkers/cover_plans.rs|end: what he wants goes on|s/if self.chooser.is_running.get() {/if false {/
+../stalkers/cover_plans.rs|end: his head stays slow|s/^        w.act_on(Ask::SetHeadSpeed, self.head_speed.get().to_bits());$//
+../stalkers/cover_plans.rs|end: he still hears of hits|s/^        w.act_on(Ask::ListenToHits, 0);$//
+../stalkers/cover_plans.rs|reset: looks out first|s/<= 0.7/> 0.7/
+../stalkers/cover_plans.rs|reset: does not rest|s/const REST: u32 = 1000;/const REST: u32 = 900;/
+../stalkers/cover_plans.rs|script: is not asked|s/^        w.act(Ask::CallScript);$//
+../stalkers/cover_plans.rs|script: is asked first|/fn choose(&self/,/^    }/{s/self.play(w, || go_on(self.chooser.update()));/w.act(Ask::CallScript);/;t;s/w.act(Ask::CallScript);/self.play(w, || go_on(self.chooser.update()));/}
+../stalkers/cover_plans.rs|animated: also when he walks out|s/Some(Act::ExitSmartCover) => w.is(Ask::HasStepAnimation),/Some(Act::ExitSmartCover) => true,/
+../stalkers/cover_plans.rs|reload: other things last as long|s/self.planner.action.get() == Act::SmartCoverReload as u32;/true;/
+../stalkers/cover_plans.rs|act: hides instead of loading|s/Act::SmartCoverReload => self.names.reload,/Act::SmartCoverReload => self.names.idle,/
+../stalkers/cover_plans.rs|turn: ready to fire after looking out|s/(lookout, Property::ReadyToLookout, Aim::Head, true)/(lookout, Property::ReadyToFire, Aim::Head, true)/
+../stalkers/cover_plans.rs|turn: looks with the weapon|s/(lookout, Property::ReadyToLookout, Aim::Head, true)/(lookout, Property::ReadyToLookout, Aim::Weapon, true)/
+../stalkers/cover_plans.rs|turn: back with the weapon|s/(lookout, Property::ReadyToIdle, Aim::Head, false)/(lookout, Property::ReadyToIdle, Aim::Weapon, false)/
+../stalkers/cover_plans.rs|turn: back as if he had looked out|s/(fire_no_lookout, Property::ReadyToIdle/(fire, Property::ReadyToIdle/
+../stalkers/cover_plans.rs|turn: the wrong way round|s/if is_out { (idle, out) } else { (out, idle) }/if !is_out { (idle, out) } else { (out, idle) }/
+../stalkers/cover_plans.rs|turn: aims with the wrong end|s/if turn.is_out { End::Last } else { End::First }/if turn.is_out { End::First } else { End::Last }/
+../stalkers/cover_plans.rs|turn: blends the wrong way|s/w.act_on(Ask::BlendBones, turn.is_out.into());/w.act_on(Ask::BlendBones, (!turn.is_out).into());/
+../stalkers/cover_plans.rs|turn: turns slowly|s/rules::look(true, game)/rules::look(false, game)/
+../stalkers/cover_plans.rs|turn: back with open eyes|s/^            if !turn.is_out {$/            if false {/
+../stalkers/cover_plans.rs|deed: scripts keep his animation|0,/^        w.act(Ask::BeginAct);$/s///
+../stalkers/cover_plans.rs|deed: goes with open eyes|s/ChangeLoophole | SmartCoverExit => return w.act(Ask::CloseEyes),/ChangeLoophole | SmartCoverExit => return,/
+../stalkers/cover_plans.rs|deed: looks out with the weapon|s/^                aim(End::First, Aim::Head);$/                aim(End::First, Aim::Weapon);/
+../stalkers/cover_plans.rs|deed: does not shoot at first|s/^                deed.is_firing.set(true);$/                deed.is_firing.set(false);/
+../stalkers/cover_plans.rs|deed: hides and looks ahead|s/^            _ => w.act(Ask::LookAlongAnimation),$/            _ => (),/
+../stalkers/cover_plans.rs|deed: looks out at nothing|s/Act::SmartCoverLookout => w.rule(|game| rules::look(false, game)),/Act::SmartCoverLookout => (),/
+../stalkers/cover_plans.rs|deed: never stops to shoot|s/^                deed.is_firing.set(is_firing);$//
+../stalkers/cover_plans.rs|deed: shoots without showing it|s/if is_firing { self.names.shoot } else { self.names.idle }/self.names.idle/
+../stalkers/cover_plans.rs|deed: does not leave in the end|s/Act::ExitSmartCover => w.rule(rules::exit),/Act::ExitSmartCover => (),/
+../stalkers/cover_plans.rs|end of a deed: still aims after a turn|0,/^            w.act(Ask::AimNoBones);$/s///
+../stalkers/cover_plans.rs|end of a deed: bones stay blended|s/^            w.act(Ask::FreeBones);$//
+../stalkers/cover_plans.rs|end of a deed: eyes stay closed|s/^                w.act(Ask::OpenEyes);$//
+../stalkers/cover_plans.rs|end of a deed: still runs|s/GoToLoophole => w.act(Ask::StopBetween),/GoToLoophole => (),/
+../stalkers/cover_plans.rs|end of a deed: still aims after firing|s/SmartCoverLookout | SmartCoverFire | SmartCoverFireNoLookout => w.act(Ask::AimNoBones),/SmartCoverLookout => w.act(Ask::AimNoBones),/
+../stalkers/cover_plans.rs|end of a deed: stays silent|s/^        w.act(Ask::EndAct);$//
+../stalkers/cover_plans.rs|end of a deed: blind after he went|s/if matches!(deed.act, ChangeLoophole | SmartCoverExit) {/if false {/
+../stalkers/cover_plans.rs|animation ends: he does not get to the loophole|s/Act::ChangeLoophole | Act::SmartCoverExit => w.act(Ask::NextLoophole),/Act::ChangeLoophole | Act::SmartCoverExit => (),/
+../stalkers/cover_plans.rs|animation ends: he does not get out|s/Act::ExitSmartCover => w.rule(rules::end_exit),/Act::ExitSmartCover => (),/
+../stalkers/cover_plans.rs|animation ends: he goes on to shoot|s/=> deed.is_firing.set(!deed.is_firing.get()),/=> (),/
+../stalkers/cover_plans.rs|animation ends: he is still ready for the same|s/^                    self.ready.set(turn.ready);$//
+../stalkers/cover_plans.rs|mark: shoots while he does something else|s/!self.doing().is_some_and(|deed| matches!(deed.act, Act::SmartCoverFire | Act::SmartCoverFireNoLookout))/false/
+../stalkers/cover_plans.rs|mark: shoots at the wrong time|/fn on_mark(&self/,/^    }/s/if is_mark {/if !is_mark {/
+../stalkers/cover_plans.rs|mark: holds fire where nobody fires|s/} else if w.is(Ask::CanFireHere) {/} else {/
+../stalkers/cover_plans.rs|step: always as if he left|s/w.step_animation(is_leaving)/w.step_animation(true)/
+../stalkers/cover_plans.rs|step: never as if he left|s/w.step_animation(is_leaving)/w.step_animation(false)/
+../stalkers/cover_plans.rs|step: walks out as if he left|s/Act::ExitSmartCover => w.step_animation(false),/Act::ExitSmartCover => w.step_animation(true),/
+../stalkers/cover_plans.rs|reload: does not load|s/^                    w.act(Ask::AimToReload);$//
+../stalkers/cover_plans.rs|fact: at the loophole of another cover|s/let is_there = || w.is(Ask::IsCoverThere) \&\& w.is(Ask::IsAtLoophole);/let is_there = || w.is(Ask::IsAtLoophole);/
+../stalkers/cover_plans.rs|fact: at any loophole of the cover|s/let is_there = || w.is(Ask::IsCoverThere) \&\& w.is(Ask::IsAtLoophole);/let is_there = || w.is(Ask::IsCoverThere);/
+../stalkers/cover_plans.rs|fact: every loophole leads out|s/EXITABLE => w.loophole().is_some_and(|loophole| loophole.can_leave),/EXITABLE => true,/
+../stalkers/cover_plans.rs|fact: goes with an animation where he is|s/ANIMATED => !is_there() \&\& /ANIMATED => /
+../stalkers/cover_plans.rs|ready: needs a weapon to hide|s/(w.is(Ask::IsInCover) \&\& !w.is(Ask::CanFireHere)) || //
+../stalkers/cover_plans.rs|ready: with one round less|s/const LEAST_AMMO: u32 = 6;/const LEAST_AMMO: u32 = 5;/
+../stalkers/cover_plans.rs|ready: with the weapon that he fires|s/let of_best = |what: Ask| w.ask(what, Name::NONE, 1, 0);/let of_best = |what: Ask| w.ask(what, Name::NONE, 0, 0);/
+../stalkers/cover_plans.rs|hit: forgotten sooner|s/const HIT_REST: u32 = 16_000;/const HIT_REST: u32 = 15_000;/
+../stalkers/cover_plans.rs|hit: exactly then is long ago|s/wrapping_add(HIT_REST) < w.now()/wrapping_add(HIT_REST) <= w.now()/
+../stalkers/cover_plans.rs|chooser: looks out where he can fire|s/Property::LoopholeCanFire => self.can(self.names.fire, w),/Property::LoopholeCanFire => self.can(self.names.lookout, w),/
+../stalkers/cover_plans.rs|chooser: fires where he can look out|s/Property::LoopholeCanFireNoLookout => self.can(self.names.fire_no_lookout, w),/Property::LoopholeCanFireNoLookout => self.can(self.names.fire, w),/
+../stalkers/cover_plans.rs|chooser: orders count in a fight|s/w.decides_himself() || w.is(Ask::FightsHere),/w.decides_himself(),/
+../stalkers/cover_plans.rs|chooser: fires without orders at nothing|s/world::Ask::HasOrders => !w.decides_himself(),/world::Ask::HasOrders => true,/
+../stalkers/cover_plans.rs|chooser: no place to fire at|s/world::Ask::HasFirePosition => w.is(Ask::HasPlace),/world::Ask::HasFirePosition => false,/
+../stalkers/cover_plans.rs|default: not if there is a place to fire at|s/self.is(Ask::HasThing) || self.is(Ask::HasPlace)$/self.is(Ask::HasThing)/
+../stalkers/cover_plans.rs|default: the script is not asked|s/if self.is(Ask::HasScript) {/if false {/
+../stalkers/cover_plans.rs|routine: hides again at once|s/phases\[1 - which\].since = w.now()/phases[which].since = w.now()/
+../stalkers/cover_plans.rs|routine: as long as the other|s/world::Ask::NewInterval => return self.renew(which),/world::Ask::NewInterval => return self.renew(1 - which),/
+../stalkers/cover_plans.rs|choice: the routine never ends|s/(Stage::End, Act::LoopholeTargetDefaultBehaviour) => go_on(self.routine.finalize()),/(Stage::End, Act::LoopholeTargetDefaultBehaviour) => (),/
+../stalkers/cover_plans.rs|choice: no routine|s/(Stage::Go, Act::LoopholeTargetDefaultBehaviour) => go_on(self.routine.update()),/(Stage::Go, Act::LoopholeTargetDefaultBehaviour) => (),/
+../stalkers/cover_plans.rs|choice: rests forever|s/ if choice.is_time_up(w.now()) => self.has_fired_enough.set(false),/ if false => self.has_fired_enough.set(false),/
+../stalkers/cover_plans.rs|choice: rests not at all|s/(Stage::Go, Act::LoopholeTargetIdle) if choice.is_time_up(w.now())/(Stage::Go, Act::LoopholeTargetIdle) if true/
+../stalkers/cover_plans.rs|choice: never fires enough|s/^                    self.has_fired_enough.set(true);$//
+../stalkers/cover_plans.rs|choice: as long as the last time|s/^        choice.started.set(w.now());$//
+../stalkers/cover_plans.rs|choice: looks out again and again|s/Act::LoopholeTargetLookout => self.has_looked_out.set(true),/Act::LoopholeTargetLookout => (),/
+../stalkers/cover_plans.rs|choice: does not look out after he fired blindly|s/Act::LoopholeTargetFireNoLookout => self.has_looked_out.set(false),/Act::LoopholeTargetFireNoLookout => (),/
+../stalkers/cover_plans.rs|choice: looks out instead of hiding|s/Act::LoopholeTargetIdle => Property::LoopholeIdle,/Act::LoopholeTargetIdle => Property::LookedOut,/
+../stalkers/cover_plans.rs|time: one of the reasons is up a bit early|s/wrapping_add(self.lasts.get()) <= now/wrapping_add(self.lasts.get()) < now/
+../stalkers/moves.rs|choice: every second|s/const CHOICE_LASTS: u32 = 2000;/const CHOICE_LASTS: u32 = 1000;/
+../stalkers/moves.rs|choice: forever|s/ \&\& self.chosen_at.get().wrapping_add(CHOICE_LASTS) > now//
+../stalkers/moves.rs|choice: always anew|s/self.manager.get().is_null() || self.is_chosen.get() \&\& .* > now {/self.manager.get().is_null() {/
+../stalkers/moves.rs|arrived: however he moves|s/^        ways(self) == ways(wanted)$/        true/
+../stalkers/moves.rs|arrived: wherever he looks|/is_near(&self.direction, &wanted.direction)$/d
+../stalkers/moves.rs|arrived: wherever he is|/is_near(&self.place, &wanted.place)$/d
+../stalkers/moves.rs|arrived: in any cover|/&& self.cover_name == wanted.cover_name/d
+../stalkers/moves.rs|arrived: whatever he fires at|/&& self.fire_object == wanted.fire_object/d
+../stalkers/moves.rs|arrived: wherever he fires|/is_near(&self.fire_place, &wanted.fire_place)$/d
+../stalkers/moves.rs|arrived: at any loophole|/&& self.loophole == \*loophole/d
+../stalkers/moves.rs|arrived: the loophole found for him does not count|s/let loophole = if wanted.loophole.get().is_null() {/let loophole = if false {/
+../stalkers/moves.rs|arrived: the loophole found for him counts more|s/let loophole = if wanted.loophole.get().is_null() {/let loophole = if !wanted.chosen.get().is_null() {/
+../stalkers/moves.rs|arrived: a little further is as good|s/a.get().similar(b.get(), EPS_L)/a.get().similar(b.get(), 2.0 * EPS_L)/
+../stalkers/moves.rs|place: he stays in the cover|/fn set_place(&self/,/^    }/s/self.leave_cover();//
+../stalkers/moves.rs|direction: he stays in the cover|/fn set_direction(&self/,/^    }/s/self.leave_cover();//
+../stalkers/moves.rs|cover: keeps the loophole|/fn set_cover_name(&self/,/^    }/s/self.set_loophole_name(Name::NONE);//
+../stalkers/moves.rs|cover: keeps what was chosen|/fn set_cover_name(&self/,/^    }/s/self.forget_choice();//
+../stalkers/moves.rs|cover: still the same without a name|/fn set_cover_name(&self/,/^    }/s/self.set_cover(null(), null());//
+../stalkers/moves.rs|loophole: still fires at the same|/fn set_loophole_name(&self/,/^    }/s/self.fire_object.set(null());//
+../stalkers/moves.rs|loophole: still fires at the same place|/fn set_loophole_name(&self/,/^    }/s/self.set_fire_place(None);//
+../stalkers/moves.rs|loophole: keeps what was chosen|/fn set_loophole_name(&self/,/^    }/s/self.forget_choice();//
+../stalkers/moves.rs|loophole: still the same without a name|/fn set_loophole_name(&self/,/^    }/s/self.loophole.set(null());//
+../stalkers/moves.rs|fires at something: also at the place|/fn set_fire_object(&self/,/^    }/s/Self::put(.*None);//
+../stalkers/moves.rs|fires at a place: also at something|/fn set_fire_place(&self/,/^    }/s/self.fire_object.set(null());//
+../stalkers/in_covers.rs|on the way: always has a way|s/Ask::IsRouteWalkable => yes(self.journey().is_actual())/Ask::IsRouteWalkable => yes(true)/
+../stalkers/in_covers.rs|on the way: always has a path|s/yes(self.journey().smooth().is_actual())/yes(true)/
+../stalkers/in_covers.rs|on the way: is never close|s/Some(self.journey().smooth().rest().to_bits())/Some(100f32.to_bits())/
+../stalkers/in_covers.rs|on the way: has always arrived|s/Ask::HasArrived => yes(self.journey().is_completed())/Ask::HasArrived => yes(true)/
+../stalkers/in_covers.rs|on the way: the head turns as before|s/done(self.set_head_speed(f32::from_bits(a)))/Some(0)/
+../stalkers/routes.rs|on the way: leaves by the old way|/fn is_leaving/,/^    }/s/self.refresh(game);//
+../stalkers/routes.rs|on the way: the step of the old way|/fn next_step/,/^    }/s/self.refresh(game);//
+../stalkers/cover_plans.rs|on the way: any pose will do|s/for_target_state.then(||/(for_target_state \&\& false).then(||/
+../stalkers/cover_plans.rs|on the way: every step is animated|s/|step| step.is_animated != 0/|_| true/

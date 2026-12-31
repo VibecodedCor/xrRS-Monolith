@@ -1,0 +1,55 @@
+mod.rs|nothing|
+mod.rs|nearly nothing is nothing|s/const NOTHING: f32 = 0.01/const NOTHING: f32 = 0.02/
+mod.rs|the ends are not in it|s/is_around(self.low, a, NEAR)/false/
+mod.rs|a range over 0 is a common one|s/before || after/before \&\& after/
+mod.rs|0 is in every range|s/return self.low > self.high || self.low.abs() < NEAR || is_around(self.high, TWO_PI, NEAR);/return true;/
+mod.rs|0 is only in a range over it|s/ || self.low.abs() < NEAR || is_around(self.high, TWO_PI, NEAR);/;/
+mod.rs|an empty range is like the others|s/if self.is_empty(NEAR) {/if false {/
+mod.rs|below the range|s/(low - v, TWO_PI - high + v)/(low - v, TWO_PI - high)/
+mod.rs|above the range|s/(v - high, TWO_PI - v + low)/(v - high, TWO_PI - v)/
+mod.rs|inside the range|s/(v - high, low - v)$/(high - v, v - low)/
+mod.rs|before a range over 0|s/(v - high, low - v - TWO_PI)/(high - v, v - low + TWO_PI)/
+mod.rs|between the ends of a range over 0|s/} else if v < low {/} else if false {/
+mod.rs|behind a range over 0|s/(low - v, v - TWO_PI - high)/(v - low, TWO_PI + high - v)/
+mod.rs|the further end|s/if a.abs() < b.abs()/if a.abs() > b.abs()/
+mod.rs|the angle stays as it is|s/if low <= v && v <= high {/if true {/
+mod.rs|never a turn earlier|s/if low <= earlier && earlier <= high/if false/
+mod.rs|a turn earlier when it is as far|s/if off(v) < off(earlier)/if off(v) <= off(earlier) + 0.1/
+mod.rs|the sine the other way|s/let sine = -1.0 \* r.k.y/let sine = r.k.y/
+mod.rs|about y and z changed|s/angle(crt::atan2f(r.i.y, r.j.y))\]/angle(crt::atan2f(r.k.x, r.k.z))]/
+mod.rs|the other way with the same x|s/angle(PI - one\[1\])/one[1]/
+mod.rs|the other way with the same y|s/angle(one\[0\] + PI)/one[0]/
+mod.rs|angles inside count too|s/if off > 0.0 {/if true {/
+mod.rs|the other way when both are as good|s/outside(&one) <= outside(&other)/outside(\&one) < outside(\&other)/
+mod.rs|the foot has the limits of the hip|s/joint(&foot, &self.least\[4..\], &self.most\[4..\])/joint(\&foot, \&self.least[..3], \&self.most[..3])/
+mod.rs|the knee has no limits|s/if !Range::new(self.least\[3\], self.most\[3\]).has(bend)/if false/
+mod.rs|the knee is not turned up|s/^            bend += TWO_PI;//
+mod.rs|the knee is not turned down|s/^            bend -= TWO_PI;//
+mod.rs|the swivel is not turned up|s/^            at += TWO_PI;//
+swivel.rs|the leg can be straight|s/STRAIGHT: f32 = 0.9999/STRAIGHT: f32 = 1.0/
+swivel.rs|the swivel starts elsewhere|s/START: Vec3 = Vec3::new(0.0, 0.0, 1.0)/START: Vec3 = Vec3::new(0.0, 1.0, 0.0)/
+swivel.rs|the swivel turns elsewhere|s/TURNS: Vec3 = Vec3::new(1.0, 0.0, 0.0)/TURNS: Vec3 = Vec3::new(0.0, 1.0, 0.0)/
+swivel.rs|the place is added up from the start|s/b.c.add(b.k.mul(a.c.z)).add(b.j.mul(a.c.y)).add(b.i.mul(a.c.x))/b.i.mul(a.c.x).add(b.j.mul(a.c.y)).add(b.k.mul(a.c.z)).add(b.c)/
+swivel.rs|the length times one through it|s/v.div(square.sqrt())/v.mul(1.0 \/ square.sqrt())/
+swivel.rs|the plane has a normal of length 1|s/^    let n = unitize(n);//
+swivel.rs|the knee turns the other way|s/Vec3::new(cos, 0.0, -sin), Vec3::new(0.0, 1.0, 0.0), Vec3::new(sin/Vec3::new(cos, 0.0, sin), Vec3::new(0.0, 1.0, 0.0), Vec3::new(-sin/
+swivel.rs|nearly a triangle is none|s/(f64::from(off.abs()) < 1e-6)/(false)/
+swivel.rs|nearly a triangle is one more often|s/(f64::from(off.abs()) < 1e-6)/(f64::from(off.abs()) < 1e-5)/
+swivel.rs|the angle of nearly a triangle|s/crt::atanf(-b \/ (-a - c))/crt::atanf(b \/ (-a - c))/
+swivel.rs|two near angles are one more often|s/f64::from(apart \* apart) < 1e-6/f64::from(apart * apart) < 1e-3/
+swivel.rs|the knee bends the other way|s/(one, Some(_)) if one < 0.0 => Some(one)/(one, Some(_)) if one < -9.0 => Some(one)/
+swivel.rs|one angle below 0 is good|s/(!(one < 0.0)).then_some(one)/Some(one)/
+swivel.rs|the order of the lengths|s/goal.dot(goal) - s.dot(s) - t.dot(t)/goal.dot(goal) - t.dot(t) - s.dot(s)/
+swivel.rs|the part along y counts once|s/rest - (c + c)/rest - c/
+swivel.rs|the order of the triangle|s/length \* length + upper \* upper - lower \* lower/upper * upper - lower * lower + length * length/
+swivel.rs|a leg that is too short makes a circle|s/if cos.abs() > 1.0 {/if false {/
+swivel.rs|a leg that is too short keeps its radius|s/^        self.radius = 0.0;//
+swivel.rs|the plane never turns round|s/if self.n.dot(TURNS) < 0.0/if false/
+swivel.rs|turned round when it is across|s/if self.n.dot(TURNS) < 0.0/if self.n.dot(TURNS) <= 0.0/
+swivel.rs|the circle the other way|s/self.v = self.n.cross(self.u)/self.v = self.u.cross(self.n)/
+swivel.rs|the goal can be too far away|s/if length > most {/if false {/
+swivel.rs|the lengths change places|s/circle.set(goal.c, upper_length, lower_length)/circle.set(goal.c, lower_length, upper_length)/
+swivel.rs|the foot without the knee|s/after(lower, &about_y(turn))/*lower/
+swivel.rs|the angle of the knee with the wrong sign|s/bend: -turn/bend: turn/
+swivel.rs|the hip is measured from the goal as it was|s/self.goal.c));/self.goal.c.mul(1.01)));/
+swivel.rs|the foot does not know the hip|s/turned_back(&turned(&self.foot, &hip))/turned_back(\&self.foot)/

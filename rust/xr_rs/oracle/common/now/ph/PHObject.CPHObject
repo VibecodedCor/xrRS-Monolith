@@ -1,0 +1,13 @@
+	IC BOOL IsRayMotion() { return m_rust.is(XrRsPhObject::fl_ray_motions); }
+	void SetRayMotions() { m_rust.set(XrRsPhObject::fl_ray_motions, true); }
+	void UnsetRayMotions() { m_rust.set(XrRsPhObject::fl_ray_motions, false); }
+	dWorldID DActiveWorld() { return Island().DActiveWorld(); }
+	dWorldID DWorld() { return Island().DWorld(); }
+	CPHIsland* DActiveIsland() { return Island().DActiveIsland(); }
+	void NetInterpolationON() { m_rust.set(XrRsPhObject::st_net_interpolation, true); }
+	void NetInterpolationOFF() { m_rust.set(XrRsPhObject::st_net_interpolation, true); }
+	bool NetInterpolation() { return m_rust.is(XrRsPhObject::st_net_interpolation); }
+	void activate() { xr_rs_ph_object_wake(&m_rust); }
+	void deactivate() { xr_rs_ph_object_sleep(&m_rust); }
+	void put_in_recently_deactivated() { xr_rs_ph_object_recent(&m_rust, true); }
+	void remove_from_recently_deactivated() { xr_rs_ph_object_recent(&m_rust, false); }

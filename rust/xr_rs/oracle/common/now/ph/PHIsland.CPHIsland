@@ -1,0 +1,8 @@
+	IC dWorldID DWorld() { return (dWorldID)this; }
+	IC dWorldID DActiveWorld() { return (dWorldID)DActiveIsland(); }
+	void Merge(CPHIsland* island) { xr_rs_ph_island_merge(this, island); }
+	void AddBody(dxBody* body) { xr_rs_ph_island_body(this, body, true); }
+	void RemoveBody(dxBody* body) { xr_rs_ph_island_body(this, body, false); }
+	void AddJoint(dxJoint* joint) { xr_rs_ph_island_joint(this, joint, true); }
+	void RemoveJoint(dxJoint* joint) { xr_rs_ph_island_joint(this, joint, false); }
+	void Repair() { xr_rs_ph_island_repair(this); }

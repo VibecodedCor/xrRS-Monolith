@@ -1,0 +1,19 @@
+[package]
+name = "cylinder_rig_leaves"
+version = "0.0.0"
+edition = "2021"
+description = "Test rig only: xr_rs plus C entry points for the cylinder colliders."
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+xr_rs = { path = "../../.." }
+
+# As in xr_rs itself.
+[profile.release]
+panic = "abort"
+opt-level = 3
+codegen-units = 1
+debug = true

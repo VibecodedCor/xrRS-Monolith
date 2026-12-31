@@ -1,0 +1,101 @@
+mod.rs|undamaged copy|
+characters.rs|names in capitals|s~text.to_bytes().to_ascii_lowercase()~text.to_bytes().to_vec()~
+characters.rs|no line breaks|s~if c == b'n' =>~if false =>~
+characters.rs|break after any letter|s~Some(last @ b'\\\\') if~Some(last) if~
+characters.rs|limit that is none|s~.filter(|\&n| n != NO_LEVEL);$~;~
+characters.rs|least for both|s~Some(\[read(c"min")?, read(c"max")?\])~Some([read(c"min")?, read(c"min")?])~
+characters.rs|one limit enough|s~read(c"max")?\])~read(c"max").unwrap_or(0)])~
+characters.rs|any number is a yes|s~node.int_attribute(name) == Some(1)~node.int_attribute(name).is_some_and(|n| n != 0)~
+characters.rs|chance and default together|s~if self.is_not_by_chance \&\& self.is_by_default~if false~
+characters.rs|always by chance|s~self.is_not_by_chance = is(c"no_random")~self.is_not_by_chance = false~
+characters.rs|flags the other way round|s~is(c"team_default")~is(c"no_random")~
+characters.rs|empty dialogs left out|s~self.dialogs.push(dialog.words().unwrap_or(c"").as_ptr());~if let Some(w) = dialog.words() { self.dialogs.push(w.as_ptr()); }~
+characters.rs|empty start dialog|s~node.text(c"start_dialog"))~node.text(c"start_dialog").or(Some(c"")))~
+characters.rs|no icon|s~.or(Some(c"ui_npc_u_barman"))~~
+characters.rs|no wounds|s~.or(Some(c"1"))~~
+characters.rs|supplies as they are|s~Some(\&with_breaks(text(c"supplies").to_bytes()))~Some(text(c"supplies"))~
+characters.rs|name for the visual|s~(\&mut self.visual, c"visual")~(\&mut self.visual, c"name")~
+characters.rs|config for the voice|s~c"snd_config"~c"npc_config"~
+characters.rs|terrain missing|s~(\&mut self.terrain, c"terrain_sect"),~~
+characters.rs|panics by default|s~unwrap_or(0.0)~unwrap_or(1.0)~
+characters.rs|never hits by default|s~unwrap_or(1.0)~unwrap_or(0.0)~
+characters.rs|crouches by default|s~node.int(c"crouch_type").unwrap_or(0)~node.int(c"crouch_type").unwrap_or(1)~
+characters.rs|any mechanic|s~node.int(c"mechanic_mode") == Some(1)~node.int(c"mechanic_mode").is_some_and(|n| n != 0)~
+characters.rs|each class its own|s~for _ in node.children(c"class") {~for c in node.children(c"class") { let class = lower(c.words().unwrap_or(c""));~
+characters.rs|one class only|s~for _ in node.children(c"class")~for _ in node.children(c"class").take(1)~
+characters.rs|community in capitals|s~\&lower(community)~community~
+characters.rs|unknown community|s~if self.community == NO_COMMUNITY {~if false {~
+characters.rs|limits not in order|s~^            own.sort_unstable();~~
+characters.rs|rank may be missing|s~node.int(name).filter(|\&n| n != NO_LEVEL).map(|n| \[n; 2\])~Some([node.int(name).unwrap_or(NO_LEVEL); 2])~
+characters.rs|less money than the least|s~self.money\[1\].max(self.money\[0\])~self.money[1]~
+characters.rs|money with a sign|s~self.money\[1\].max(self.money\[0\])~(self.money[1] as i32).max(self.money[0] as i32) as u32~
+characters.rs|endless only for 1|s~money(c"infinitive") != 0~money(c"infinitive") == 1~
+characters.rs|supplies of scripts as they are|s~let supplies = with_breaks(self.supplies.text());~let supplies = CString::new(self.supplies.text()).unwrap();~
+characters.rs|levels of scripts not in order|s~^            level.sort_unstable();~~
+characters.rs|money of scripts not in order|s~self.money.sort_unstable_by_key(.*;~~
+characters.rs|money of scripts without a sign|s~self.money.sort_unstable_by_key(.*;~self.money.sort_unstable();~
+characters.rs|more than one character|s~if character.is_some() {~if false {~
+characters.rs|class in capitals|s~node.text(c"class").map(lower).as_deref()~node.text(c"class")~
+characters.rs|no chance|s~random.rand_i_range(lowest, highest)~lowest~
+characters.rs|limits any way round|s~if lowest < highest =>~if lowest != highest =>~
+characters.rs|the higher of the two|s~Some(\[_, highest\]) => highest~Some([lowest, _]) => lowest~
+characters.rs|reputation before rank|s~\[c"rank", c"reputation"\].map~[c"reputation", c"rank"].map~
+characters.rs|level 0 by default|s~node.int(name).unwrap_or(NO_LEVEL),~node.int(name).unwrap_or(0),~
+text_and_console/xml_items.rs|only elements have names|s~filter(move |n| n.value() == name)~filter(move |n| n.kind == Kind::Element \&\& n.value() == name)~
+text_and_console/xml_items.rs|words behind something else|s~self.nodes().next().filter(|n| n.kind == Kind::Text)~self.nodes().find(|n| n.kind == Kind::Text)~
+text_and_console/xml_items.rs|words of any kind|s~.filter(|n| n.kind == Kind::Text)~~
+text_and_console/xml_items.rs|without an id|s~added.trouble = Trouble::NoId;~~
+text_and_console/xml_items.rs|twice|s~if self.by_id.contains_key(.*{~if false {~
+text_and_console/xml_items.rs|the one behind it|s~\&raw const items.all\[at\]~\&raw const items.all[(at + 1) % items.all.len()]~
+text_and_console/xml_items.rs|the last one missing|s~items.all.len() as u32~items.all.len().max(1) as u32 - 1~
+text_and_console/xml_items.rs|counts from 1|s~items.all.get(at as usize)~items.all.get((at as usize).wrapping_sub(1))~
+cast.rs|the bio not translated|s~set_text(&mut (\*character).bio, game.translate(bio));~~
+cast.rs|scripts are not asked about dialogs|s~^        (game.ask_dialogs)(character, id);~~
+cast.rs|scripts are not asked|s~if (game.ask_all)(character, id) {~if false {~
+cast.rs|what scripts say as it is|s~(\*character).tidy();~~
+cast.rs|read each time|s~^        (\*character).is_read = true;~~
+cast.rs|a profile read each time|s~^    if is_new {~    if true {~
+cast.rs|one who is named chosen by chance|s~if !is_empty(&(\*profile).character) {~if false {~
+cast.rs|not by chance as well|s~if (\*character).is_not_by_chance || ~if ~
+cast.rs|everybody by default|s~if (\*character).is_by_default {~if true {~
+cast.rs|no class wanted|s~|| !(\*profile).fits(&\*character)~~
+cast.rs|a class is always needed|s~is_empty(&self.class) || character~character~
+cast.rs|all classes needed|s~character.classes.all().iter().any(~character.classes.all().iter().all(~
+cast.rs|used ones too|s~is_near \&\& !((game.has_alife)() \&\& (game.is_used)(&item.id))~is_near~
+cast.rs|any level is near|s~if is_near \&\&~if~
+cast.rs|one level enough|s~self.levels.iter().all(~self.levels.iter().any(~
+cast.rs|gap that does not wrap|s~NO_LEVEL.wrapping_sub(level)~NO_LEVEL.saturating_sub(level)~
+cast.rs|gap without its sign|s~.wrapping_abs() < NEAR~ < NEAR~
+cast.rs|the first one left out|s~for at in 0..game.count(Of::Characters) {~for at in 1..game.count(Of::Characters) {~
+cast.rs|always by default|s~if fitting.is_empty() { by_default }~if true { by_default }~
+cast.rs|nobody by default|s~if fitting.is_empty() { by_default }~if false { by_default }~
+cast.rs|the first instead of the chosen one|s~let at = from\[game.random().rand_i_range(0, from.len() as i32) as usize\]~let at = from[game.random().rand_i_range(0, from.len() as i32) as usize * 0]~
+cast.rs|own level replaced|s~if \*own == NO_LEVEL {~if true {~
+cast.rs|lowest level always|s~random.rand_i_range(lowest, highest) };~{ random.rand_i_range(lowest, highest); lowest } };~
+cast.rs|name only made at the beginning|s~name.windows(MADE_NAME.len()).any(|part| part == MADE_NAME)~name.starts_with(MADE_NAME)~
+cast.rs|names the other way round|s~let \[first, last\] = counts.map~let [last, first] = counts.map~
+cast.rs|name counts the other way round|s~\[count(c"name_cnt"), count(c"last_name_cnt")\]~[count(c"last_name_cnt"), count(c"name_cnt")]~
+cast.rs|two names as one|s~if !bytes.windows(7).any(|part| part == b":lname_") {~if true {~
+cast.rs|three names|s~if get_item_count(bytes, b':') != 2 {~if false {~
+cast.rs|names with spaces|s~get_item(bytes, at, b':', usize::MAX).unwrap_or_default()~bytes.split(|\&c| c == b':').nth(at).unwrap_or_default()~
+cast.rs|not marked|s~^            (game.set_used)(&trader.specific_character, true);~~
+cast.rs|visual that is not there|s~if !is_empty(&character.visual) {~if true {~
+cast.rs|community replaced|s~if trader.community_index == NO_COMMUNITY {~if true {~
+cast.rs|no team|s~if entity.is(Kind::ALifeCreatureAbstract) {~if false {~
+cast.rs|no terrain|s~if entity.is(Kind::ALifeMonsterAbstract) \&\&~if false \&\&~
+cast.rs|no picture|s~set_text(&mut trader.icon_name, character.icon.c_text());~~
+cast.rs|money without limits|s~if lowest != 0 \&\& highest != 0 {~if true {~
+cast.rs|money with one limit|s~if lowest != 0 \&\& highest != 0 {~if lowest != 0 || highest != 0 {~
+cast.rs|the least money|s~trader.money = lowest.wrapping_add(more);~trader.money = lowest;~
+cast.rs|does not care|s~self.sympathy = game().people().sympathy(community);~~
+cast.rs|own community replaced|s~if self.community == NO_COMMUNITY {~if true {~
+cast.rs|dialog replaced|s~if is_empty(&self.start_dialog) {~if true {~
+cast.rs|no dialog|s~if is_empty(&self.start_dialog) {~if false {~
+cast.rs|nobody on the level|s~^            choose(entity);~~
+terrain.rs|from the second number on|s~number(mask \* NUMBERS + i)~number(mask * NUMBERS + i + 1)~
+terrain.rs|parts of masks|s~0..get_item_count(text, b',') / NUMBERS~0..get_item_count(text, b',').div_ceil(NUMBERS)~
+terrain.rs|long lines|s~get_item_count(line, b',') == NUMBERS~get_item_count(line, b',') >= NUMBERS~
+terrain.rs|always anywhere too|s~if more.is_empty() \&\& list.all().is_empty() {~if more.is_empty() {~
+terrain.rs|never anywhere|s~if more.is_empty() \&\& list.all().is_empty() {~if false {~
+terrain.rs|an empty line leads nowhere|s~^    if more.is_empty() {$~    if false {~
+terrain.rs|adds to what was there|s~^    list.resize(0);~~

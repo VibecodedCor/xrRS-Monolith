@@ -1,0 +1,3 @@
+../engine_device/spaces.rs|undamaged copy|
+../engine_device/spaces.rs|nearest the other way|s/v.z -= self.nearest/v.z += self.nearest/
+../engine_device/spaces.rs|place not made even|s/).normalize();/);/

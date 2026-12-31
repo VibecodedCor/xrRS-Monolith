@@ -83,6 +83,23 @@ function on_xml_read()
 			end
 		end
 
+		-- DLSS and FSR
+		if basic and basic.gr and options_upscaling.add_to(basic) then
+			need_init_opt_coder = true
+		end
+
+		-- Ray tracing
+		for _, top in ipairs(ui_options.options) do
+			if top.id == "video" and top.gr then
+				for _, sub in ipairs(top.gr) do
+					if sub.id == "advanced" and sub.gr and options_ray_tracing and options_ray_tracing.add_to(sub) then
+						need_init_opt_coder = true
+					end
+				end
+				break
+			end
+		end
+
 		-- Persistent weather switch
 		local weather = nil
 		for _, top in ipairs(ui_options.options) do

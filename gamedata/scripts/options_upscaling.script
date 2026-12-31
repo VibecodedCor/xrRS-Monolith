@@ -1,0 +1,271 @@
+--- DLSS and FSR rows for the vanilla page Visual > Basic
+--
+-- The engine does the work (ssfx_upscaler, ssfx_upscaler_resolution, ssfx_dlss_preset, ssfx_upscaler_sharp).
+-- It needs the shaders of the Screen Space Shaders mod, and it can't start an upscaler while MSAA is on.
+-- Without them the page shows a hint in place of the rows.
+
+local PATH = "video/basic/"
+local MCM_PATH = "ssfx_module/upscalers/"
+
+-- Values are the names of the console commands. "mcm" is the number that the menu of
+-- Screen Space Shaders keeps for the same choice.
+local UPSCALERS = {
+	{ value = "off", text = "upscaler_off", mcm = 1 },
+	{ value = "dlss", text = "upscaler_dlss", mcm = 2 },
+	{ value = "fsr", text = "upscaler_fsr", mcm = 3 },
+}
+local QUALITIES = {
+	{ value = "dlaa/nativeaa", text = "upscaler_native", mcm = 1 },
+	{ value = "quality", text = "upscaler_quality", mcm = 2 },
+	{ value = "balanced", text = "upscaler_balanced", mcm = 3 },
+	{ value = "performance", text = "upscaler_performance", mcm = 4 },
+	{ value = "ultra performance", text = "upscaler_ultra_performance", mcm = 5 },
+}
+local MODELS = {
+	{ value = "default", text = "dlss_model_default", mcm = 0 },
+	{ value = "preset_m", text = "dlss_model_m", mcm = 13 },
+	{ value = "preset_l", text = "dlss_model_l", mcm = 12 },
+	{ value = "preset_k", text = "dlss_model_k", mcm = 11 },
+	{ value = "preset_j", text = "dlss_model_j", mcm = 10 },
+	{ value = "preset_f", text = "dlss_model_f", mcm = 6 },
+}
+
+local SETTINGS = {
+	ssfx_upscaler = { entries = UPSCALERS, mcm = "upscaler_mcm" },
+	ssfx_upscaler_resolution = { entries = QUALITIES, mcm = "resolution_mcm" },
+	ssfx_dlss_preset = { entries = MODELS, mcm = "dlsspreset_mcm" },
+	ssfx_upscaler_sharp = { mcm = "sharpness_mcm" },
+}
+
+local MSAA_OFF = "st_opt_off"
+local msaa_at_start = nil
+local upscaler_row = nil
+
+local function msaa_is_on()
+	local msaa = get_console_cmd(0, "r3_msaa")
+	return msaa ~= nil and msaa ~= "" and msaa ~= MSAA_OFF
+end
+
+-- Which upscalers this computer can use, by name
+local function usable_upscalers()
+	local usable = {}
+	local tokens = get_console():get_token_list("ssfx_upscaler")
+	if tokens then
+		for i = 1, #tokens do
+			usable[tokens[i]] = true
+		end
+	end
+	return usable
+end
+
+function can_upscale()
+	local usable = usable_upscalers()
+	return (usable.dlss or usable.fsr) and true or false
+end
+
+function can_not_upscale()
+	return not can_upscale()
+end
+
+function can_use_dlss()
+	return usable_upscalers().dlss and true or false
+end
+
+--- What the rows show
+
+function curr_upscaler()
+	upscaler_row.restart = false
+	return active_upscaler()
+end
+
+function active_upscaler()
+	-- The engine keeps the choice, but doesn't upscale while MSAA is on
+	if msaa_is_on() then
+		return "off"
+	end
+	return get_console_cmd(0, "ssfx_upscaler")
+end
+
+function curr_quality()
+	return get_console_cmd(0, "ssfx_upscaler_resolution")
+end
+
+function curr_model()
+	return get_console_cmd(0, "ssfx_dlss_preset")
+end
+
+function curr_sharpness()
+	return get_console_cmd(2, "ssfx_upscaler_sharp")
+end
+
+local function content(entries, usable)
+	local list = {}
+	for _, entry in ipairs(entries) do
+		if not usable or usable[entry.value] then
+			list[#list + 1] = { entry.value, entry.text }
+		end
+	end
+	return list
+end
+
+function cont_upscaler()
+	return content(UPSCALERS, usable_upscalers())
+end
+
+function cont_quality()
+	return content(QUALITIES)
+end
+
+function cont_model()
+	return content(MODELS)
+end
+
+--- Accept
+
+-- The menu of Screen Space Shaders sends its own values again whenever options are accepted
+-- in a level, so it has to know about a choice made here.
+local function tell_mcm(cmd, value)
+	if not (ssfx_upscalers and ui_mcm and ui_mcm.set) then
+		return
+	end
+
+	local setting = SETTINGS[cmd]
+	if setting.entries then
+		for _, entry in ipairs(setting.entries) do
+			if entry.value == value then
+				ui_mcm.set(MCM_PATH .. setting.mcm, entry.mcm)
+				return
+			end
+		end
+	else
+		ui_mcm.set(MCM_PATH .. setting.mcm, value)
+	end
+end
+
+local function send(cmd, value)
+	if value ~= nil then
+		tell_mcm(cmd, value)
+		exec_console_cmd(cmd .. " " .. tostring(value))
+	end
+end
+
+-- Accept calls the functors of the changed rows in no fixed order. Each of them sends all
+-- changes in the one order that restarts the picture once at most; what is already
+-- set is left out, so the calls after the first do nothing.
+function apply()
+	local function changed(cmd, curr)
+		local value = ui_options.opt_temp[PATH .. cmd]
+		if value ~= nil and value ~= curr() then
+			return value
+		end
+	end
+
+	local upscaler = changed("ssfx_upscaler", active_upscaler)
+	local quality = changed("ssfx_upscaler_resolution", curr_quality)
+
+	send("ssfx_dlss_preset", changed("ssfx_dlss_preset", curr_model))
+	send("ssfx_upscaler_sharp", changed("ssfx_upscaler_sharp", curr_sharpness))
+
+	-- Upscalers start with the game, unless MSAA was on then. Read by the menu after the functors.
+	if upscaler and upscaler ~= "off" and msaa_at_start then
+		upscaler_row.restart = true
+	end
+
+	if upscaler == "off" then
+		send("ssfx_upscaler", upscaler)
+		send("ssfx_upscaler_resolution", quality)
+	else
+		if upscaler and msaa_is_on() then
+			exec_console_cmd("r3_msaa " .. MSAA_OFF)
+		end
+		send("ssfx_upscaler_resolution", quality)
+		send("ssfx_upscaler", upscaler)
+	end
+end
+
+--- The rows
+
+function rows()
+	return {
+		{
+			id = "upscaling_line",
+			type = "line",
+		},
+		{
+			id = "upscaling_unavailable",
+			type = "desc",
+			text = "ui_mm_video_basic_upscaling_unavailable",
+			align = "l",
+			clr = { 255, 200, 200, 200 },
+			precondition = { can_not_upscale },
+		},
+		{
+			id = "ssfx_upscaler",
+			type = "list",
+			val = 0,
+			def = "off",
+			curr = { curr_upscaler },
+			content = { cont_upscaler },
+			functor = { apply },
+			precondition = { can_upscale },
+		},
+		{
+			id = "ssfx_upscaler_resolution",
+			type = "list",
+			val = 0,
+			def = "dlaa/nativeaa",
+			curr = { curr_quality },
+			content = { cont_quality },
+			functor = { apply },
+			precondition = { can_upscale },
+		},
+		{
+			id = "ssfx_dlss_preset",
+			type = "list",
+			val = 0,
+			def = "default",
+			curr = { curr_model },
+			content = { cont_model },
+			functor = { apply },
+			precondition = { can_use_dlss },
+		},
+		{
+			id = "ssfx_upscaler_sharp",
+			type = "track",
+			val = 2,
+			min = 0,
+			max = 2,
+			step = 0.1,
+			def = 0.5,
+			curr = { curr_sharpness },
+			functor = { apply },
+			precondition = { can_upscale },
+		},
+	}
+end
+
+-- Adds the rows to the end of the page. Returns true if they weren't there yet.
+function add_to(page)
+	-- Only the DirectX 11 engine has the command
+	if not get_console_cmd(0, "ssfx_upscaler") then
+		return false
+	end
+
+	for _, row in ipairs(page.gr) do
+		if row.id == "ssfx_upscaler" then
+			return false
+		end
+	end
+
+	if msaa_at_start == nil then
+		msaa_at_start = msaa_is_on()
+	end
+
+	for _, row in ipairs(rows()) do
+		table.insert(page.gr, row)
+		if row.id == "ssfx_upscaler" then
+			upscaler_row = row
+		end
+	end
+	return true
+end

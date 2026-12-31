@@ -1,0 +1,73 @@
+dying.rs|nothing|
+dying.rs|steps of 0.025 seconds|s/LONGEST_STEP: f32 = 0.02/LONGEST_STEP: f32 = 0.025/
+dying.rs|a shorter last step|s/LAST_STEP: f32 = 0.5/LAST_STEP: f32 = 0.4/
+dying.rs|looks as far as one step|s/LOOK_AHEAD: f32 = 2.0/LOOK_AHEAD: f32 = 1.0/
+dying.rs|deeper is no contact|s/DEPTH: f32 = 0.01/DEPTH: f32 = 0.011/
+dying.rs|one step less|s/LONGEST_STEP).ceil()/LONGEST_STEP).floor()/
+dying.rs|the steps are as long as they may be|s/count as i64 as u32, time \/ count/count as i64 as u32, LONGEST_STEP/
+dying.rs|only one step|s/(count as i64 as u32, /(1, /
+dying.rs|the end of an animation|s/total - (SAMPLE + EPS)/total - SAMPLE/
+dying.rs|the order at the end of an animation|s/total - (SAMPLE + EPS) - now/total - now - (SAMPLE + EPS)/
+dying.rs|starts at the first moment|s/ - now;/;/
+dying.rs|the speed of the animation|s/self.left \/= speed;//
+dying.rs|the time does not run|s/self.left -= step;//
+dying.rs|the last step is left out|s/if self.left < LONGEST_STEP + LAST_STEP/if self.left < LONGEST_STEP/
+dying.rs|exactly on the limit is a contact|s/if !(depth > DEPTH)/if !(depth >= DEPTH)/
+dying.rs|the first look is like the second|s/self.touch(LOOK_AHEAD, body) > depth/self.touch(LOOK_AHEAD, body) > DEPTH/
+dying.rs|the second look is like the first|s/self.touch(LOOK_AHEAD, body) > DEPTH/self.touch(LOOK_AHEAD, body) > depth/
+dying.rs|as deep as before is deeper*|s/self.touch(LOOK_AHEAD, body) > depth/self.touch(LOOK_AHEAD, body) >= depth/
+dying.rs|always looks twice|s/^        if !is_stuck {/        {/
+dying.rs|stuck but not let go|s/^        if is_stuck {/        if false {/
+dying.rs|the second look takes no time|s/^            passed += LOOK_AHEAD;//
+dying.rs|the animations are not put back|s/body.put_back(1);//
+dying.rs|time is lost by looking ahead|s/self.left += step - passed;//
+dying.rs|the time looked ahead counts|s/^        passed += step - passed;//
+dying.rs|the order after looking ahead|s/self.left += step - passed;/self.left = self.left + step - passed;/
+dying.rs|the bones stay ahead|s/^        body.bones();//
+dying.rs|the first look is a whole step|s/self.step(0.5 \* LONGEST_STEP, body)/self.step(LONGEST_STEP, body)/
+dying.rs|the first look moves the animations|s/^        body.put_back(0);//
+dying.rs|let go before the step is put back|s/^                    body.put_back(0);//
+dying.rs|the time of the last step counts once|s/self.left -= passed;//
+dying.rs|no last step|s/self.play(LAST_STEP, body);//
+dying.rs|goes on after it was let go|s/^                return;//
+dying.rs|falls the other way|s/0.0), angle)/0.0), -angle)/
+dying.rs|turns about another axis|s/Vec3::new(0.0, 1.0, 0.0)/Vec3::new(1.0, 0.0, 0.0)/
+death.rs|the bones that somebody holds are moved too|s/if self.tie(bone).whom.is_null()/if true/
+death.rs|the animations are kept in one place|s/self.kept.borrow_mut()\[place\]/self.kept.borrow_mut()[0]/
+death.rs|who was told before is not told|s/if let Some(told) = self.told.get()/if let Some(told) = None::<Calculated>/
+death.rs|the first bone is the root*|s/models::branch(model, 0,/models::branch(model, models::root(model),/
+death.rs|the depth is that of all time|s/DEPTH.store(0, Relaxed);//
+death.rs|the body is not where the object is|s/^        \*bodies::frame(shell) = .*//
+death.rs|held bones are free|s/^        for (bone, tie) in held {/        for (bone, tie) in held.into_iter().take(0) {/
+death.rs|the first bones stay seen|s/^            hide(0);//
+death.rs|goes on by itself|s/^    goes_on$/    false/
+leader.rs|the first bone moves too|s/^    Instance::put(bone.*//
+leader.rs|the animation stays at another moment|s/^        (\*self.blend).time_current = now;//
+leader.rs|does not come from where it stands|s/^    leader.come();//
+leader.rs|any animation that ends|s/core::ptr::eq(leader.blend, blend)/true/
+dying.rs|blocked at 0.05 as a float|s/f64::from(depth) > 0.05/depth > 0.05/
+dying.rs|blocked by less|s/f64::from(depth) > 0.05/f64::from(depth) > 0.04/
+led.rs|comes in a quarter|s/COMING: f32 = 0.2/COMING: f32 = 0.25/
+led.rs|there at the exact moment|s/time >= self.time$/time > self.time/
+led.rs|never there|s/time >= self.time$/false/
+led.rs|the part of the way|s/let part = time \/ self.time/let part = time/
+led.rs|the turn the other way|s/self.turned_from.slerp(self.turned_to, part)/self.turned_to.slerp(self.turned_from, part)/
+led.rs|the way back|s/self.from.lerp(self.to, part)/self.to.lerp(self.from, part)/
+led.rs|the way with a product less|s/self.from.lerp(self.to, part)/self.from.add(self.to.sub(self.from).mul(part))/
+led.rs|comes from the start of the animation|s/Path::new(own,/Path::new(\&self.start,/
+led.rs|comes to the start of the animation|s/Path::new(own, &self.start.mul_43(root), time)/Path::new(own, \&self.start, time)/
+led.rs|root and start change places, coming|s/&self.start.mul_43(root), time/\&root.mul_43(\&self.start), time/
+led.rs|root and start change places|s/^        self.start.mul_43(root)$/        root.mul_43(\&self.start)/
+led.rs|at once where the animation is|s/if !self.path.is_over(time) {/if false {/
+led.rs|the last moment of an animation|s/total - SAMPLE,/total,/
+led.rs|a stop is not noticed|s/let starts_anew = self.stopped/let starts_anew = false/
+led.rs|stopped for good|s/self.stopped = false;//
+led.rs|a new start is not taken|s/self.start = \*start;//
+led.rs|no animation is local|s/!starts_anew \&\& is_local/false/
+led.rs|local after a stop|s/!starts_anew \&\& is_local/is_local/
+led.rs|jumps after a stop|s/starts_anew || !self/!self/
+led.rs|always comes from where it is|s/starts_anew || !self.path.is_over(time)/true/
+led.rs|the old way is kept|s/self.path = Path::none();//
+led.rs|the next start the other way round|s/self.start = self.start.mul_43(root);/self.start = root.mul_43(\&self.start);/
+led.rs|a falling animation starts|s/gets_stronger \&\& //
+led.rs|full strength is starting|s/most - EPS > strength/most + EPS > strength/

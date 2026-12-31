@@ -13,6 +13,13 @@ struct InstanceData
   float4 exdata; // Preserve the CPU's 48-byte stride even when unused.
 };
 
+// Not v_detail: a mod may come with its own common_iostructs.h.
+struct v_blade
+{
+	float4 pos : POSITION; // (x,y,z,height)
+	float2 tc : TEXCOORD0;
+};
+
 //LVutner: Always bound to slot0 (see CPP code)
 StructuredBuffer<InstanceData> detail_buffer : register(t0);
 #else
@@ -35,7 +42,7 @@ float3x3 setMatrix (float3 hpb)
 };
 
 #ifdef USE_DX11
-v2p_flat main (v_detail v, uint instance_id : SV_InstanceID)
+v2p_flat main (v_blade v, uint instance_id : SV_InstanceID)
 {
   v2p_flat O;
 

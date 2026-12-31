@@ -1,0 +1,104 @@
+# What differs from 8b49064a on purpose: the lines as check.py prints them, "*" at the end stands for anything.
+
+# Games of several players, their accounts, servers and demos are gone. The classes stay, empty, for scripts that mention them.
+CMainMenu:CancelDownload: missing
+CMainMenu:GetPatchProgress: missing
+CScriptXmlInit:InitMapList: missing
+CScriptXmlInit:InitServerList: missing
+CUIWindow:cast_MapList: missing
+CUIWindow:cast_ServerList: missing
+class CServerList: missing
+class CUIMapList: missing
+class Patch_Dawnload_Progress: missing
+class SServerFilters: missing
+account_manager:*
+award_data.*
+award_pair_t.*
+best_scores_pair_t.*
+demo_info:*
+demo_player_info:*
+login_manager:*
+profile:*
+profile_store:*
+
+# No function gave a script one of these.
+alife_object_iterator:*
+alife_object_without_actor_iterator:*
+
+# The second one wanted a number by reference, which no script can give.
+net_packet:r_float: takes 1 arguments, before 1, 2
+net_packet:r_s16: takes 1 arguments, before 1, 2
+net_packet:r_s32: takes 1 arguments, before 1, 2
+net_packet:r_s64: takes 1 arguments, before 1, 2
+net_packet:r_s8: takes 1 arguments, before 1, 2
+net_packet:r_u16: takes 1 arguments, before 1, 2
+net_packet:r_u32: takes 1 arguments, before 1, 2
+net_packet:r_u64: takes 1 arguments, before 1, 2
+net_packet:r_u8: takes 1 arguments, before 1, 2
+reader:r_float: takes 1 arguments, before 1, 2
+reader:r_s16: takes 1 arguments, before 1, 2
+reader:r_s32: takes 1 arguments, before 1, 2
+reader:r_s64: takes 1 arguments, before 1, 2
+reader:r_s8: takes 1 arguments, before 1, 2
+reader:r_u16: takes 1 arguments, before 1, 2
+reader:r_u32: takes 1 arguments, before 1, 2
+reader:r_u64: takes 1 arguments, before 1, 2
+reader:r_u8: takes 1 arguments, before 1, 2
+
+# These give the number back that they read. They too wanted it by reference.
+net_packet:r_float_q16: takes 3 arguments, before 4
+net_packet:r_float_q8: takes 3 arguments, before 4
+net_packet:w_chunk_open16: takes 1 arguments, before 2
+net_packet:w_chunk_open8: takes 1 arguments, before 2
+
+# It wanted a way and a text of the engine, which scripts cannot have. Now it says what to do instead.
+move:patrol: takes 2 arguments, before 3
+
+# `a > b` is `b < a` for Lua, so that one function is enough. The other two are there for scripts that ask for them by name.
+game.CTime:__ge: new
+game.CTime:__gt: new
+game.CTime:__le: takes 2 arguments, before 2, 2
+game.CTime:__lt: takes 2 arguments, before 2, 2
+
+# One function takes both an object and an attachment.
+shader_bus.writers: takes 1, 2 arguments, before 1, 2, 2
+
+# The check read `Begin` and `End` of another class in `imgui.h`.
+ImGui.Begin: takes 3 arguments, before 1
+ImGui.End: takes 0 arguments, before 1
+
+# C++ registered these twice, and the first one was gone with the name that only it had.
+ImGuiHoveredFlags._DelayNone: missing
+class ImGuiComboFlags: offered 1 times, before 2
+class ImGuiHoveredFlags: offered 1 times, before 2
+
+# It was registered twice, and the second one took the place of the first.
+game_object:set_smart_cover_target_idle: takes 1 arguments, before 1, 1
+
+# It has them from CDialogHolder, too.
+CUIGameCustom:AddDialogToRender: missing
+CUIGameCustom:RemoveDialogToRender: missing
+
+# It was offered in two files, the same both times.
+CGrenadeLauncher(): takes 0 arguments, before 0, 0
+class CGrenadeLauncher: offered 1 times, before 2
+
+# The count before is that of another class: this one stood in a .cpp file.
+color_animator:calculate: takes 2 arguments, before 1
+
+# Dialogs of scripts are objects of Rust and no DLL_Pure. They have the one function that this base had.
+CUIScriptWnd:_construct: new
+class CUIScriptWnd: derived from [CUIDialogWnd], before from [CUIDialogWnd DLL_Pure]
+# luabind offered these itself, where this check did not look
+class class_info_data: new
+class_info: new
+
+# What explodes is only known to scripts as a car, which has these itself now.
+CCar:Initiator: new
+CCar:LoadExplosiveSection: new
+CCar:SetInitiator: new
+CCar:explode: new
+explosive:Initiator: missing
+explosive:LoadExplosiveSection: missing
+explosive:SetInitiator: missing
+explosive:explode: missing

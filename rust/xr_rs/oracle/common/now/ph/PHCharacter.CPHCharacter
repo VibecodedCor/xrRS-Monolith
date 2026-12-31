@@ -1,0 +1,29 @@
+	ERestrictionType RestrictionType() { return m_restriction_type; }
+	void SetObjectRadius(float R) { m_current_object_radius = R; }
+	float ObjectRadius() { return m_current_object_radius; }
+	virtual bool UpdateRestrictionType(CPHCharacter* ach) =0;
+	virtual void fix_body_rotation() { xr_rs_ph_figure_straighten(*this); }
+	virtual void SwitchOFFInitContact() =0;
+	virtual void SwitchInInitContact() =0;
+	virtual void Reinit() =0;
+	const u16& LastMaterialIDX() const { return *p_lastMaterialIDX; }
+	virtual void IPosition(Fvector& /**pos/**/)
+	{
+	}
+	virtual void ApplyForce(const Fvector& force) =0;
+	virtual void ApplyForce(const Fvector& dir, float force) =0;
+	virtual void ApplyForce(float x, float y, float z) =0;
+	virtual EEnvironment CheckInvironment() =0;
+	virtual bool ContactWas() =0;
+	virtual void SetAcceleration(Fvector accel) =0;
+	virtual void SetCamDir(const Fvector& cam_dir) =0;
+	virtual const Fvector& CamDir() const =0;
+	virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback) =0;
+	virtual void SetWheelContactCallback(ObjectContactCallbackFun* callback) =0;
+	virtual void SetStaticContactCallBack(ContactCallbackFun* calback) =0;
+	virtual void GetSavedVelocity(Fvector& vvel)
+	{
+		if (IsEnabled())vvel.set(m_safe_velocity);
+		else GetVelocity(vvel);
+	}
+	virtual void GetSmothedVelocity(Fvector& vvel) =0;

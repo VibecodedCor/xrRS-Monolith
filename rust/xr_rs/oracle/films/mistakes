@@ -1,0 +1,67 @@
+mod.rs|nothing|
+mod.rs|the film begins one call earlier|s/if self.prefetch < 0/if self.prefetch < -1/
+mod.rs|the clock is not taken|s/self.start = clock;//
+mod.rs|a moment longer|s/self.now < self.length/self.now <= self.length/
+mod.rs|looping begins now|s/self.start = self.start.wrapping_add(self.length)/self.start = clock/
+mod.rs|a film that is over goes on|s/self.stop();/self.rewind();/
+mod.rs|alpha begins at the first pixel|s/number \* width + 1/number * width/
+mod.rs|dark alpha is none|s/as f32 \/ K) as u32/as f32 \/ K).max(0) as u32/
+mod.rs|alpha is not stretched|s/as f32 \/ K)/as f32)/
+mod.rs|u and v are swapped|s/from(u) << 8 | u32::from(v)/from(v) << 8 | u32::from(u)/
+mod.rs|odd columns end earlier|s/width.next_multiple_of(2).min(columns)/width/
+mod.rs|odd rows end earlier|s/take(height.next_multiple_of(2))/take(height)/
+mod.rs|only new alpha counts|s/a.show(now)) | is_new/a.show(now)) \& is_new/
+mod.rs|the lowest row first|s/plane.len() \/ width - 1 - number/number/
+ogm.rs|the next picture|s/i_floor(time as f32 \* self.speed)/i_floor(time as f32 * self.speed + 0.5)/
+ogm.rs|unpacks what is not needed|s/if self.picture >= key {/{/
+ogm.rs|headers are pictures|s/b & 0x80 != 0/false/
+ogm.rs|length|s/i_floor(count as f32 \/ speed)/i_floor((count + 1) as f32 \/ speed)/
+ogm.rs|the last key picture gives the rate|s/key_rate == 0 && is_key/is_key/
+ogm.rs|any stream|s/if info.is_some()/if false/
+setup.rs|other formats|s/format & 1 == 0, format & 2 == 0/format \& 2 == 0, format \& 1 == 0/
+setup.rs|corner|s/width + left > columns \* 8/width + left > columns * 16/
+setup.rs|scales swapped|s/let (other_scale, first_scale)/let (first_scale, other_scale)/
+setup.rs|copies the wrong kind|s/{ kind - 3 } else { kind - 1 }/{ kind - 1 } else { kind - 3.min(kind) }/
+setup.rs|range one too long|s/quality as u32)) as usize + 1;/quality as u32)) as usize + 2;/
+setup.rs|steps not rounded|s/) + size) \/ (2 \* size)/)) \/ (2 * size)/
+setup.rs|small steps|s/{ (other_scale\[quality\], 8) }/{ (other_scale[quality], 4) }/
+setup.rs|large steps|s/, 4096)/, 8192)/
+setup.rs|long codes|s/next >> (31 - size) & 1/next >> (30 - size) \& 1/
+transform.rs|cosine|s/60547/60548/
+transform.rs|sums do not wrap|s/i32::from(x as i16)/x/
+transform.rs|rounding|s/out\[y\] + 8/out[y] + 7/
+theora.rs|key pictures with bits|s/is_key \&\& bits.take(3) != 0/is_key \&\& bits.take(3) > 9/
+theora.rs|key is not kept|s/            self.key = self.now;//
+theora.rs|order of the squares|s/(x + dy, y + dx)/(x + dx, y + dy)/
+theora.rs|ways|s/\[A, B, Same, Shifted, New/[A, B, Shifted, Same, New/
+theora.rs|own list of ways|s/for way in WAYS\[6\]/for way in WAYS[0]/
+theora.rs|last shift|s/(last, before) = (before, last);/last = before;/
+theora.rs|four shifts are not remembered|s/(before, last) = (last, newest);//
+theora.rs|color shift is cut|s/let half = of.len() as i32 \/ 2;/let half = 0;/
+theora.rs|color shift of other formats|s/(true, false) => sum(&\[n, n + 1\])/(true, false) => four[n]/
+theora.rs|key shift counts|s/Way::KeyShifted => shift(bits)/Way::KeyShifted => { last = shift(bits); last }/
+theora.rs|qualities|s/block.quality == pass/true/
+theora.rs|after the longest run|s/self.left == 4129/false/
+theora.rs|long runs|s/(34, 12)\]/(35, 12)]/
+theora.rs|short runs|s/(11, 2), (15, 4)/(11, 2), (16, 4)/
+theora.rs|first codes for all|s/if n < 2 {/if n < 1 {/
+theora.rs|groups of codes|s/6..=14 => 2/6..=13 => 2/
+theora.rs|no number means one|s/.wrapping_sub(1)/.saturating_sub(1)/
+theora.rs|quality of the first number|s/about.first = number as i16/about.first = 0/
+theora.rs|steps of the other kind|s/\[part\]\[usize::from(about.from != FROM_NOTHING)\]/[part][usize::from(about.from == FROM_NOTHING)]/
+theora.rs|the way to shorter ones|s/if block.last < 2 {/if block.last < 1 {/
+theora.rs|shorter transform|s/block.last < 10/block.last < 12/
+theora.rs|rounding of flat blocks|s/first + 15/first + 16/
+theora.rs|halves are not mixed|s/if dx.0 != dx.1 || dy.0 != dy.1/if dx.0 != dx.1/
+theora.rs|mixed upwards|s/u16::from(\*b)) >> 1/u16::from(*b) + 1) >> 1/
+theora.rs|shift of colors|s/if is_half { 4 } else { 2 }/2/
+theora.rs|neighbors|s/(75 \* l + 53 \* br)/(74 * l + 54 * br)/
+theora.rs|far neighbors|s/.abs() > 128/.abs() > 127/
+theora.rs|order of far neighbors|s/\[b, l, bl\]/[l, b, bl]/
+theora.rs|first ones of each kind|s/newest\[from as usize\] = i32/newest[0] = i32/
+theora.rs|right edges|s/if x + 1 < plane.columns && blocks\[at + 1\]/if false \&\& blocks[at + 1]/
+theora.rs|upper edges|s/if y + 1 < plane.rows && blocks/if false \&\& blocks/
+theora.rs|how much is smoothed|s/2 \* limit - step.abs()/2 * limit - step.abs() + 1/
+theora.rs|smoothing always|s/setup.smoothing\[qualities\[0\]\]/setup.smoothing[qualities[1]]/
+theora.rs|run and two|s/(1, one \* (2 + /(1, one * (3 + /
+theora.rs|large numbers|s/(69, 9)/(68, 9)/

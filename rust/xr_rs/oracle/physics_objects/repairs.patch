@@ -1,0 +1,49 @@
+Crashes that the old C++ had. Rust does not repeat them, so the old side is repaired in the same way.
+--- a/xrPhysics/PHShellSplitter.cpp
++++ b/xrPhysics/PHShellSplitter.cpp
+@@ -453,6 +453,27 @@
+ 	});
+ }
+ 
++// The shapes of a new object went on leading to the one that broke, also once that was gone.
++static void own_shapes(CPhysicsShell* piece)
++{
++	CPHShell* shell = static_cast<CPHShell*>(piece);
++	for (CPHElement* e : shell->elements) e->SetPhObjectInGeomData((CPHObject*)shell);
++}
++
++// What comes off next has lost what hangs on this one too.
++static void lose_too(CPHElement* later, const CShellSplitInfo& gone)
++{
++	if (!later->FracturesHolder()) return;
++	const auto down = [](u16& number, u16 start, u16 end) { if (number >= end) number -= end - start; };
++	for (CPHFracture& f : later->FracturesHolder()->m_fractures)
++	{
++		down(f.m_start_el_num, gone.m_start_el_num, gone.m_end_el_num);
++		down(f.m_end_el_num, gone.m_start_el_num, gone.m_end_el_num);
++		down(f.m_start_jt_num, gone.m_start_jt_num, gone.m_end_jt_num);
++		down(f.m_end_jt_num, gone.m_start_jt_num, gone.m_end_jt_num);
++	}
++}
++
+ void CPHShellSplitterHolder::SplitElement(u16 aspl, PHSHELL_PAIR_VECTOR& out_shels)
+ {
+ 	new_elements.clear();
+@@ -467,6 +488,8 @@
+ 	for (; i != e; ++i)
+ 	{
+ 		out_shels.push_back(ElementSingleSplit(*i, E));
++		own_shapes(out_shels.back().first);
++		for (ELEMENT_PAIR_I later = i + 1; later != e; ++later) lose_too(later->first, i->second);
+ 		CPhysicsElement* ee = out_shels.back().first->get_ElementByStoreOrder(0);
+ 		VERIFY(ee);
+ 		VERIFY(smart_cast<CPHElement *>(ee));
+@@ -486,7 +509,7 @@
+ 		{
+ 		case PhIsBroken: return m_splitters[i].m_breaked;
+ 		case PhIsPart: return m_splitters[i].m_type == CPHShellSplitter::splElement;
+-		case PhSplitJoint: out_shels.push_back(SplitJoint(u16(i))); break;
++		case PhSplitJoint: out_shels.push_back(SplitJoint(u16(i))); own_shapes(out_shels.back().first); break;
+ 		case PhSplitPart: SplitElement(u16(i), out_shels); break;
+ 		default: NODEFAULT;
+ 		}

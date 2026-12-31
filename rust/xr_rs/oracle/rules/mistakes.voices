@@ -1,0 +1,50 @@
+mod.rs|undamaged copy|
+voices.rs|panic: people and monsters mixed up|s/if game.is(Ask::IsEnemyHuman) { sound::PANIC_HUMAN }/if !game.is(Ask::IsEnemyHuman) { sound::PANIC_HUMAN }/
+voices.rs|attack: also against monsters|s/(game.is(Ask::IsEnemyHuman) \&\& game.is(Ask::MayTalk)).then/(game.is(Ask::MayTalk)).then/
+voices.rs|attack: also while others talk|s/(game.is(Ask::IsEnemyHuman) \&\& game.is(Ask::MayTalk)).then/(game.is(Ask::IsEnemyHuman)).then/
+voices.rs|attack: two are alone|s/if game.number(Ask::FighterCount) <= 1 {/if game.number(Ask::FighterCount) <= 2 {/
+voices.rs|attack: one enemy is several|s/if game.number(Ask::EnemyCount) > 1 {/if game.number(Ask::EnemyCount) > 0 {/
+voices.rs|search: the lines are mixed up|s/together(sound::SEARCH_TOGETHER, sound::SEARCH_ALONE, game)/together(sound::SEARCH_ALONE, sound::SEARCH_TOGETHER, game)/
+voices.rs|lost: the lines are mixed up|s/together(sound::LOST_TOGETHER, sound::LOST_ALONE, game)/together(sound::LOST_ALONE, sound::LOST_TOGETHER, game)/
+voices.rs|search and lost: also while others talk|s/game.is(Ask::MayTalk).then(|| if/true.then(|| if/
+voices.rs|cover: other times|s/line.at(0, 0, 6000, 4000)/line.at(0, 0, 4000, 4000)/
+voices.rs|cover: ten meters are near enough|s/game.float(Ask::EnemyDistance) < 10.0 \* 10.0/game.float(Ask::EnemyDistance) <= 10.0 * 10.0/
+voices.rs|cover: enemies whom he does not see|s/^                \&\& game.is(Ask::IsEnemyVisible)$//
+voices.rs|cover: without a squad|0,/^                \&\& game.is(Ask::IsInGroup);$/s//;/
+voices.rs|detour: monsters too|s/when(game.is(Ask::HasEnemy) \&\& game.is(Ask::IsEnemyHuman) \&\& /when(game.is(Ask::HasEnemy) \&\& /
+voices.rs|backup: other times|s/line.at(3000, 3000, 10000, 10000)/line.at(3000, 2000, 10000, 10000)/
+voices.rs|backup: also if it makes no sense to fire|s/game.is(Ask::IsAttackingFromSide) \&\& game.is(Ask::MakesFireSense)/game.is(Ask::IsAttackingFromSide)/
+voices.rs|alarm: although he was not seen|s/^                \&\& !game.is(Ask::IsUnnoticed);/;/
+voices.rs|alarm: nobody is there to hear it|s/game.number(Ask::MemberCount) > 1/game.number(Ask::MemberCount) > 0/
+voices.rs|grenade: without a squad|s/ || !game.is(Ask::IsInGroup) || / || /
+voices.rs|grenade: friend and enemy mixed up|s/} else if game.is(Ask::IsThrowerEnemy) {/} else if !game.is(Ask::IsThrowerEnemy) {/
+voices.rs|grenade: five meters are near enough|s/game.float(Ask::GrenadeDistance) < 5.0/game.float(Ask::GrenadeDistance) <= 5.0/
+voices.rs|grenade: the time goes below zero|s/.saturating_sub(now)/.wrapping_sub(now)/
+voices.rs|grenade: he complains before it is over|s/line.at(left.wrapping_add(1500), left.wrapping_add(1000), 0, 0)/line.at(1500, 1000, 0, 0)/
+voices.rs|member down: the dead are wounded|s/if game.is(Ask::IsMemberAlive) { sound::WOUNDED }/if !game.is(Ask::IsMemberAlive) { sound::WOUNDED }/
+voices.rs|member down: at once|s/line.at(3000, 2000, 0, 0)/line.at(3000, 0, 0, 0)/
+voices.rs|hit: the wounded complain|s/ \&\& !game.is(Ask::IsWounded) \&\& / \&\& /
+voices.rs|hit: friends too|s/ \&\& !game.is(Ask::IsWounded) \&\& game.is(Ask::IsHitByEnemy)/ \&\& !game.is(Ask::IsWounded)/
+voices.rs|death: anomalies and others mixed up|s/if game.is(Ask::IsKilledByAnomaly)/if !game.is(Ask::IsKilledByAnomaly)/
+voices.rs|silence: those who do not fight count too|s/game.of(Ask::IsFighting, i) \&\& game.of(Ask::IsTalking, i)/game.of(Ask::IsTalking, i)/
+voices.rs|silence: one is not asked|s/!(0..members).any/!(1..members).any/
+voices.rs|reaction: a moment too late|s/now >= since.wrapping_add(delay)/now > since.wrapping_add(delay)/
+voices.rs|panting: also when he crouches|s/ \&\& mental == 0 \&\& body == 1/ \&\& mental == 0/
+voices.rs|panting: also when he is calm|s/ \&\& mental == 0 \&\& body == 1/ \&\& body == 1/
+voices.rs|panting: when he walks|s/movement == 1 \&\& mental/movement == 0 \&\& mental/
+voices.rs|panting: at the limit|s/speed > 0.001/speed >= 0.001/
+voices.rs|hearing: also when he fights|s/if game.is(Ask::HasEnemy) || !game.is(Ask::IsFriend) {/if !game.is(Ask::IsFriend) {/
+voices.rs|hearing: from enemies|s/if game.is(Ask::HasEnemy) || !game.is(Ask::IsFriend) {/if game.is(Ask::HasEnemy) {/
+voices.rs|hearing: enemies that are gone|s/if !game.is(Ask::IsFriendsEnemyGone)$/if game.number(Ask::IsFriendsEnemyGone) < 9/
+voices.rs|hearing: enemies of the other one only|s/\&\& game.is(Ask::IsFriendsEnemyHis)$//
+voices.rs|hearing: from the dead|0,/\&\& game.is(Ask::IsFriendAlive)$/s///
+voices.rs|hearing: when he is dead|s/\&\& game.is(Ask::IsAlive)$//
+voices.rs|danger: he takes a new one instead of his own|s/if !game.of(Ask::HasDanger, friend) \&\& /if /
+dangers.rs|things: he does not avoid them|s/game.act(Ask::AvoidPlace, 0);//
+dangers.rs|things: he does not tell the squad|s/game.act(Ask::Register, 0);//
+dangers.rs|things: grenades are no danger|s/game.act(Ask::AddGrenade, 0);//
+dangers.rs|things: all are thrown|s/if is_explosive \&\& game.is(Ask::IsThrown) {/if is_explosive {/
+dangers.rs|things: he collects bolts|s/ \&\& !game.is(Ask::IsBolt) \&\& / \&\& /
+dangers.rs|things: also if there is no room|s/ \&\& game.is(Ask::CanTake)$//
+dangers.rs|place: over a moment too early|s/now <= since.wrapping_add(duration)/now < since.wrapping_add(duration)/
+dangers.rs|place: not at its edge|s/distance_to_sqr(danger) <= radius/distance_to_sqr(danger) < radius/

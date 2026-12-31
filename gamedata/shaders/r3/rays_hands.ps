@@ -1,0 +1,11 @@
+#include "common.h"
+
+// Hands and what they hold have a field of view of their own and are not among what rays see.
+// So their distance is less than 0, and the light of the sky stays as the game has it.
+Texture2D s_rays_position;
+
+float4 main(p_screen input) : SV_Target
+{
+	const float4 packed = s_rays_position.Load(int3(input.hpos.xy, 0));
+	return packed.z > 0 ? float4(gbuf_unpack_normal(packed.xy), -packed.z) : 0;
+}

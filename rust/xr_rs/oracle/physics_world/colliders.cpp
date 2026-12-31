@@ -1,0 +1,6 @@
+// The old colliders of the level, from the history of the repository, for the side "then"
+#include "stdafx.h"
+#include "tri-colliderknoopc/dTriList.cpp"
+#include "tri-colliderknoopc/dTriSphere.cpp"
+#include "tri-colliderknoopc/dTriBox.cpp"
+#include "tri-colliderknoopc/dTriCylinder.cpp"

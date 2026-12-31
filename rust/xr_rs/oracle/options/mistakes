@@ -1,0 +1,30 @@
+graphics/options.rs|hdao with hbao|s/let hbao = !hdao \&\& /let hbao = /
+graphics/options.rs|smaller depth without hbao|s/!hdao \&\& (hbao || asked_depth)/!hdao \&\& asked_depth/
+graphics/options.rs|smaller depth with hdao|s/ssao_opt_data: !hdao \&\& (hbao || asked_depth)/ssao_opt_data: hbao || asked_depth/
+graphics/options.rs|half of it for hbao|s/asked_depth \&\& ssao(flags::R2FLAGEXT_SSAO_HALF_DATA)/ssao(flags::R2FLAGEXT_SSAO_HALF_DATA)/
+graphics/options.rs|vectors for all|s/hbao \&\& w.vendor == AMD/hbao/
+graphics/options.rs|msaa with hdr|s/w.msaa != 0 \&\& !w.hdr10/w.msaa != 0/
+graphics/options.rs|samples with hdr|s/if w.hdr10 { 1 } else { 1 << w.msaa }/1 << w.msaa/
+graphics/options.rs|10.1 on a 10.0 card|s/flag(w.flags, flags::R3FLAG_USE_DX10_1) \&\& w.level >= LEVEL_10_1/flag(w.flags, flags::R3FLAG_USE_DX10_1)/
+graphics/options.rs|msaa of 11 only if asked|s/w.level >= LEVEL_11_0 || flag(w.flags, MSAA_OPT)/flag(w.flags, MSAA_OPT)/
+graphics/options.rs|hybrid is forgotten|s/if !msaa_opt \&\& !msaa_hybrid/if !msaa_opt/
+graphics/options.rs|plants the other way round|s/1 => plants::COVERAGE/1 => plants::NATIVE/
+graphics/options.rs|good sun on AMD|s/w.sun_quality >= 3/w.sun_quality >= 4/
+graphics/options.rs|shafts on AMD|s/(min_max::DETECT, AMD) if w.sun_shafts >= 2/(min_max::DETECT, AMD) if w.sun_shafts >= 1/
+graphics/options.rs|smaller screens on NVIDIA|s/1280 \* 1024/1600 * 1200/
+graphics/options.rs|other cards|s/(min_max::DETECT, _) => (min_max::OFF/(min_max::DETECT, _) => (min_max::ON/
+graphics/options.rs|area just as large|s/area >= self.minmax_area/area > self.minmax_area/
+graphics/options.rs|shafts do not matter|s/min_max::WITH_SHAFTS => has_shafts/min_max::WITH_SHAFTS => true/
+graphics/options.rs|first size counts|s/.zip(sizes).rev()/.zip(sizes)/
+graphics/options.rs|tessellation of 10.1|s/w.level >= LEVEL_11_0 \&\& flag(w.flags_ext/w.level >= LEVEL_10_1 \&\& flag(w.flags_ext/
+graphics/options.rs|format for AMD|s/if w.vendor == AMD { D32F/if w.vendor == NVIDIA { D32F/
+graphics/options.rs|ice of 23|s/is_24 \&\& pixel(c"r3\\\\ssfx_ice")/pixel(c"r3\\\\ssfx_ice")/
+graphics/options.rs|parts without the core|s/            return Self::default();/            {}/
+graphics/options.rs|place starts at zero|s/ as u32) as i32 + 1;/ as u32) as i32;/
+graphics/options.rs|shadow map of the first|s/\&\[1536, 2048, 2560, 3072, 4096\], 2048/\&[1536, 2048, 2560, 3072, 4096], 1536/
+graphics/options.rs|asks for another option|s/is_given("noshadows")/is_given("tsh")/
+graphics/options.rs|a developer has shadows|s/ || is_given("r4_dev")//
+graphics/options.rs|textures only by the option|s/is_given("noramtex") || .*,$/is_given("noramtex"),/
+graphics/options.rs|setting of another quality|s/sun_shafts: settings::ps_r_sun_shafts/sun_shafts: settings::ps_r_sun_quality/
+graphics/options.rs|a part is not told|s/^            ("ICE SHADER", self.ice),//
+graphics/options.rs|word on textures the wrong way round|s/if wishes.no_ram_textures {/if !wishes.no_ram_textures {/

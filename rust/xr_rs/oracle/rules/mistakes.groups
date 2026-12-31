@@ -1,0 +1,20 @@
+mod.rs|undamaged copy|
+groups.rs|leader: a dead one|s/if game.of(Ask::IsMemberAlive, i) {/if true {/
+groups.rs|leader: the last one|0,/^            return;/s/^            return;//
+groups.rs|leader: the old one stays|s/game.act(Ask::NobodyLeads, 0);//
+groups.rs|squad leader: the old one stays|s/game.act(Ask::NobodyLeadsSquad, 0);//
+groups.rs|squad leader: not of the first group|s/for i in 0..game.number(Ask::GroupCount) {/for i in 1..game.number(Ask::GroupCount) {/
+groups.rs|join: no lists|s/^        game.act(Ask::MakeLists, 0);//
+groups.rs|join: a dead one leads|s/if !game.is(Ask::HasLeader) \&\& game.is(Ask::IsAlive) {/if !game.is(Ask::HasLeader) {/
+groups.rs|join: always leads|s/if !game.is(Ask::HasLeader) \&\& game.is(Ask::IsAlive) {/if game.is(Ask::IsAlive) {/
+groups.rs|join: always leads the squad|s/if !game.is(Ask::HasSquadLeader) {/if true {/
+groups.rs|join: monsters think together|s/if !game.is(Ask::HasManager) \&\& game.is(Ask::IsStalker) {/if !game.is(Ask::HasManager) {/
+groups.rs|join: not added|s/game.act(Ask::AddToManager, 0);//
+groups.rs|join: shares nothing|s/game.act(Ask::ShareLists, 0);//
+groups.rs|leave: leads on|s/^        game.act(Ask::FindLeader, 0);//
+groups.rs|leave: leads the squad on|s/if game.is(Ask::IsSquadLeader) {/if false {/
+groups.rs|leave: leader of another group|s/if game.is(Ask::HasLeader) { Ask::LeaderLeadsSquad }/if false { Ask::LeaderLeadsSquad }/
+groups.rs|leave: not removed|s/game.act(Ask::RemoveFromManager, 0);//
+groups.rs|leave: nobody thinks on|s/game.act(Ask::DropManager, 0);//
+groups.rs|leave: lists stay|s/game.act(Ask::DropLists, 0);//
+groups.rs|leave: shares on|s/game.act(Ask::UnshareLists, 0);//

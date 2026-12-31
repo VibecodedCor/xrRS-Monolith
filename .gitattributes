@@ -4,9 +4,15 @@
 
 # STALKER .ltx files as INI files
 **/*.ltx linguist-language=INI
-
 # STALKER .ps, .gs, .vs, .cs files as HLSL files
 **/*.ps linguist-language=HLSL
 **/*.gs linguist-language=HLSL
 **/*.vs linguist-language=HLSL
 **/*.cs linguist-language=HLSL
+*.pdf !text !filter !merge !diff
+*.lib !text !filter !merge !diff
+*.exe !text !filter !merge !diff
+*.dll !text !filter !merge !diff
+*.png !text !filter !merge !diff
+*.pdb !text !filter !merge !diff
+*.zip !text !filter !merge !diff

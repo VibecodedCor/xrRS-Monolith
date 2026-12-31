@@ -1,0 +1,26 @@
+mod.rs|undamaged copy|
+rules/aim.rs|thin armor counts|s/if is_zero(a.armor, EPS) {/if is_zero(a.armor, 0.0) {/
+rules/aim.rs|the scale is forgotten|s/(a.piercing \* a.piercing_scale)/a.piercing/
+rules/aim.rs|armor makes it stronger|s/a.least, 1.0)/a.least, 2.0)/
+hits.rs|the rank does not matter|s/blow.power \* blow.rank/blow.power/
+hits.rs|armor stops everything|s/if blow.is_stopped == 0 {/if false {/
+hits.rs|the wounded survive a bullet|s/^        DEADLY$/        power/
+hits.rs|everything kills the wounded|s/^    if blow.is_stopped == 0 {/    if blow.is_stopped == 0 \&\& !game.is(Ask::IsWounded) {/
+hits.rs|the dead cry out|/pub fn feel/,/^}/s/^    if game.is(Ask::IsAlive) {/    if true {/
+hits.rs|dead by the scripts, and still asked|s/if game.is(Ask::IsAlive) \&\& game/if game/
+hits.rs|a script may not say that it does not count|s/ \&\& game.is(Ask::DoesItCount)//
+hits.rs|scripts can't forbid it|s/^            return;$//
+hits.rs|the invulnerable feel it|s/{ 0.0 } else { REMEMBERED }/{ REMEMBERED } else { REMEMBERED }/
+hits.rs|friends alarm him|s/if game.is(Ask::IsByEnemy) {/if game.is(Ask::HasHitter) {/
+hits.rs|he stays calm|s/^        game.ask(Ask::BeAlert, 0, 0);$//
+hits.rs|he notices whom he sees|s/if !game.is(Ask::SeesHitter) {/if true {/
+hits.rs|the badly wounded give up their cover|s/if !was_critical \&\& is_cover_unsafe/if is_cover_unsafe/
+hits.rs|the badly wounded are wounded again|s/ \&\& !was_critical \&\& game/ \&\& game/
+hits.rs|whoever lies there is wounded badly|s/if !game.is(Ask::IsWounded) \&\& !was/if !was/
+hits.rs|nobody hears of a bad wound|s/^        game.ask(Ask::TellOfWound, 0, 0);$//
+hits.rs|cover: also the invulnerable|s/^    !game.is(Ask::IsInvulnerable)$/    true/
+hits.rs|cover: from nobody|s/^        \&\& game.is(Ask::HasHitter)$//
+hits.rs|cover: his own hits|s/^        \&\& !game.is(Ask::IsHitBySelf)$//
+hits.rs|cover: hits that hurt nobody|s/^        \&\& !is_zero(power, EPS_S)$//
+hits.rs|cover: a little is nothing|s/is_zero(power, EPS_S)/is_zero(power, 0.00001)/
+hits.rs|cover: hits do not matter to it|s/^        \&\& game.is(Ask::IsCoverAffected)$//
