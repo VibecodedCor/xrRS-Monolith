@@ -31,8 +31,18 @@ Tests of this translation on one PC, in base Anomaly:
 |---|---|
 | **Seen working** | Main menu and all 61 settings pages, loading a save, walking, shooting, reloading, a fight between two groups, talking, the PDA, quick save and load, travelling from the Bar to Pripyat, quitting |
 | **Big automatic test** | 14 of 23 steps passed |
-| **Not proven** | The other 9 steps have checks that failed, on the build before as well, and the causes are not known. They touch picking up a pistol, throwing bolts, the headlamp key, artefacts on the belt, the bag, upgrades, finishing a task, the burer, driving, crashes of cars and helicopters, breaking boxes, campfires, changing the language, DLSS and FSR |
+| **Not confirmed yet** | The other 9 steps, see below |
 | **Not tried** | GAMMA, Anguish and every other modpack |
+
+**About the 9 steps.** Each has at least one check that did not get the result it expected, on the build before as well. It is not known yet
+whether the engine or the test is at fault. So this is a list of what is not confirmed, not of known game-breaking errors, and any of it may
+still have a fault: picking up a pistol, throwing bolts, the headlamp key, artefacts on the belt, the bag, upgrades, finishing a task, the burer,
+driving, crashes of cars and helicopters, breaking boxes, campfires, changing the language, DLSS and FSR.
+
+### Known problem
+
+- The game can crash when a gun overheats during a long burst in first person. The cause is found, and the repair is planned for the next
+  release. Until then, fire in shorter bursts and save often.
 
 No speed was measured for this version, so nothing is promised about frames per second.
 
