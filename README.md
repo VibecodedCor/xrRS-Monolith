@@ -23,33 +23,6 @@ You need 64-bit Windows 10 (1903) or newer, a DirectX 11 graphics card, and the 
 
 To go back, use your original folder.
 
-## What works, and what is not proven
-
-Tests of this translation on one PC, in base Anomaly:
-
-| | |
-|---|---|
-| **Seen working** | Main menu and all 61 settings pages, loading a save, walking, shooting, reloading, a fight between two groups, talking, the PDA, quick save and load, travelling from the Bar to Pripyat, quitting |
-| **Big automatic test** | 14 of 23 steps passed |
-| **Not confirmed yet** | The other 9 steps, see below |
-| **Not tried** | GAMMA, Anguish and every other modpack |
-
-**About the 9 steps.** Each has at least one check that did not get the result it expected, on the build before as well. It is not known yet
-whether the engine or the test is at fault. So this is a list of what is not confirmed, not of known game-breaking errors, and any of it may
-still have a fault: picking up a pistol, throwing bolts, the headlamp key, artefacts on the belt, the bag, upgrades, finishing a task, the burer,
-driving, crashes of cars and helicopters, breaking boxes, campfires, changing the language, DLSS and FSR.
-
-### Known crashes in this download
-
-- When a gun overheats during a long burst in first person. Until the next release, fire in shorter bursts and save often.
-- When a script opens the engine's own upgrades window with no item chosen.
-
-Both are repaired in the development version, where they no longer happened in a game test. The repairs come with the next release.
-
-No speed was measured for this version, so nothing is promised about frames per second.
-
-If the game crashes, the newest file in `appdata\logs` says what happened last.
-
 ## What is different from upstream 2026.12.21
 
 The aim is the same game. These are the differences:
@@ -59,15 +32,8 @@ The aim is the same game. These are the differences:
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
 - **Off:** a first version of ray tracing is in the program. It is switched off, has no place in the menu, and is not supported.
 
-## What comes next
-
-**Upstream's update 2026.12.31 is not in this download, nor in the source here.** Only its commits are in the history of this fork. In the
-development version it is translated, except for the drawing on several threads (DX11), and that version passed a first game test on one PC,
-in base Anomaly. The drawing on several threads is being worked on.
-
-There is no date for the next release yet.
-
-## More about the features
+**Not in here yet:** upstream's update **2026.12.31**. Its commits are in the history of this fork, but its changes are not in these files.
+They are to be translated for a later version.
 
 Everything else that the Modded Exes offer (DLTX, DXML, the shader bus, script functions, console commands) is described in
 [upstream's readme](docs/UPSTREAM-README.md), kept as it was for 2026.12.21, and in [docs](docs). Its parts about installing, building and other
