@@ -39,10 +39,12 @@ whether the engine or the test is at fault. So this is a list of what is not con
 still have a fault: picking up a pistol, throwing bolts, the headlamp key, artefacts on the belt, the bag, upgrades, finishing a task, the burer,
 driving, crashes of cars and helicopters, breaking boxes, campfires, changing the language, DLSS and FSR.
 
-### Known problem
+### Known crashes in this download
 
-- The game can crash when a gun overheats during a long burst in first person. The cause is found, and the repair is planned for the next
-  release. Until then, fire in shorter bursts and save often.
+- When a gun overheats during a long burst in first person. Until the next release, fire in shorter bursts and save often.
+- When a script opens the engine's own upgrades window with no item chosen.
+
+Both are repaired in the development version, where they no longer happened in a game test. The repairs come with the next release.
 
 No speed was measured for this version, so nothing is promised about frames per second.
 
@@ -57,8 +59,15 @@ The aim is the same game. These are the differences:
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
 - **Off:** a first version of ray tracing is in the program. It is switched off, has no place in the menu, and is not supported.
 
-**Not in here yet:** upstream's update **2026.12.31**. Its commits are in the history of this fork, but its changes are not in these files.
-They are to be translated for a later version.
+## What comes next
+
+**Upstream's update 2026.12.31 is not in this download, nor in the source here.** Only its commits are in the history of this fork. In the
+development version it is translated, except for the drawing on several threads (DX11), and that version passed a first game test on one PC,
+in base Anomaly. The drawing on several threads is being worked on.
+
+There is no date for the next release yet.
+
+## More about the features
 
 Everything else that the Modded Exes offer (DLTX, DXML, the shader bus, script functions, console commands) is described in
 [upstream's readme](docs/UPSTREAM-README.md), kept as it was for 2026.12.21, and in [docs](docs). Its parts about installing, building and other
