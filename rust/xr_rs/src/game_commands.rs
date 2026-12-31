@@ -4,7 +4,7 @@
 //!
 //! X-Ray Engine source code by GSC Game World, for non-commercial use only.
 
-use crate::alife::simulator::{xr_rs_alife_jump, xr_rs_alife_set_process_time};
+use crate::alife::simulator::{self, xr_rs_alife_jump, xr_rs_alife_set_process_time};
 use crate::alife::world::user;
 use crate::core_math::start::is_given;
 use crate::persistent;
@@ -382,6 +382,8 @@ fn name_is_good(name: &[u8]) -> bool {
 }
 
 fn save_game(args: &[u8]) {
+    // One that is refused must not leave what became of an older one.
+    simulator::forget_save();
     if persistent::kind() != persistent::SINGLE {
         return say("for single-mode only");
     }
@@ -400,11 +402,22 @@ fn save_game(args: &[u8]) {
 unsafe fn save(name: &[u8], is_named: bool) {
     const SAVE: u16 = 16;
     send(SAVE, name, Some(is_named.into()));
-    let windows = game_windows::now().expect("a game is saved without its windows");
-    let caption = &*windows.caption(c"game_saved", true);
-    let text = CString::new([translated(c"st_game_saved").to_bytes(), b": ", name].concat()).unwrap_or_default();
-    xr_rs_window_say(caption.window(), text.as_ptr());
+    let is_saved = simulator::is_saved();
+    show_saved(&[translated(if is_saved { c"st_game_saved" } else { c"st_save_failed" }).to_bytes(), b": ", name].concat());
+    // The picture of the old save stays.
+    if !is_saved {
+        return;
+    }
     with(&path(SAVES, &[name, b".dds"].concat()), |file| main_menu::xr_rs_main_menu_save_picture(file));
+}
+/// Where the player reads that his game was saved
+pub(crate) fn show_saved(text: &[u8]) {
+    let text = CString::new(text).unwrap_or_default();
+    // SAFETY: the main thread, and the caption is only used here.
+    unsafe {
+        let windows = game_windows::now().expect("a game is saved without its windows");
+        xr_rs_window_say((*windows.caption(c"game_saved", true)).window(), text.as_ptr());
+    }
 }
 /// `M_LOAD_GAME`
 unsafe fn send_load(name: &[u8]) {
@@ -555,15 +568,15 @@ fn last_save() -> Vec<u8> {
 
 // ---- Memory ----
 
-/// `full_memory_stats`. `is_strict`: damage of the heap ends the game.
-pub(crate) fn tell_memory(is_strict: bool) {
+/// `full_memory_stats`. `is_told`: the log says why the heap could not be looked at.
+pub(crate) fn tell_memory(is_told: bool) {
     say("* [x-ray]: Full Memory Stats");
-    let heap = memory::in_use(is_strict);
+    let heap = memory::in_use_text(is_told);
     let (strings, bytes) = texts::economy();
     let textures = xr_rs_textures_memory();
     memory::say_space();
-    say(format!("* [ D3D ]: textures[{} K]", textures.base.wrapping_add(textures.maps) / 1024));
-    say(format!("* [x-ray]: process heap[{} K]", heap / 1024));
+    say(format!("* [ D3D ]: textures[{} K]", textures.all() / 1024));
+    say(format!("* [x-ray]: process heap[{heap}]"));
     say(format!("* [x-ray]: shared strings: memory[{} K], count[{strings}], unique[{strings}]", bytes / 1024));
     let (mut files, mut size, mut sections) = (0, 0, 0);
     unsafe { xr_rs_configs_stats(&mut files, &mut size, &mut sections) };

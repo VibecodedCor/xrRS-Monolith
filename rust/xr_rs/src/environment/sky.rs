@@ -7,6 +7,7 @@ pub(super) use crate::graphics::outdoors::{
     xr_rs_outdoors_free as free, xr_rs_outdoors_load as load, xr_rs_outdoors_loaded as loaded, xr_rs_outdoors_make_shaders as make_shaders,
     xr_rs_outdoors_new as new, xr_rs_outdoors_rain as rain, xr_rs_outdoors_rain_anew as rain_anew, xr_rs_outdoors_show_sky as show_sky,
     xr_rs_outdoors_storm_kind as storm_kind, xr_rs_outdoors_sun_kind as sun_kind, xr_rs_outdoors_unload as unload,
+    xr_rs_outdoors_want_bolt as want_bolt,
 };
 
 /// The pictures of a weather. Those without a name stay as they are.
@@ -53,6 +54,7 @@ mod rigs {
         fn storm_kind(o: *mut Outdoors, name: *const c_char);
         fn sun_kind(o: *mut Outdoors, name: *const c_char);
         fn unload(o: *mut Outdoors);
+        fn want_bolt(o: *mut Outdoors, name: *const c_char, wanted: &crate::thunderbolt::Wanted) -> bool;
         fn pictures(to: &mut SkyPictures, names: &[*const c_char; 3]);
     }
     pub unsafe fn load_pictures(to: &mut SkyPictures, names: &[&CStr; 3]) {

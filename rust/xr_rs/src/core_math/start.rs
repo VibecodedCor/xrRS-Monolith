@@ -9,7 +9,7 @@ use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::ffi::CString;
 
 /// The options of the command line. The number of one is its bit. Some have two names.
-const OPTIONS: [&[&str]; 56] = [
+const OPTIONS: [&[&str]; 58] = [
     &["auto_load_arch"],
     &["overlaypath"],
     &["nolog"],
@@ -50,7 +50,9 @@ const OPTIONS: [&[&str]; 56] = [
     &["load"],
     &["ignore_save_incompatibility"],
     &["sound_constant_speed"],
-    &["no_cpu_affinity"],
+    &["cpu_affinity"],
+    &["r4_texture_budget"],
+    &["r4_stream_sky"],
     &["volumetric1"],
     &["volumetric2"],
     &["volumetric4"],
@@ -201,7 +203,7 @@ mod tests {
     fn options_of_a_line() {
         let bit = |name: &str| 1u64 << OPTIONS.iter().position(|o| o.contains(&name)).unwrap();
         assert_eq!(options(b"\"game.exe\" -dbg  --dxgi-old -60hz x-r2 -nologs -DBGDEV"), bit("dbg") | bit("dxgi_old") | bit("60hz"));
-        assert_eq!((bit("auto_load_arch"), bit("no_cpu_affinity")), (1, 1 << 40));
+        assert_eq!((bit("auto_load_arch"), bit("cpu_affinity")), (1, 1 << 40));
     }
 
     #[test]

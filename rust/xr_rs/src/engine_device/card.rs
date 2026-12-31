@@ -7,7 +7,7 @@ pub(crate) use crate::graphics::{
     },
     game::{
         before_picture, begin as renderer_begins, delete_models, end as renderer_ends, export_particles, first_light, forget_work, has_direct3d, import_particles, open, parallel_render,
-        give_back, picture_named, bones_of, screenshot_now, sizes, read_textures, view_seen,
+        give_back, picture_named, bones_of, screenshot_now, sizes, read_textures, view_seen, wants_picture,
     },
     library::xr_rs_textures_drop_necessary as drop_necessary,
     upscaler::{
@@ -90,6 +90,7 @@ mod rigs {
         fn move_bones(bones: Bones);
         fn read_textures();
         fn view_seen() -> *const Frustum;
+        fn wants_picture() -> bool;
         fn sizes() -> *const Choice;
         fn picture_named(mode: u32, name: *const c_char);
     }

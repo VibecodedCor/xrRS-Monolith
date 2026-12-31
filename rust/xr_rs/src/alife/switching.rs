@@ -65,9 +65,17 @@ pub unsafe fn synchronize(life: *mut Life, face: Face, host: Host) -> Result<boo
     let position: Vec3 = object.position();
     let is_inside = |vertex| Ok(host.map(Need::IsInside, vertex, &position)? != 0);
     if host.number(Need::IsVertex, face, object.vertex())? == 0 {
-        return Ok(false);
-    }
-    if host.map(Need::IsPosition, 0, &position)? == 0 || is_inside(object.vertex())? {
+        host.number(Need::NoSuchVertex, face, object.vertex())?;
+        if host.map(Need::IsPosition, 0, &position)? == 0 {
+            return Ok(false);
+        }
+        let vertex = host.map(Need::VertexAt, 0, &position)?;
+        if host.number(Need::IsVertex, face, vertex)? == 0 || host.place_of(vertex).is_none() {
+            return Ok(false);
+        }
+        // It may belong to another place now, which is seen to below.
+        object.set_vertex(vertex);
+    } else if host.map(Need::IsPosition, 0, &position)? == 0 || is_inside(object.vertex())? {
         return Ok(true);
     }
     let vertex = host.map(Need::FindVertex, object.vertex(), &position)?;

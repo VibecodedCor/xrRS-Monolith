@@ -472,7 +472,9 @@ impl Player {
         let all = self.all();
         let gone = Object::new(deed.with());
         if all.looks_at == gone {
-            all.looks_at = None; // "use" goes to it until the next update
+            // "Use" would go to it until the next update.
+            all.looks_at = None;
+            all.update.set_prompt(None);
         }
         if let Some(vehicle) = gone.filter(|gone| all.vehicle.is_some() && gone.id() == all.update.holder()) {
             if let Some(ride) = Ride::of(vehicle) {

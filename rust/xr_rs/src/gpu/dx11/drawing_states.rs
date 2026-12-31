@@ -12,6 +12,7 @@ use super::context::{Functions, Object};
 use super::objects::{Any, BlendState, DepthStencilState, Device1, RasterizerState, SamplerState};
 use super::state::STAGES;
 use crate::graphics::states::{cull, fill, func, references, Blend, DepthStencil, Description, Rasterizer, Sampler, Setting, Table, SAMPLERS};
+use core::cell::Cell;
 use core::ptr::{null, null_mut};
 use core::slice;
 use core::sync::atomic::{AtomicPtr, Ordering::Relaxed};
@@ -122,9 +123,32 @@ struct Samplers {
 /// The objects of the samplers for now, by number. Only changed with the lock, but read without it.
 static SAMPLERS_NOW: [AtomicPtr<core::ffi::c_void>; MOST_SAMPLERS] = [const { AtomicPtr::new(null_mut()) }; MOST_SAMPLERS];
 
+/// The same with an anisotropy of 1, or null if nobody has asked for that yet
+static SAMPLERS_PLAIN: [AtomicPtr<core::ffi::c_void>; MOST_SAMPLERS] = [const { AtomicPtr::new(null_mut()) }; MOST_SAMPLERS];
+thread_local! {
+    static PLAIN: Cell<bool> = const { Cell::new(false) };
+}
+/// Whether this thread draws with an anisotropy of 1, whatever the thread that draws the picture has set
+pub fn plain_samplers(on: bool) {
+    PLAIN.set(on);
+}
+
 /// `u32::MAX`, and every number that is none: the shader does not say
 fn sampler_now(number: u32) -> Object {
     SAMPLERS_NOW.get(number as usize).map_or(null_mut(), |o| o.load(Relaxed))
+}
+fn plain_sampler(number: u32) -> Object {
+    match SAMPLERS_PLAIN.get(number as usize).map_or(null_mut(), |o| o.load(Relaxed)) {
+        o if o.is_null() => sampler_now(number),
+        o => o,
+    }
+}
+/// A sampler has this object now, for that anisotropy.
+fn set_now(number: usize, anisotropy: u32, object: Object) {
+    SAMPLERS_NOW[number].store(object, Relaxed);
+    if anisotropy == 1 {
+        SAMPLERS_PLAIN[number].store(object, Relaxed);
+    }
 }
 
 impl Samplers {
@@ -147,7 +171,7 @@ impl Samplers {
         if Sampler::anisotropic(d.filter) {
             self.anisotropic.push(number as u32);
         }
-        SAMPLERS_NOW[number].store(object, Relaxed);
+        set_now(number, d.max_anisotropy, object);
         number as u32
     }
     /// Another object for a sampler, with the anisotropy and bias of now
@@ -159,7 +183,7 @@ impl Samplers {
         d.tidy();
         let object = d.make(device);
         sampler.versions.push((d.max_anisotropy, object));
-        SAMPLERS_NOW[number as usize].store(object, Relaxed);
+        set_now(number as usize, d.max_anisotropy, object);
     }
     /// Called twice per frame. The objects of before are kept instead of made anew.
     unsafe fn set_anisotropy(&mut self, device: Device1, to: u32) {
@@ -171,7 +195,7 @@ impl Samplers {
         for i in 0..self.anisotropic.len() {
             let number = self.anisotropic[i];
             match self.all[number as usize].versions.iter().find(|v| v.0 == to) {
-                Some(v) => SAMPLERS_NOW[number as usize].store(v.1, Relaxed),
+                Some(v) => set_now(number as usize, to, v.1),
                 None => self.add_version(device, number),
             }
         }
@@ -183,13 +207,15 @@ impl Samplers {
         self.mip_bias = to;
         for number in 0..self.all.len() {
             let before = core::mem::take(&mut self.all[number].versions);
+            SAMPLERS_PLAIN[number].store(null_mut(), Relaxed);
             self.add_version(device, number as u32);
             before.iter().for_each(|v| release(v.1));
         }
     }
     unsafe fn clear(&mut self) {
-        for (sampler, now) in self.all.iter().zip(&SAMPLERS_NOW) {
+        for ((sampler, now), plain) in self.all.iter().zip(&SAMPLERS_NOW).zip(&SAMPLERS_PLAIN) {
             now.store(null_mut(), Relaxed);
+            plain.store(null_mut(), Relaxed);
             sampler.versions.iter().for_each(|v| release(v.1));
         }
         self.all.clear();
@@ -305,6 +331,10 @@ impl Now {
     pub fn has_changed(&self) -> bool {
         self.todo != 0
     }
+    /// Direct3D knows none of it: a new list of commands
+    pub fn nothing_is_set(&mut self) {
+        self.todo |= SIDES | DEPTH | BLEND;
+    }
     fn new(msaa: bool) -> Self {
         Self {
             todo: SIDES | DEPTH | BLEND,
@@ -414,7 +444,7 @@ unsafe fn object<D>(state: *const State<D>) -> Object {
 /// The samplers of a shader, where they are not bound already
 unsafe fn set_samplers(s: &ShaderStates, bound: &mut Bound, context: Object) {
     let d3d = &**context.cast::<*const Functions>();
-    let todo = bound.all_stages(s.samplers.each_ref().map(|list| &**list), sampler_now);
+    let todo = bound.all_stages(s.samplers.each_ref().map(|list| &**list), if PLAIN.get() { plain_sampler } else { sampler_now });
     let set = [d3d.VSSetSamplers, d3d.PSSetSamplers, d3d.GSSetSamplers, d3d.HSSetSamplers, d3d.DSSetSamplers, d3d.CSSetSamplers];
     for (i, set) in set.into_iter().enumerate() {
         if todo & 1 << i != 0 {

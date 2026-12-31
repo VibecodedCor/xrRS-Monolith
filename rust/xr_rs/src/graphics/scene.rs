@@ -10,6 +10,7 @@
 
 pub mod draw;
 pub(in crate::graphics) mod for_lamps;
+pub(in crate::graphics) mod shares;
 pub mod stats;
 
 use self::stats::{count, count_most, Count};
@@ -112,6 +113,8 @@ pub struct Finder {
     pub(crate) update_sector: unsafe extern "C-unwind" fn(SpatialPtr),
     /// Whether it, or something it holds, has a tag on the layer
     pub(crate) on_layer: unsafe extern "C-unwind" fn(SpatialPtr, layer: u32) -> bool,
+    /// It is drawn however far away it is.
+    pub(crate) always: unsafe extern "C-unwind" fn(SpatialPtr) -> bool,
     /// Brings the light on two of the things up to date.
     pub(crate) track: unsafe extern "C-unwind" fn(*const SpatialPtr, count: u32),
     /// Has a thing add what it shows. False: there is nothing to show.
@@ -120,7 +123,7 @@ pub struct Finder {
     /// `CObject::MakeMeCrow`
     pub(crate) crow: unsafe extern "C-unwind" fn(object: *mut c_void),
 }
-const _: () = assert!(size_of::<Spatial>() == 72 && size_of::<Holder>() == 40 && size_of::<Finder>() == 104);
+const _: () = assert!(size_of::<Spatial>() == 72 && size_of::<Holder>() == 40 && size_of::<Finder>() == 112);
 
 /// `CDSGraphManager`. The game sets the first members with the functions of `IDSGraphManager`.
 #[repr(C)]
@@ -207,6 +210,8 @@ struct LevelPart {
     frame: LevelFrame,
     /// Whether a queue is, so far as it is not empty
     sorted: [bool; QUEUES],
+    /// What other threads have drawn of the first two queues, for the next time that these are drawn
+    drawn: Option<shares::Drawn>,
 }
 /// Everything else
 #[derive(Default)]
@@ -452,7 +457,7 @@ impl Scene {
                 continue;
             }
             let at = thing.add(f.spatial_at as usize).cast::<Spatial>();
-            if Self::is_beyond(s, &now, &(*at).sphere, normal) {
+            if Self::is_beyond(s, &now, &(*at).sphere, normal) && !(f.always)(thing) {
                 continue;
             }
             let (kind, sector) = ((*at).kind, (*at).sector);
@@ -509,7 +514,7 @@ impl Scene {
             if (*at).kind & RENDERABLE == 0 {
                 (f.update_sector)(h.spatial);
             }
-            if Self::is_beyond(s, now, &(*at).sphere, true) || (*at).sector.is_null() {
+            if Self::is_beyond(s, now, &(*at).sphere, true) && !(f.always)(h.spatial) || (*at).sector.is_null() {
                 continue;
             }
             let sector = (*at).sector.add(f.sector_number_at as usize).cast::<u32>().read_unaligned();
@@ -700,6 +705,7 @@ impl Scene {
     pub(super) unsafe fn clear_level(s: *mut Scene) {
         let level = &mut (*(*s).own).level;
         level.frame.clear();
+        level.drawn = None;
     }
     pub(super) unsafe fn clear_things(s: *mut Scene) {
         let things = &mut (*(*s).own).things;

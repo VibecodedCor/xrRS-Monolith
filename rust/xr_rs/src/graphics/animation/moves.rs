@@ -67,6 +67,10 @@ impl Moves {
         // SAFETY: the motion is there as long as this.
         self.motion(id, bone).map(|m| unsafe { (*m).length() })
     }
+    /// `ListCycles`: the names of all cycles, those of the last file first
+    pub(crate) fn cycles(&self) -> impl Iterator<Item = &'static CStr> + '_ {
+        self.sets.iter().rev().flat_map(|set| set.names(Kind::Cycle as usize).iter().map(|&(name, _)| name))
+    }
     /// The bones of a part of the body, as numbers. `None` if the model does not have it.
     pub(super) fn part(&self, part: u16) -> Option<&[u32]> {
         self.sets.first()?.part(part)

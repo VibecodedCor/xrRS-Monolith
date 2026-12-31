@@ -135,6 +135,7 @@ pub mod states;
 pub mod target;
 pub mod targets;
 pub mod texture;
+pub mod texture_budget;
 pub mod texture_files;
 pub mod texture_upkeep;
 pub mod textures;

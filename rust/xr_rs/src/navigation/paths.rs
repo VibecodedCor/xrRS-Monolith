@@ -159,6 +159,56 @@ impl Here<'_> {
         self.correct(point, more);
         true
     }
+
+    /// `resolve_offmesh`: a point beside the cells, such as one to look or fly to, has a place of the game graph but no cell. It gets
+    /// the nearest cell of that place. `cells`: those of each place, found when the first point asks
+    fn resolve_beside(&self, point: &mut Point, more: &More, cells: &mut Option<Cells>) -> bool {
+        let place = u32::from(more.crossing);
+        if point.cell != NOWHERE || self.map.level_of(place) != Some(self.id) {
+            return false;
+        }
+        let nearest = cells
+            .get_or_insert_with(|| Cells::of(self.table, self.level.vertex_count()))
+            .at(more.crossing)
+            .map(|cell| (self.level.distance(cell, point.position), cell))
+            .reduce(|best, next| if next.0 < best.0 { next } else { best });
+        let Some((_, cell)) = nearest else { return false };
+        point.cell = cell;
+        true
+    }
+}
+
+/// The cells of a level by the place that they belong to
+struct Cells(Vec<(u16, u32)>);
+
+impl Cells {
+    /// None if the level and its table were not built together: the numbers of the cells mean something else then.
+    fn of(table: &[CrossCell], count: u32) -> Self {
+        let mut all = vec![];
+        if table.len() == count as usize {
+            all.extend(table.iter().zip(0..).map(|(cell, number)| ({ cell.vertex_id }, number)));
+            all.sort_unstable();
+        }
+        Cells(all)
+    }
+
+    fn at(&self, place: u16) -> impl Iterator<Item = u32> + '_ {
+        let from = self.0.partition_point(|&(of, _)| of < place);
+        self.0[from..].iter().take_while(move |(of, _)| *of == place).map(|&(_, cell)| cell)
+    }
+}
+
+#[cfg(test)]
+mod cell_tests {
+    use super::*;
+
+    #[test]
+    fn a_place_has_its_cells_in_order() {
+        let table: Vec<CrossCell> = [3, 1, 3, 2].map(|vertex_id| CrossCell { vertex_id, distance: 0.0 }).into();
+        let cells = Cells::of(&table, 4);
+        assert_eq!([0, 1, 2, 3].map(|place| cells.at(place).collect::<Vec<_>>()), [vec![], vec![1], vec![3], vec![0, 2]]);
+        assert_eq!(Cells::of(&table, 5).at(3).count(), 0);
+    }
 }
 
 fn log(text: &str) {
@@ -557,9 +607,10 @@ impl Paths {
     /// The level is there: finds the cells of the points on it that are rough.
     pub fn resolve(&mut self, here: &Here) {
         let mut count = 0;
+        let mut cells = None;
         for way in self.all.values_mut().map(|e| &mut *e.way) {
             for ((point, more), name) in way.points.iter_mut().zip(&mut way.more).zip(&way._names) {
-                count += here.resolve(point, more, name) as u32;
+                count += (here.resolve(point, more, name) || here.resolve_beside(point, more, &mut cells)) as u32;
             }
         }
         if count != 0 {

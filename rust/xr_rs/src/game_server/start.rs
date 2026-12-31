@@ -153,6 +153,8 @@ impl Server {
         simulator::begin();
         crate::persistent::xr_rs_loading_shows(core::ptr::null());
         engine_device::hide(60, true, true);
+        // Who is near comes to the level now, as when a level loads: the scheduler never runs while the clock of the game stands still.
+        world::xr_rs_world_update_level((*data()).hidden_left > 0);
         loading_screen::end();
     }
 }

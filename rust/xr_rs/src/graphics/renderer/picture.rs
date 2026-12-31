@@ -2,7 +2,7 @@
 
 use super::pass::{self, To};
 use super::view::{self};
-use super::{act, grass, marks, rays, NO_MATRIX, card, finds, is, kept, lights, made, maps, numbers, options, parts, target, things, Act as GameAct, Ask, Mine};
+use super::{act, grass, marks, rays, NO_MATRIX, card, finds, is, kept, lights, made, maps, numbers, options, parts, recording, target, things, Act as GameAct, Ask, Mine};
 use super::models::PICTURE;
 use crate::graphics::backend::{State, Transform};
 use crate::graphics::frame::picture::{
@@ -17,6 +17,7 @@ use crate::graphics::picture_list::{xr_rs_pictures_begin, xr_rs_pictures_collect
 use crate::graphics::scene::draw::Step;
 use crate::graphics::scene::xr_rs_scene_begin;
 use crate::graphics::settings::{flags::*, *};
+use crate::graphics::texture_budget as budget;
 use crate::gpu::dx11::drawing_states::xr_rs_states_anisotropy;
 use crate::math::{Matrix, Vec3};
 use crate::reactions::shown::xr_rs_shown_wait;
@@ -103,8 +104,12 @@ extern "C-unwind" fn does(what: Act) {
                 card().transform(Transform::World, &Matrix::IDENTITY);
             }
             Act::Solid => {
+                // Both are solid, so it makes no difference which come first.
+                let is_beside = recording::level_beside(scene, || things::draw_things(scene, false));
                 things::draw_level(scene, false, false);
-                things::draw_things(scene, false);
+                if !is_beside {
+                    things::draw_things(scene, false);
+                }
             }
             Act::IceWater => draw(if sss.ice { Step::Ice } else { Step::Water }),
             Act::Grass => grass::draw(99999.0),
@@ -166,7 +171,12 @@ unsafe fn settings() -> Picture {
         menu: is(Ask::Menu).into(),
         scene: is(Ask::Scene).into(),
         frame: *p.frame,
-        forget_textures: ps_r__tex_evict_interval.get() as u32,
+        forget_textures: {
+            // More often when there is little memory left
+            const OFTEN: u32 = 60;
+            let is_due = (*p.frame).is_multiple_of(OFTEN) && ps_r__tex_evict_enabled.get() != 0;
+            if is_due && budget::is_on() && budget::is_in_a_hurry() { OFTEN } else { ps_r__tex_evict_interval.get() as u32 }
+        },
         target_size: *p.target_size,
         real_size: *p.real_size,
         sun: (sun.is_some() && on(R2FLAG_SUN) && !o.sunstatic && !is(Ask::NoSun)).into(),

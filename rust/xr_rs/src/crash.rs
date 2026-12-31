@@ -878,7 +878,7 @@ unsafe extern "C-unwind" fn no_memory(size: usize) -> i32 {
     if crate::game_commands::is_ready() {
         crate::game_commands::tell_memory(true);
     } else {
-        say::say(format!("* [x-ray]: process heap[{} K]", memory::in_use(true) / 1024));
+        say::say(format!("* [x-ray]: process heap[{}]", memory::in_use_text(true)));
         crate::engine_core::texts::say_economy();
     }
     fatal(format!("Out of memory. Memory request: {} K", size / 1024))

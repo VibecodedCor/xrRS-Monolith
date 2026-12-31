@@ -9,7 +9,9 @@ use crate::math::color::rgba;
 use crate::math::scalar::{i_floor, is_zero};
 use crate::math::{Matrix, Vec3, Vec4, EPS_L, PI_DIV_4, PI_DIV_8};
 use crate::sky_dome;
+use crate::core_math::start::is_given;
 use core::ffi::CStr;
+use std::sync::Arc;
 
 /// `SkyPictures`: what the sky of one weather looks like. Each can be missing.
 #[repr(C)]
@@ -19,10 +21,41 @@ pub struct SkyPictures {
     /// Small, for things that reflect it
     pub(crate) reflected: Option<TextureRef>,
     pub(crate) clouds: Option<TextureRef>,
+    /// With `-r4_stream_sky`: the name of the sky, which is only loaded while this weather is on
+    streamed: Option<Arc<CStr>>,
 }
 impl SkyPictures {
+    /// Whether the sky is only loaded when it is seen. Small ones for reflections stay loaded.
+    fn may_wait(sky: &CStr) -> bool {
+        is_given("r4_stream_sky") && sky.to_bytes().starts_with(b"sky\\") && !sky.to_bytes().contains(&b'#')
+    }
+    /// Loads the sky now, for a weather that is stopped.
+    pub(crate) fn load_sky(&mut self) {
+        if let Some(name) = self.streamed.take() {
+            self.sky = TextureRef::make(&name, false);
+        }
+    }
+    /// As it is on now. `before`: the pictures of the frame before, which may have the same sky
+    fn on(&self, before: [&SkyPictures; 2]) -> SkyPictures {
+        let mut on = self.clone();
+        if let Some(name) = &self.streamed {
+            let same = before.into_iter().find(|b| b.streamed.as_ref() == Some(name)).and_then(|b| b.sky.clone());
+            // SAFETY: it is counted here.
+            let is_there = |sky: &TextureRef| unsafe { (*sky.address()).loaded() };
+            on.sky = same.filter(is_there).or_else(|| TextureRef::make_now(name));
+        }
+        on
+    }
     /// Those without a name stay as they are.
-    pub fn load(&mut self, [sky, reflected, clouds]: [&CStr; 3]) {
+    pub fn load(&mut self, [mut sky, reflected, clouds]: [&CStr; 3]) {
+        if !sky.is_empty() {
+            self.streamed = None;
+        }
+        if Self::may_wait(sky) {
+            self.streamed = Some(sky.into());
+            self.sky = None;
+            sky = c"";
+        }
         // The pass that puts the picture together copies the reflected one and never shows it, so it is not to be unloaded.
         for (name, to, stays) in [(sky, &mut self.sky, false), (reflected, &mut self.reflected, true), (clouds, &mut self.clouds, false)] {
             if !name.is_empty() {
@@ -37,6 +70,15 @@ impl SkyPictures {
 pub struct SkyMix {
     pub(crate) from: SkyPictures,
     pub(crate) to: SkyPictures,
+}
+impl SkyMix {
+    /// Goes on to these two weathers. Both skies are found before the ones of before go: often the second becomes the first.
+    pub(crate) fn change(&mut self, from: &SkyPictures, to: &SkyPictures) {
+        let before = [&self.from, &self.to];
+        let from = from.on(before);
+        let to = to.on([before[0], if to.streamed.is_some() && to.streamed == from.streamed { &from } else { before[1] }]);
+        *self = SkyMix { from, to };
+    }
 }
 
 /// `v_skybox`

@@ -1,6 +1,6 @@
 # What was repaired on the way, and what was kept
 
-Notes from the translation. File names under `src/` are those of the C++ that upstream 2026.12.21 has; it is in the history of this
+Notes from the translation. File names under `src/` are those of the C++ that upstream has; it is in the history of this
 repository. Hashes of commits in some lines belong to the private repository in which the work was done.
 
 ## Repaired
@@ -95,6 +95,9 @@ repository. Hashes of commits in some lines belong to the private repository in 
 - 2026-12-30, the thread that works out the bones and the game's task beside it. Starting or stopping a motion could change the list of motions while the bones went through it; both hold the model now. The end of a dog's or bloodsucker's own motion made it think or jump from the thread of the bones; it does so with its next frame (`src/xrGame/ai/monsters/mutant.cpp`). When a motion that a script had ordered ended, scripts were even called from that thread, beside those of the game's task; they hear of it with the next frame (`src/xrGame/script_entity.cpp`). A script's order, its sound or its particles could be freed while the bones still moved them along (`rust/xr_rs/src/scripts/ordered.rs`). The names of items within reach were drawn from a list that the game's task changes, when the PDA was open (`src/xrGame/Actor_Feel.cpp`).
 - 2026-12-31, `src/xrGame/PHMovementControl.cpp`, `CharacterPhysicsSupport.cpp` (now `rust/xr_rs/src/physics/walker.rs`, `src/ragdoll/support.rs`): the game crashed if somebody was run over by something whose user was gone from the level by then; whoever was hit counts as the one to blame now. Bones that a shot had fixed were let go in the new model if a body had changed its looks since, whose bones may be others.
 - 2026-12-31, `src/xrGame/GamePersistent.cpp` (now `rust/xr_rs/src/game_orders.rs`): with `-demomode` the frame of the game around the level ran twice, and a line of the list with too few parts was read as whatever lay in memory. Now it runs once, and such a line is left out.
+- 2026-12-31, `rust/xr_rs/src/scripts/models.rs`, `items/hand_item.rs`: a mistake of the translation, in the first public release: a script that asked for a bone of what is in the hands got its motions, and the game crashed. The smoke of a gun that got too hot did that.
+- 2026-12-31, `rust/xr_rs/src/interface/upgrade_page.rs`: another mistake of the translation, in the engine's own window for upgrades. A script that opened it with nothing chosen crashed the game. It opens empty now.
+- 2026-12-31, `rust/xr_rs/src/engine_settings.rs`: without a line `renderer` in `user.ltx` the engine started with the settings of a renderer that is gone. A shader then did not compile, and the game could freeze on the way to another level.
 
 ## Known quirks, kept on purpose
 

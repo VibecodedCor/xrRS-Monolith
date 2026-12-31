@@ -74,6 +74,11 @@ unsafe fn given<'a>(object: Item) -> Told<Entity<'a>> {
 
 /// The server takes the object as if a player had sent it. The one that was there goes, and another comes back.
 unsafe fn take(object: *mut Object) -> *mut Object {
+    // A new one is known already if whoever has it is offline or not there. Another would leave a pointer to the deleted one behind.
+    let it = Entity::new(object.cast());
+    if let Some(known) = (*crate::alife::game::life()).entity(it.id()).filter(|known| known.address() == it.address()) {
+        return known.address().cast();
+    }
     xr_rs_server_take(object.cast()).cast()
 }
 

@@ -14,6 +14,7 @@ use crate::shader_bus_ffi::{self as bus, xr_rs_sb_forget};
 use crate::{level_space, spatial};
 use core::ptr::{null, null_mut};
 use std::collections::BTreeMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// It belongs to nobody yet, and is not in the tree of the level.
 pub unsafe fn new(name: Text, model: Text) -> T {
@@ -53,6 +54,35 @@ pub unsafe fn new(name: Text, model: Text) -> T {
     (*t).solid = shape::new(t);
     (*host::tree(t)).shows(t.cast(), (&raw const (*t).solid).cast());
     t
+}
+
+/// Those that are to be deleted before the next picture
+static GOING: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+fn going() -> MutexGuard<'static, Vec<usize>> {
+    GOING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `DestroyDeferred`: nobody finds it any more, but the picture that is being drawn may still have its model. Whoever it hung on has let
+/// go of it.
+pub unsafe fn delete_later(t: T) {
+    host::tree_out(t);
+    ((*t).parent, (*t).parent_object, (*t).whole.seen.on_level) = (null_mut(), null_mut(), false);
+    let mut going = going();
+    if !going.contains(&(t as usize)) {
+        going.push(t as usize);
+    }
+}
+
+/// `DestroyPending`: while nothing is drawn. What goes with one of them may let others go.
+pub(crate) unsafe fn delete_going() {
+    loop {
+        let all = core::mem::take(&mut *going());
+        if all.is_empty() {
+            return;
+        }
+        all.into_iter().for_each(|t| delete(t as T));
+    }
 }
 
 /// It leaves the world, and then all things that hang on it.

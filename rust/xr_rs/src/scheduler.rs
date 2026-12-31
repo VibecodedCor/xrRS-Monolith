@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Release, Ordering::SeqCst};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
-use crate::math::scalar::{clamp, i_ceil, i_floor};
+use crate::math::scalar::{clamp, i_floor};
 
 /// How much the time for scheduled objects changes per frame, in milliseconds.
 const REACTION: f32 = 0.1;
@@ -454,7 +454,8 @@ impl Scheduler {
 
     /// `UpdateDeferred`
     pub fn update_scheduled(&self, host: &mut impl Host, frame: &Frame, budget: &mut Budget) -> Report {
-        let limit = (frame.frequency.wrapping_mul(i_ceil(budget.current) as i64 as u64) / 1000).wrapping_add(frame.start);
+        // Parts of a millisecond count, too.
+        let limit = frame.start.wrapping_add((frame.frequency as f64 * f64::from(budget.current) / 1000.0 + 0.5) as u64);
         let _part = self.part(Some(&self.in_step));
         self.step(host, frame, limit, &mut budget.target)
     }
@@ -471,14 +472,17 @@ impl Scheduler {
         // so another thread may change the list between two looks at it.
         let count = lock(&self.items).len();
         let due = |t: &Item| t.next < frame.time;
+        let mut has_looked = false;
         loop {
             // Only the clock is asked with the list locked. It asks nothing back.
             let mut items = lock(&self.items);
             let Some(top) = items.first().copied().filter(due) else { break };
-            if round.batch.len() >= frame.batch as usize || host.clock(self) > limit {
+            // It looks at one at least, or the others would never have their turn when there is no time.
+            if round.batch.len() >= frame.batch as usize || has_looked && host.clock(self) >= limit {
                 break;
             }
             pop_heap(&mut items);
+            has_looked = true;
             drop(items);
             if top.object == 0 {
                 continue;
@@ -491,13 +495,20 @@ impl Scheduler {
             }
         }
 
+        let mut is_late = false;
         for i in 0..round.batch.len() {
             if self.terminating.load(SeqCst) {
                 break;
             }
-            if i % 8 == 0 && host.clock(self) > limit {
-                *target += REACTION * 3.0;
-                break;
+            // One has its turn, though to choose has taken all of the time.
+            if host.clock(self) >= limit {
+                if !is_late {
+                    *target += REACTION * 3.0;
+                    is_late = true;
+                }
+                if round.done > 0 {
+                    break;
+                }
             }
             let t = round.batch[i];
             self.current.store(t.object, Release);
@@ -822,11 +833,31 @@ mod tests {
         (1..=9).for_each(|object| s.register(object, false));
         s.carry_out_requests(0);
         let mut budget = BUDGET;
-        // 9 questions while collecting, the 10th before the first update, the 11th before the ninth.
+        // 8 questions while collecting, the 9th before the first update, the 10th before the second.
         let report = s.update_scheduled(&mut game, &FRAME, &mut budget);
-        assert_eq!((report.limit, report.batch, report.done), (10, 9, 8));
+        assert_eq!((report.limit, report.batch, report.done), (10, 9, 1));
         assert_eq!(lock(&s.items).len(), 9);
         assert!(budget.target > 10.0);
+    }
+
+    #[test]
+    fn one_has_its_turn_without_any_time() {
+        let (s, mut game) = (Scheduler::default(), Game { cost: 100, ..Game::default() });
+        (1..=3).for_each(|object| s.register(object, false));
+        s.carry_out_requests(0);
+        let mut budget = BUDGET;
+        for turn in 1..=3 {
+            let report = s.update_scheduled(&mut game, &FRAME, &mut budget);
+            assert_eq!((report.batch, report.done, game.updated.len()), (1, 1, turn));
+        }
+        assert!((budget.target - 10.6).abs() < 1e-4, "{}", budget.target);
+    }
+
+    #[test]
+    fn parts_of_a_millisecond_count() {
+        let mut budget = Budget { current: 3.25, target: 10.0 };
+        let frame = Frame { frequency: 1_000_000, start: 5, ..FRAME };
+        assert_eq!(Scheduler::default().update_scheduled(&mut Game::default(), &frame, &mut budget).limit, 3255);
     }
 
     #[test]

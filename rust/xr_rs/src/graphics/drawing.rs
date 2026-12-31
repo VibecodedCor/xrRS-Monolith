@@ -20,9 +20,9 @@ use crate::math::matrix::WideRows;
 use crate::math::scalar::clamp;
 use crate::math::{Matrix, Vec3};
 use core::arch::x86_64::*;
-use core::cell::Cell;
 use core::ffi::c_void;
 use core::ptr::null_mut;
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 /// `FSlideWindowItem`
 #[repr(C)]
@@ -125,13 +125,13 @@ impl Levels {
         (&*self.windows.add(i as usize), i)
     }
     /// `last`: the one from before, which a detail below 0 asks for
-    pub(super) unsafe fn pick_or(&self, detail: f32, limit: bool, last: &Cell<u32>) -> &Level {
+    pub(super) unsafe fn pick_or(&self, detail: f32, limit: bool, last: &AtomicU32) -> &Level {
         if detail >= 0.0 {
             let (level, i) = self.pick(if limit { clamp(detail, 0.0, 1.0) } else { detail });
-            last.set(i);
+            last.store(i, Relaxed);
             level
         } else {
-            &*self.windows.add(last.get() as usize)
+            &*self.windows.add(last.load(Relaxed) as usize)
         }
     }
 }

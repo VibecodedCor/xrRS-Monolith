@@ -196,8 +196,8 @@ impl Ini {
         self.get().section_any_case(name).unwrap_or_else(|| no_section(name))
     }
 
-    /// What goes wrong is told to the log.
-    fn save(&self) {
+    /// Whether there is such a file now. What goes wrong is told to the log.
+    fn save(&self) -> bool {
         if self.name().is_empty() {
             crash::failed("m_file_name&&m_file_name[0]", "assertion failed", &[]);
         }
@@ -206,9 +206,9 @@ impl Ini {
         });
         Config::forget(self.name());
         #[cfg(windows)]
-        files::write_whole(self.name(), true, &text);
+        return files::write_whole(self.name(), true, &text);
         #[cfg(not(windows))]
-        let _ = text;
+        !text.is_empty()
     }
 
     fn write(&mut self, section: &[u8], line: &[u8], value: &[u8]) {
@@ -295,8 +295,7 @@ pub(crate) unsafe fn ini_save_as(me: &mut Ini, name: C) -> bool {
     if !name.is_empty() {
         me.set_name(name);
     }
-    me.save();
-    true
+    me.save()
 }
 
 pub(crate) unsafe fn ini_destroy(ini: *mut Ini) {

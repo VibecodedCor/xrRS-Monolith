@@ -11,6 +11,8 @@
 //!
 //! X-Ray Engine source code by GSC Game World, for non-commercial use only.
 
+pub(super) mod recorder;
+
 use super::constant_table::{Name, Table};
 use super::constants::{Constant, Constants, Transforms};
 use super::drawing::{Drawing, DrawingNow, TreeConstants};
@@ -116,13 +118,14 @@ struct Counts {
     transforms: u32,
     targets: u32,
     depths: u32,
-    /// `R_statistics`: those who draw count here
-    of_kinds: [Sum; 12],
+    /// `R_statistics`: those who draw count here, for the picture and for the maps of shadows
+    of_kinds: [[Sum; 12]; 2],
 }
 /// Places in there: buildings, trees, their pictures from far away, and things with bones, with those behind it by the way they move
 const LEVEL_SUM: usize = 0;
 const TREE_SUM: usize = 1;
 const FAR_TREE_SUM: usize = 2;
+const GRASS_SUM: usize = 3;
 const THING_SUM: usize = 5;
 
 impl Counts {
@@ -136,21 +139,27 @@ impl Counts {
                 format!("DIP/DP:      {}", self.draws as i32),
             ],
             3 => vec![format!("xforms:      {}", self.transforms as i32)],
-            4 => [
-                ("static:        ", 0),
-                ("flora:         ", 1),
-                ("  flora_lods:  ", 2),
-                ("dynamic:       ", 5),
-                ("  dynamic_sw:  ", 6),
+            4 => ["Geometry                Scene     Shadow maps           Total".into(), "Verts/1024 and draw calls".into()]
+            .into_iter()
+            .chain([
+                ("static:", 0),
+                ("flora:", 1),
+                ("  flora_lods:", 2),
+                ("dynamic:", 5),
+                ("  dynamic_sw:", 6),
                 ("  dynamic_inst:", 7),
-                ("  dynamic_1B:  ", 8),
-                ("  dynamic_2B:  ", 9),
-                ("  dynamic_3B:  ", 10),
-                ("  dynamic_4B:  ", 11),
-                ("details:       ", 3),
+                ("  dynamic_1B:", 8),
+                ("  dynamic_2B:", 9),
+                ("  dynamic_3B:", 10),
+                ("  dynamic_4B:", 11),
+                ("details:", 3),
             ]
-            .map(|(name, kind)| format!("{name}{:3.1}/{}", self.of_kinds[kind].vertices as f32 / 1024.0, self.of_kinds[kind].draws as i32))
-            .into(),
+            .map(|(name, kind)| {
+                let [scene, shadows] = [0, 1].map(|of| (self.of_kinds[of][kind].vertices, self.of_kinds[of][kind].draws));
+                let show = |(vertices, draws): (u32, u32)| format!("{:8.1}/{draws:5}", vertices as f32 / 1024.0);
+                format!("{name:15}{}  {}  {}", show(scene), show(shadows), show((scene.0.wrapping_add(shadows.0), scene.1.wrapping_add(shadows.1))))
+            }))
+            .collect(),
             _ => Vec::new(),
         }
     }
@@ -289,9 +298,11 @@ pub struct Renderer(*mut Backend);
 /// or null where that means none.
 #[allow(clippy::missing_safety_doc)]
 impl Renderer {
-    /// The one of the game
+    /// The one of the game, or on a thread that [records](recorder) its own
+    #[inline]
     pub fn game() -> Self {
-        Self((&raw const xr_rs_backend).cast_mut().cast())
+        let own = recorder::backend_now();
+        Self(if own.is_null() { (&raw const xr_rs_backend).cast_mut().cast() } else { own })
     }
     unsafe fn host<'a>(self) -> &'a Host {
         &*(*self.0).host
@@ -410,7 +421,9 @@ impl Renderer {
             for c in (*table).constants().iter().map(|c| c.cast::<u8>()) {
                 _mm_prefetch::<_MM_HINT_T0>(c.wrapping_add(at::HANDLER).cast());
             }
-            binding::buffers(self.binding(), &raw mut (*b).constants.0, card.context, (*table).buffers(), self.host().delete_buffer);
+            let own = self.own_buffers_of(table);
+            let all = own.as_deref().unwrap_or_else(|| (*table).buffers());
+            binding::buffers(self.binding(), &raw mut (*b).constants.0, card.context, all, self.host().delete_buffer);
             (self.host().tell)(table);
         };
     }
@@ -545,7 +558,7 @@ impl Renderer {
 
     pub(super) unsafe fn drawing(self, now: &DrawingNow) -> Drawing {
         let b = self.0;
-        let sums = &raw mut (*b).counts.of_kinds;
+        let sums = &raw mut (*b).counts.of_kinds[now.shadows as usize];
         Drawing {
             card: self.card(),
             b: self.binding(),
@@ -560,7 +573,7 @@ impl Renderer {
             can_tessellate: (*self.screen()).can_tessellate(),
         }
     }
-    pub(super) unsafe fn skins(self, motion: bool, in_picture: bool, v: &Visual) -> Skins {
+    pub(super) unsafe fn skins(self, motion: bool, in_picture: bool, shadows: bool, v: &Visual) -> Skins {
         static FULL_BEFORE: QuickName = QuickName::new(c"m_wvp_prev");
         static BONES: QuickName = QuickName::new(c"sbones_array");
         static BONES_BEFORE: QuickName = QuickName::new(c"sbones_array_prev");
@@ -569,7 +582,7 @@ impl Renderer {
         if v.skinning == 0 {
             (*b).counts.transforms += 1; // by one bone alone
         }
-        let sums = &raw mut (*b).counts.of_kinds;
+        let sums = &raw mut (*b).counts.of_kinds[shadows as usize];
         Skins {
             transforms: &raw mut (*b).transforms,
             stream: self.stream(1),
@@ -584,8 +597,14 @@ impl Renderer {
     pub(super) unsafe fn trees_share(self, frame: u32) -> [Constant; 3] {
         (*self.0).tree.shares(frame)
     }
-    pub(super) unsafe fn count_far_trees(self, vertices: u32) {
-        let sum = &mut (*self.0).counts.of_kinds[FAR_TREE_SUM];
+    pub(super) unsafe fn count_far_trees(self, vertices: u32, shadows: bool) {
+        self.count(FAR_TREE_SUM, vertices, shadows);
+    }
+    pub(super) unsafe fn count_grass(self, vertices: u32, shadows: bool) {
+        self.count(GRASS_SUM, vertices, shadows);
+    }
+    unsafe fn count(self, kind: usize, vertices: u32, shadows: bool) {
+        let sum = &mut (*self.0).counts.of_kinds[shadows as usize][kind];
         sum.vertices += vertices;
         sum.draws += 1;
     }
@@ -904,6 +923,7 @@ impl Renderer {
     }
     /// Their addresses are kept for [`buffer_now`](Self::buffer_now).
     pub(super) unsafe fn free_buffers(self) {
+        recorder::forget_all();
         let b = &mut *self.0;
         (b.vertices.before, b.indices.before, b.quads_before) = (b.vertices.now.buffer, b.indices.now.buffer, b.quads);
         for (kind, buffer) in self.buffers() {
@@ -1079,16 +1099,16 @@ mod tests {
     fn lines_of_statistics() {
         let mut c: Counts = unsafe { core::mem::zeroed() };
         assert_eq!(c.lines(1)[0], "VERT:        0/0");
-        (c.vertices, c.draws, c.of_kinds[7]) = (7, 2, Sum { vertices: 1536, draws: 3 });
+        (c.vertices, c.draws, c.of_kinds[0][7], c.of_kinds[1][7]) = (7, 2, Sum { vertices: 1536, draws: 3 }, Sum { vertices: 512, draws: 1 });
         assert_eq!(c.lines(1)[0], "VERT:        7/3");
-        assert_eq!(c.lines(4)[5], "  dynamic_inst:1.5/3");
-        assert_eq!((c.lines(2).len(), c.lines(4).len()), (0, 11));
+        assert_eq!(c.lines(4)[7], "  dynamic_inst:     1.5/    3       0.5/    1       2.0/    4");
+        assert_eq!((c.lines(2).len(), c.lines(4).len()), (0, 13));
     }
 
     #[test]
     fn places() {
         assert_eq!([size_of::<Filled>(), size_of::<Transforms>(), size_of::<LightConstants>(), size_of::<ObjectLanes>()], [32, 944, 56, 280]);
-        assert_eq!([size_of::<Constants>(), size_of::<Lit>(), size_of::<Counts>(), size_of::<Drawn>()], [672, 36, 128, 56]);
-        assert_eq!([size_of::<Host>(), size_of::<Backend>(), offset_of!(Backend, host)], [64, 8752, 8744]);
+        assert_eq!([size_of::<Constants>(), size_of::<Lit>(), size_of::<Counts>(), size_of::<Drawn>()], [672, 36, 224, 56]);
+        assert_eq!([size_of::<Host>(), size_of::<Backend>(), offset_of!(Backend, host)], [64, 8848, 8840]);
     }
 }

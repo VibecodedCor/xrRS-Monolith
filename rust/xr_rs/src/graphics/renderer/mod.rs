@@ -19,6 +19,7 @@ mod models;
 mod pass;
 mod picture;
 mod rays;
+pub(in crate::graphics) mod recording;
 mod screen_things;
 mod things;
 mod view;

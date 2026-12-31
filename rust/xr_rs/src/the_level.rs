@@ -24,6 +24,7 @@ use crate::ltx;
 use crate::navigation::zones_ffi::{xr_rs_zones_clear, xr_rs_zones_here};
 use crate::net_packet::{self, NetPacket, NET_PACKET_SIZE_LIMIT};
 use crate::crews::ffi::xr_rs_crews_end;
+use crate::attached::life;
 use crate::attached::owner::{self as fastened, Named};
 use crate::camera_lists::{show_no_effect, Cameras};
 use crate::cdb::Tri;
@@ -763,7 +764,10 @@ impl Level {
     /// What stays of a level when all its objects have gone
     fn clear_world(&self) {
         // SAFETY: the main thread
-        unsafe { fastened::clear(self.attachments.get()) };
+        unsafe {
+            fastened::clear(self.attachments.get());
+            life::delete_going();
+        }
         unsafe { shots::forget_all() };
         xr_rs_calls_clear(calls::Which::Contacts);
         xr_rs_calls_clear(calls::Which::Scripts);
@@ -857,6 +861,7 @@ impl Level {
             Ask::DestroyObjects => unsafe { self.objects().destroy_doomed() },
             Ask::CountObjects => return self.objects().count_all(),
             Ask::TellLeft => self.log(format!("Objects removal next loop. Active objects count={a}")),
+            Ask::DestroyInOrder => self.objects().destroy_in_order(a != 0),
             Ask::ClearWorld => self.clear_world(),
 
             // ---- the end ----
@@ -1226,6 +1231,7 @@ pub(crate) unsafe fn delete() {
         hands.delete();
     }
     fastened::clear(level.attachments.get());
+    life::delete_going();
     level.log("- Destroying level");
     end_physics();
     level.things.take();
@@ -1263,8 +1269,7 @@ pub(crate) unsafe fn delete() {
     show_no_effect();
     level_heard::connect(false);
     textures::xr_rs_textures_list(log_line);
-    let memory = xr_rs_textures_memory();
-    level.log(format!("* [ D3D ]: textures[{} K]", memory.base.wrapping_add(memory.maps) / 1024));
+    level.log(format!("* [ D3D ]: textures[{} K]", xr_rs_textures_memory().all() / 1024));
     level_heard::forget_all();
 
     let level = g_pGameLevel.load(Relaxed);

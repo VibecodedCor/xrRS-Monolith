@@ -168,8 +168,8 @@ impl Person {
 }
 
 impl Page {
-    unsafe fn build(self: &Rc<Page>) -> Control {
-        let l = Layout::open(c"pda_ranking.xml");
+    unsafe fn build(self: &Rc<Page>, layout: &CStr) -> Control {
+        let l = Layout::open(layout);
         let w = own::window(Kind::Window, self.clone()).to_owner();
         w.read(&l, c"main_wnd");
         let delay = l.element(c"main_wnd").int(c"delay", 3000) as u32;
@@ -254,9 +254,9 @@ impl Own for Page {
 // ---- for C++, declared in src/xrGame/xr_rs_ranking_page.h ----
 
 /// Makes the page. Its window is the caller's, and the result lives as long as that window.
-pub(super) unsafe fn new(window: &mut Face) -> *const Page {
+pub(super) unsafe fn new(layout: &CStr, window: &mut Face) -> *const Page {
     let page = Rc::new(Page { asked: Cell::new(clock().now), parts: OnceCell::new() });
-    *window = page.build().face();
+    *window = page.build(layout).face();
     Rc::as_ptr(&page)
 }
 #[no_mangle]

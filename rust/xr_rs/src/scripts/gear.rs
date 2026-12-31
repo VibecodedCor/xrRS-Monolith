@@ -1,7 +1,8 @@
 //! What scripts do with things that somebody holds: motions and states of the hands, addons, upgrades and magazines of weapons, and the
 //! picture of a scope. `play_hud_motion`, `weapon_addon_attach`, `install_upgrade`, `unload_magazine` and their likes of `game_object`.
 
-use super::bind::offer::{offer, overload, Answer, LuaFunction, New, Nothing, Pointer, Text, With};
+use super::added_motions;
+use super::bind::offer::{offer, overload, Answer, Any, LuaFunction, New, Nothing, Pointer, Text, With};
 use super::lua::{lua, State};
 use super::objects::{name_of, object, there, Name};
 use super::owners::{complain, given, seen, shown, Miss, Object, Try, G};
@@ -24,7 +25,6 @@ use crate::stalkers::parts::Parts;
 use crate::whole;
 use core::ffi::{c_int, CStr};
 
-const NO_ITEM: &str = "this is no inventory item";
 const NO_SCOPE: &str = "there is nothing to see through a scope now";
 /// What a thing is in that nobody can hold
 const NO_STATE: u32 = 65535;
@@ -33,6 +33,11 @@ const NO_STATE: u32 = 65535;
 unsafe fn held(o: *mut Object) -> Option<Hand> {
     let o = seen(o)?;
     if o.is(Kind::InventoryItem) { Hand::of(o) } else { None }
+}
+
+/// The same for anything that has something for the hands
+unsafe fn in_hands(o: *mut Object) -> Option<Hand> {
+    Hand::of(seen(o)?)
 }
 
 unsafe fn item(o: *mut Object) -> Option<*mut Item> {
@@ -100,10 +105,8 @@ impl Answer for OnTop {
 // ---- in the hands ----
 
 unsafe fn play(g: G, motion: Text, mix: bool, state: u32, speed: f32, end: f32) -> Try<f64> {
-    let o = object(g)?;
-    item(o).ok_or(NO_ITEM)?;
     let motion = text(motion);
-    let hand = held(o).filter(|hand| hand.has_motion(motion));
+    let hand = in_hands(object(g)?).filter(|hand| hand.has_motion(motion));
     Ok(hand.map_or(0, |hand| hand.play_motion(motion, Play { mix, mix_item: true, state, speed, end })).into())
 }
 
@@ -266,6 +269,16 @@ pub unsafe extern "C" fn xr_rs_scripts_offer_gear(l: *mut State) {
     let functions = functions! {
         // In the hands
         c"play_hud_motion" => |g, motion: Text, mix: bool, state: u32, speed: f32, end: f32| play(g, motion, mix, state, speed, end);
+        c"play_hud_motion_add" => |g, motion: Text, mix: bool, speed: f32, mode: u16|
+            object(g).map(|o| added_motions::play(in_hands(o), motion, mix, speed, mode));
+        c"clear_add_blends" => |g| object(g).map(|o| added_motions::stop_all(in_hands(o)));
+        c"clear_specific_add_blends" => |g, table: Any| object(g).map(|o| added_motions::stop(in_hands(o), table));
+        c"load_motion" => |g, alias: Text, of_hands: Text, of_item: Text|
+            object(g).map(|o| added_motions::load(in_hands(o), alias, of_hands, of_item));
+        c"get_motion_flags" => |g, motion: Text| object(g).map(|o| added_motions::flags(added_motions::model_of(in_hands(o)), motion));
+        c"set_motion_flags" => |g, motion: Text, flags: u16, instead: bool|
+            object(g).map(|o| added_motions::set_flags(added_motions::model_of(in_hands(o)), motion, flags, instead));
+        c"list_motions" => |g| object(g).map(|o| added_motions::list(added_motions::model_of(in_hands(o))));
         c"switch_state" => |g, state: u32| object(g).map(|o| {
             if let Some(hand) = held(o) {
                 hand.asks_for(state);

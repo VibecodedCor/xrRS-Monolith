@@ -21,6 +21,8 @@ use std::ffi::CString;
 const NEUTRAL: u32 = 1;
 /// `SOUND_TYPE_WEAPON_SHOOTING`
 const SHOOTING: u32 = super::super::memory::noise::SHOOTING;
+/// `SOUND_TYPE_WEAPON_BULLET_HIT`
+const BULLET_HIT: u32 = super::super::memory::noise::BULLET_HIT;
 /// `eMonsterSoundTakeDamage`
 const PAIN: u32 = 5;
 /// `RAND_MAX`
@@ -129,7 +131,11 @@ impl Beast {
         let answer = |what, side: u32, _: u32| {
             match what {
                 Feel::IsAlive => return self.life().is_alive().into(),
-                Feel::HearHit => self.hears_as_told(who, SHOOTING, object(who).position()),
+                Feel::HearHit => match Object::new(who.cast_mut()) {
+                    Some(hitter) => self.hears_as_told(who, SHOOTING, hitter.position()),
+                    // Whoever it was is gone: it hears the hit where it stands.
+                    None => self.hears_as_told(who, BULLET_HIT, self.object.position()),
+                },
                 Feel::Pain => {
                     self.says(PAIN, 0);
                 }

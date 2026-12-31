@@ -140,6 +140,8 @@ unsafe extern "C-unwind" fn tell(which: Numbers, v: VisualPtr) {
 unsafe extern "C-unwind" fn does(what: Act) {
     let colours = |which| target(which).map_or(null_mut(), |t| t.is.colours);
     match what {
+        // Only with HDR10 both have the same format, so that the card can copy.
+        Act::KeepScene if !options().dx11_hdr10 => {}
         Act::KeepScene => {
             if let (Some(to), Some(from)) = (target(Target::Accumulator), target(Target::Generic0)) {
                 card().orders().copy(to.is.surface, from.is.surface);
@@ -181,7 +183,7 @@ unsafe extern "C-unwind" fn tree_draw(first: VisualPtr, v: VisualPtr, pass: u32,
         r.geometry(far(first));
         r.triangles(offset, 4 * trees, 0, 2 * trees);
     }
-    r.count_far_trees(4 * trees);
+    r.count_far_trees(4 * trees, *parts().phase == super::models::SHADOWS);
 }
 
 // ---- lists ----

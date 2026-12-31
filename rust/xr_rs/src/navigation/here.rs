@@ -61,6 +61,12 @@ pub fn place_of(cell: u32) -> Option<u16> {
     cells.get(cell as usize).map(|cell| cell.vertex_id)
 }
 
+/// Were the cells of the level that is played and the table of their places built together?
+pub(crate) fn level_matches_its_table() -> bool {
+    let table = || super::game_graph::cross_table(map()?.table(u8::try_from(level_number()?).ok()?)?, 0);
+    table().map(|(_, cells)| cells.len() as u32) == level(|graph, _| graph.vertex_count())
+}
+
 pub fn has_level() -> bool {
     owned_level().is_some()
 }

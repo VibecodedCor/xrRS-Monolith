@@ -119,7 +119,7 @@ extern "C-unwind" fn give_map(_: *mut c_void, which: LightShader) {
     unsafe {
         let Some(shader) = shader(which, core::ptr::null(), -1) else { return };
         let list = (*(*shader.element(0)).pass(0)).textures();
-        let name = if which == LightShader::LampSlices { c"$user$smap_depth" } else { c"$user$sun_smap_depth2" };
+        let name = if which == LightShader::LampSlices || !options().ssfx.is_24 { c"$user$smap_depth" } else { c"$user$sun_smap_depth2" };
         for (i, stage) in (0..).zip((*list).all()) {
             if stage.place == 0 {
                 xr_rs_texture_list_put(list.cast_mut(), i, xr_rs_texture_get((engine().textures)(), name.as_ptr()));

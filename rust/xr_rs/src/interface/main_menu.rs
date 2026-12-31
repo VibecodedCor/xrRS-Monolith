@@ -371,7 +371,8 @@ impl Menu {
         }
         self.dialogs().update();
 
-        if self.waits_for_picture() && frame() > self.picture_at.get() {
+        // After a frame for a sight, the screen's own picture is that.
+        if self.waits_for_picture() && frame() > self.picture_at.get() && !device::was_for_scope() {
             let file = self.picture.take().unwrap_or_default();
             showing::keep_picture(Some(&file));
             if device::has_level() && self.is_active.get() {
@@ -421,7 +422,8 @@ impl Menu {
             the_level::in_frames(true);
             the_level::in_pictures(true);
         }
-        self.picture_at.set(frame().wrapping_add(1));
+        // A frame for a sight is not shown, so the picture before it stays for one more.
+        self.picture_at.set(frame().wrapping_add(if device::shows_second_picture() { 2 } else { 1 }));
         let console = console::is_open();
         self.change_before(|b| b.console = console);
         console::hide();
@@ -551,6 +553,10 @@ pub(crate) extern "C" fn xr_rs_main_menu_is_active() -> bool {
 #[no_mangle]
 pub(crate) extern "C" fn xr_rs_main_menu_is_seen() -> bool {
     now().is_some_and(Menu::is_seen)
+}
+/// `SaveScreenshotPending`: the next picture is for a saved game.
+pub(crate) fn takes_picture() -> bool {
+    now().is_some_and(Menu::waits_for_picture)
 }
 /// Whether the menu is drawn into the picture of the world, for the magnifier
 pub(crate) fn is_magnified() -> bool {

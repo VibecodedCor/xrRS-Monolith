@@ -218,6 +218,10 @@ impl Time {
     fn is_over(self, now: f32) -> bool {
         self.lasts != -1.0 && now > self.start + self.lasts
     }
+    /// `Deadline`
+    pub(super) fn end(self) -> f32 {
+        if self.lasts == -1.0 { f32::MAX } else { self.start + self.lasts }
+    }
 }
 
 /// The number of a sector, or `u32::MAX`
@@ -248,6 +252,8 @@ pub struct Camera<'a> {
     pub(super) direction: Vec3,
     pub(super) top: Vec3,
     pub(super) now: f32,
+    /// The number of the picture
+    pub(super) frame: u32,
     pub(super) is_sector_visible: unsafe extern "C" fn(Sector) -> bool,
     /// Draws the parts of the level and of things that are marks themselves.
     pub(super) level: unsafe extern "C-unwind" fn(),
@@ -380,16 +386,43 @@ impl Marks {
         }
     }
 
-    /// `AddSkeletonWallmark`, for a mark that is seen.
+    /// `AddSkeletonWallmark`, for a mark that is seen. In the same place as another: it goes.
     pub(super) fn add_on_model(&self, mark: OnModel, picture: ShaderRef) {
-        slot_of(&mut self.slots(), picture).models.push(mark);
+        let mut slots = self.slots();
+        let models = &mut slot_of(&mut slots, picture).models;
+        match models.iter_mut().find(|old| old.is_like(&mark)) {
+            Some(old) => *old = mark,
+            None => models.push(mark),
+        }
     }
 
-    /// `RemoveSkeletonWallmarksFromObject`
-    pub fn forget(&self, body: *const Body) {
+    /// `RemoveSkeletonWallmarksFromObject`: of what stands there, whichever model it had
+    pub fn forget(&self, place: *const Matrix) {
+        for slot in self.slots().iter_mut() {
+            slot.models.retain(|m| !m.is_at(place));
+        }
+    }
+    /// `RemoveSkeletonWallmarksFromModel`, before the model goes
+    pub(super) fn forget_model(&self, body: *const Body) {
         for slot in self.slots().iter_mut() {
             slot.models.retain(|m| !core::ptr::eq(m.body, body));
         }
+    }
+    /// `MoveSkeletonWallmarks`: what stands at `place` has the model `new` now. Returns when the last mark on it goes.
+    ///
+    /// # Safety
+    /// The models of the marks are still there.
+    pub(super) unsafe fn change_model(&self, place: *const Matrix, new: &Body) -> f32 {
+        let mut until = 0.0f32;
+        for mark in self.slots().iter_mut().flat_map(|slot| &mut slot.models).filter(|m| m.is_at(place)) {
+            // The old model may belong to something else already.
+            mark.hidden = !core::ptr::eq((*mark.body).skeleton(), new.skeleton());
+            if !mark.hidden {
+                mark.body = new;
+                until = until.max(mark.mark.time.end());
+            }
+        }
+        until
     }
 
     /// `UpdateWallmarks`: takes out marks whose time is over.
@@ -414,9 +447,10 @@ impl Marks {
     ///
     /// # Safety
     /// The models of the marks are still there.
-    unsafe fn draw_all(&self, sight: &Sight, now: f32, is_sector_visible: impl Fn(Sector) -> bool) -> InView {
+    unsafe fn draw_all(&self, sight: &Sight, now: f32, frame: u32, is_sector_visible: impl Fn(Sector) -> bool) -> InView {
         let mut seen = InView::default();
         let on_level = r_wallmarks_static.get() != 0;
+        let mut room = Vec::new();
         for slot in self.slots().iter_mut() {
             let mut pen = Pen { shader: &slot.picture, to: core::ptr::null_mut(), start: 0, count: 0, triangles: 0 };
             for (sector, marks) in &slot.level {
@@ -438,11 +472,20 @@ impl Marks {
                 }
             }
             pen.end(false);
-            for OnModel { body, mark } in &mut slot.models {
+            for OnModel { body, mark, hidden } in &mut slot.models {
+                if *hidden {
+                    continue;
+                }
+                mark.move_bounds();
                 let Some(large) = sight.sees(&mark.bounds) else { continue };
                 seen.models += 1;
-                if large {
-                    pen.write(mark.corner_count(), true, |first, count, to| mark.draw(&**body, first / 3, count / 3, now, to) * 3);
+                // The bones are only those of now if the model is in this picture.
+                if large && (**body).unseen().frame == frame {
+                    let moved = mark.moved(&**body, now, &mut room);
+                    pen.write(mark.corner_count(), true, |first, count, to| {
+                        mark.write(moved, first, count, to);
+                        count
+                    });
                 }
             }
             pen.end(true);
@@ -464,7 +507,7 @@ impl Marks {
         painter::transform(Transform::View, c.view);
 
         let sight = Sight { frustum: c.frustum, eye: c.eye, smallest: r_ssaDISCARD.get() * r_wallmarks_ssa_k.get() };
-        let seen = self.draw_all(&sight, c.now, |sector| (c.is_sector_visible)(sector));
+        let seen = self.draw_all(&sight, c.now, c.frame, |sector| (c.is_sector_visible)(sector));
         (c.level)();
 
         *c.view = view;
@@ -495,12 +538,6 @@ pub unsafe extern "C" fn xr_rs_wm_add(
         let lasts = if lasts != 0.0 { lasts } else { ps_r__WallmarkTTL.get() * 15.0 };
         marks.add(level, shot, picture, Time { start, lasts }, |p| sector_of(&p));
     }
-}
-
-/// The marks of this model are no longer drawn.
-#[no_mangle]
-pub extern "C" fn xr_rs_wm_forget(marks: &Marks, body: *const Body) {
-    marks.forget(body);
 }
 
 #[no_mangle]
@@ -596,7 +633,7 @@ mod tests {
     #[test]
     fn layouts() {
         assert_eq!(size_of::<Corner>(), 24);
-        assert_eq!([size_of::<Shot>(), size_of::<Camera>(), size_of::<InView>(), size_of::<Listed>()], [24, 80, 12, 72]);
+        assert_eq!([size_of::<Shot>(), size_of::<Camera>(), size_of::<InView>(), size_of::<Listed>()], [24, 88, 12, 72]);
     }
 
     #[test]

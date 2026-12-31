@@ -100,7 +100,7 @@ pub(super) fn draw(host: &Host, p: &Painter, kept: &mut LightKept, maps: &[SunMa
         }
         p.accumulate(kept);
         if sun.minmax != 0 {
-            p.scope(Scope::SE_SUN_NEAR_MINMAX_GENERATE, || (host.minmax)());
+            p.scope(Scope::SE_SUN_NEAR_MINMAX_GENERATE, || (host.minmax)(i as u32));
         }
         let part = SunPart {
             map: &map.drawn,
@@ -131,11 +131,12 @@ const OWN_MAPS: [MoreTarget; MAPS] = [MoreTarget::SunShadows0, MoreTarget::SunSh
 fn draw_map(host: &Host, p: &Painter, map: &SunMap, number: usize, sun: &Sun) {
     let list = number as u32;
     let found = (host.find)(list);
-    if found & (SOLID | SEEN_THROUGH) == 0 {
-        return;
-    }
     p.scope(Scope::SE_SUN_SMAP, || {
         host.begin_map(p, if p.now.sss_24 != 0 { OWN_MAPS[number] } else { SHARED_MAP }, None);
+        // Also a map without anything in it is emptied, or it would keep the shadows of before.
+        if found & (SOLID | SEEN_THROUGH) == 0 {
+            return;
+        }
         (host.see_from)(&Matrix::IDENTITY, &map.drawn);
         (host.draw)(list, 0);
         if sun.grass != 0 && (number as f32) < sun.grass_maps {

@@ -14,7 +14,7 @@ use crate::engine_device::data;
 use crate::engine_settings::{g_ironsights_factor, psHUD_FOV};
 use crate::graphics::settings::ps_actor_shadow_flags;
 use crate::game_settings::{
-    disableActorBodyRotationDelay, f_Freelook_cam_limit, firstPersonDeath, firstPersonDeathHeadScale, flags::*, g_fov, g_freelook_while_reloading,
+    disableActorBodyRotationDelay, f_Freelook_cam_limit, g_actor_camera_collision_mode, firstPersonDeath, firstPersonDeathHeadScale, flags::*, g_fov, g_freelook_while_reloading,
     legs_in_demo_record, legs_in_low_crouch, legs_render_attachments_shadow, offsetB, offsetH, offsetP, offsetX, offsetY, offsetZ,
     psHUD_FOV_def, psHUD_Flags, r__actor_shadow_in_demo_record, showActorBody, viewportNearOffset, AllowAccelDuringLookOut,
     g_legs_enabled,
@@ -32,7 +32,7 @@ use crate::math::{Matrix, Vec2, Vec3};
 use crate::object::{Kind, Object};
 use crate::physics::made;
 use crate::physics::mover::{self, Ground};
-use crate::physics::{hands, making};
+use crate::physics::{clear_view, hands, making};
 use crate::physics::ladder::State as Ladder;
 use crate::physics::walker;
 use crate::player_animation as poses;
@@ -680,6 +680,17 @@ impl Looking {
     unsafe fn of<'a>(ctx: *mut c_void) -> &'a Looking {
         &*ctx.cast()
     }
+    /// Of the box in which they walk
+    unsafe fn sides(&self) -> Vec3 {
+        let [least, most] = mover::Mover::bounds(self.player.mover());
+        most.sub(least)
+    }
+    /// For `clear_view`
+    unsafe fn picture(&self) -> clear_view::Picture {
+        let device = &(*data()).numbers;
+        let fov = g_fov.get().max(device.fov);
+        clear_view::Picture { near: device.near, fov, aspect: device.aspect, frame: (*data()).frame, dt: self.dt }
+    }
 }
 
 static LOOKS: cams::Calls = {
@@ -689,7 +700,14 @@ static LOOKS: cams::Calls = {
     unsafe extern "C-unwind" fn touches(ctx: *mut c_void, half: &Vec3, at: &Matrix) -> bool {
         making::is_camera_stuck(half, at, Looking::of(ctx).player.me().holder().cast())
     }
-    unsafe extern "C-unwind" fn place(ctx: *mut c_void, point: &Vec3, turn: &Vec3) {
+    unsafe fn leans(ctx: *mut c_void, from: &cams::LeanFrom) -> Option<f32> {
+        let mode = g_actor_camera_collision_mode.get();
+        let now = Looking::of(ctx);
+        (mode != 0).then(|| {
+            clear_view::leans(mode, from.length(), &from.turn(), |share| from.head_at(share), now.sides(), &now.picture(), now.player.me().holder().cast())
+        })
+    }
+    unsafe extern "C-unwind" fn place(ctx: *mut c_void, point: &Vec3, turn: &Vec3, above: &Vec3) {
         let now = Looking::of(ctx);
         let all = now.player.all();
         for which in [all.camera as usize, FIRST_EYE] {
@@ -700,7 +718,12 @@ static LOOKS: cams::Calls = {
                 break;
             }
         }
-        if now.player.is_focused() {
+        let mode = g_actor_camera_collision_mode.get();
+        if now.player.is_focused() && mode != 0 {
+            let eye = all.cameras[FIRST_EYE].numbers();
+            let look = Matrix { i: eye.up.cross(eye.dir), j: eye.up, k: eye.dir, ..Matrix::IDENTITY };
+            eye.at = clear_view::place(mode, eye.at, &look, *above, now.sides(), &now.picture(), now.player.me().holder().cast());
+        } else if now.player.is_focused() {
             making::move_camera((&raw mut all.cameras[FIRST_EYE]).cast(), (*data()).numbers.near, now.player.me().holder().cast());
         }
     }
@@ -719,7 +742,7 @@ static LOOKS: cams::Calls = {
         let p = Looking::of(ctx).player;
         p.effects().follows(p.camera().numbers());
     }
-    cams::Calls { recoil, touches, place, dead, show }
+    cams::Calls { recoil, touches, leans, place, dead, show }
 };
 
 unsafe fn player_of(p: poses::Player) -> Player {

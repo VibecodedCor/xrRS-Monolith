@@ -43,6 +43,7 @@ pub(super) unsafe fn draw() {
         direction: (*n).direction,
         top: (*n).top,
         now: *p.time,
+        frame: *p.frame,
         is_sector_visible,
         level,
     };

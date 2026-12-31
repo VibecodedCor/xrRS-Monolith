@@ -267,7 +267,8 @@ pub unsafe extern "C-unwind" fn xr_rs_texts_language() {
         main_menu::xr_rs_main_menu_activate(false);
         main_menu::xr_rs_main_menu_activate(true);
     }
-    if engine_device::has_level() {
+    // A level that has just been asked for has no windows yet.
+    if engine_device::has_level() && crate::interface::game_windows::now().is_some() {
         crate::entities::for_game::translate_names();
         discord_of_player::renew();
         overlay::xr_rs_overlay_make_anew();

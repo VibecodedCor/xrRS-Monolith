@@ -16,6 +16,7 @@ use crate::engine_settings::{ps_r2_sun_shafts_min, ps_r2_sun_shafts_value, psVis
 use crate::environment::{self, xr_rs_environment_change_time, Environment};
 use crate::sound::engine::game::{VOLUME_OF_EFFECTS, VOLUME_OF_MUSIC};
 use crate::the_game::{self, Time};
+use crate::thunderbolt::Wanted;
 use core::ffi::{c_int, CStr};
 
 /// No place at all
@@ -219,6 +220,13 @@ pub(super) unsafe fn offer(l: *mut State) {
                 free(|| {
                     weather::no_boost(Environment::boost());
                     Nothing
+                }),
+            ),
+            (
+                c"thunderbolt",
+                free(|collection: Text, point: Vec3, height: f32, flash: f32, glow: f32, duration: f32, is_heard: bool| {
+                    let wanted = Wanted { point, height, flash, glow, duration, is_heard };
+                    unsafe { Environment::wants_bolt(collection.c_str(), &wanted) }
                 }),
             ),
             (

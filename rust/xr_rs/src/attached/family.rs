@@ -151,7 +151,7 @@ pub unsafe fn remove(t: T, name: Name, deletes: bool) {
     let kind = (*child).whole.seen.kind;
     leave_body(child);
     if deletes {
-        life::delete(child);
+        life::delete_later(child);
     }
     (*t).children.remove(&name.id);
     show::refresh(t, kind);
@@ -170,7 +170,7 @@ pub unsafe fn rename(t: T, name: Name) {
         match child(parent, name) {
             None => add(parent, name, t),
             Some(other) => {
-                life::delete(other);
+                life::delete_later(other);
                 (*parent).children.insert(name.id, (name, t));
             }
         }

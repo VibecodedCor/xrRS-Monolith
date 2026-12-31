@@ -71,7 +71,7 @@ pub unsafe fn remove(object: *mut Object, name: Name, deletes: bool) {
     let kind = (*t).whole.seen.kind;
     family::leave_body(t);
     if deletes {
-        life::delete(t);
+        life::delete_later(t);
     }
     (*all).remove(&name.id);
     if (*all).is_empty() && !object.is_null() {
@@ -86,7 +86,7 @@ pub unsafe fn rename(object: *mut Object, name: Name, t: T) {
     match find(all, name) {
         None => add(object, name, t),
         Some(other) => {
-            life::delete(other);
+            life::delete_later(other);
             (*all).insert(name.id, (name, t));
         }
     }

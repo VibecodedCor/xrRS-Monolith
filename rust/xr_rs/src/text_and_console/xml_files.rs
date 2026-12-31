@@ -16,6 +16,7 @@ use crate::scripts::ask;
 use crate::scripts::bind::offer::Text;
 use core::ffi::{c_char, CStr};
 use core::{ptr, slice};
+use std::collections::HashMap;
 use std::ffi::CString;
 
 /// Files that include each other have no end. The C++ went on until its stack was full.
@@ -35,6 +36,14 @@ struct Gathering<'a> {
     /// How the folder is called
     folder: &'a CStr,
     all: Vec<u8>,
+    /// What each file of `gameplay` is with those it includes. Such files include the same ones many times.
+    whole: HashMap<Vec<u8>, Vec<u8>>,
+    keeps: bool,
+}
+
+/// In a file of `gameplay` the others of it are kept.
+fn is_gameplay(name: &CStr) -> bool {
+    name.to_bytes().starts_with(b"gameplay\\")
 }
 
 type Try = Result<(), CString>;
@@ -75,11 +84,19 @@ impl Gathering<'_> {
                 };
             }
             all
+        } else if let Some(text) = self.whole.get(name.to_bytes()) {
+            self.all.extend_from_slice(text);
+            true
         } else {
-            match self.for_screen(name) {
+            let start = self.all.len();
+            let is_there = match self.for_screen(name) {
                 Some(better) if self.add(&better, depth)? => true,
                 _ => self.add(name, depth)?,
+            };
+            if is_there && self.keeps && is_gameplay(name) {
+                self.whole.insert(name.to_bytes().to_vec(), self.all[start..].to_vec());
             }
+            is_there
         };
         if is_there {
             return Ok(());
@@ -95,7 +112,7 @@ impl Gathering<'_> {
 }
 
 unsafe fn gather(files: &'static dyn GameFiles, folder: &CStr, name: &CStr) -> Result<CString, CString> {
-    let mut gathering = Gathering { files, folder, all: Vec::new() };
+    let mut gathering = Gathering { files, folder, all: Vec::new(), whole: HashMap::new(), keeps: is_gameplay(name) };
     if gathering.add(name, 0)? { Ok(text(&gathering.all)) } else { Err(name.to_owned()) }
 }
 

@@ -352,6 +352,8 @@ unsafe fn answer(call: *mut Call, what: Need, face: Face, a: u32, point: *const 
         IsVertex => return here::level(|graph, _| graph.valid(a)).unwrap_or(false).into(),
         IsPosition => return here::level(|graph, _| graph.valid_position(*point)).unwrap_or(false).into(),
         IsInside => return here::level(|graph, _| graph.inside(a, *point)).unwrap_or(false).into(),
+        VertexAt => return here::level(|graph, _| graph.vertex_id(*point)).filter(|_| here::level_matches_its_table()).unwrap_or(u32::MAX),
+        NoSuchVertex => say_of(e(), line!(b"is on cell ", a.to_string(), b", which the level does not have")),
         FindVertex => return here::level(|graph, _| graph.find_vertex(a, *point)).unwrap_or(u32::MAX),
         CreateFrom => drop(from_template(templates::template(a as u16), a as u16)),
         SpawnPacket => {

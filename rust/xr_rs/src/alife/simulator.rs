@@ -185,6 +185,22 @@ pub(crate) unsafe fn end() {
     drop(Box::from_raw(me));
 }
 
+/// `last_save_ok`: what became of the last save
+pub(crate) fn is_saved() -> bool {
+    // SAFETY: the main thread, and only a number is read.
+    is_there() && unsafe { (*life()).world.is_saved }
+}
+/// `reset_last_save_ok`
+pub(crate) fn forget_save() {
+    if is_there() {
+        // SAFETY: as above
+        unsafe { (*life()).world.is_saved = false };
+    }
+}
+fn is_there() -> bool {
+    !NOW.load(Relaxed).is_null()
+}
+
 /// Another saved game, for the next start
 pub(crate) unsafe fn choose_saved(name: &[u8]) {
     let start = &mut *crate::persistent::options().cast::<Start>();

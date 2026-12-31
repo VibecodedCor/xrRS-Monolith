@@ -375,8 +375,12 @@ impl Motions {
         self.known.borrow().item(anim).map_or(0, |item| item.variants)
     }
 
-    /// `set_override_animation`
+    /// `set_override_animation`. [`NOTHING`] is no animation, but takes the order back.
     pub fn order(&self, state: &State, anim: u32, variant: u32, is_script: bool) -> Order {
+        if anim == NOTHING {
+            state.forget_order();
+            return Order::Done;
+        }
         if state.ordered.get() == anim {
             return Order::Done;
         }
@@ -384,7 +388,7 @@ impl Motions {
         match known.item(anim) {
             None if is_script => return Order::NoSuchAnimation,
             None => {}
-            Some(item) if is_script && item.variants < variant => return Order::NoSuchVariant,
+            Some(item) if is_script && item.variants <= variant => return Order::NoSuchVariant,
             Some(_) => state.order(anim, variant),
         }
         Order::Done

@@ -10,6 +10,7 @@ use super::engine::engine;
 use super::errors::Kind as Error;
 use super::game_class::{game_class, GameClass};
 use super::{listeners, people, world};
+use crate::engine_core::say::say;
 use crate::game_server::events::ev;
 use crate::game_settings::lua_busy_hands_debug;
 use crate::items::chest::Kept;
@@ -88,7 +89,8 @@ pub(super) unsafe fn object(g: G) -> Try<*mut Object> {
         Some(object) => Ok(object.address().cast()),
         None => {
             if lua_busy_hands_debug.get() != 0 {
-                complain(format!("[BusyHandsDebug] Error: {GONE}"));
+                say(format!("! [BusyHandsDebug] Error: {GONE}"));
+                engine().print_stack();
                 engine().tell_busy_hands();
             }
             Err(GONE)
@@ -400,9 +402,9 @@ unsafe fn by_index(g: G, index: i32) -> Try<Pointer<GameObject>> {
 
 unsafe fn in_slot(g: G, slot: u32) -> Try<Pointer<GameObject>> {
     with(g, owner_member("item_in_slot"), Pointer(null_mut()), |owner| {
-        let slot = slot as u16;
         // One behind the last there is no slot, though there is a place for it
-        face(if slot <= owner.bag().last_slot() { owner.bag().in_slot(slot) } else { Carried::NONE })
+        let is_slot = (1..=u32::from(owner.bag().last_slot())).contains(&slot);
+        face(if is_slot { owner.bag().in_slot(slot as u16) } else { Carried::NONE })
     })
 }
 
@@ -484,6 +486,10 @@ unsafe fn take_in_hands(g: G, thing: Pointer<GameObject>) -> Try<Nothing> {
 
 unsafe fn to_slot(g: G, thing: Pointer<GameObject>, slot: u16, stays_away: bool) -> Try<Nothing> {
     if let Some((owner, thing)) = moved(g, thing, "CScriptGameObject::MoveItemToSlot non-CInventoryOwner object !!!")? {
+        if slot == 0 || slot > owner.bag().last_slot() {
+            complain(format!("CScriptGameObject::MoveItemToSlot invalid slot id {slot} !!!"));
+            return Ok(Nothing);
+        }
         send_to_slot(owner, thing, slot, stays_away);
     }
     Ok(Nothing)

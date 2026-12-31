@@ -104,8 +104,8 @@ impl Hit {
         self.power = power;
     }
 
-    /// What scripts have made of it. Who did it is not set yet.
-    pub(crate) fn give_back(&self, blow: &mut crate::hit::Blow) {
+    /// What scripts have made of it, but for who did it
+    fn give_back(&self, blow: &mut crate::hit::Blow) {
         blow.power = self.power;
         blow.impulse = self.impulse;
         blow.dir = self.direction;
@@ -116,8 +116,10 @@ impl Hit {
     /// `ApplyScriptHit`
     pub(crate) unsafe fn apply(&self, blow: &mut crate::hit::Blow) {
         self.give_back(blow);
-        blow.who = super::owners::given(self.draftsman).ok().and_then(|who| crate::object::Object::new(who.cast()));
-        blow.who_id = blow.who.map_or(u16::MAX, |who| who.id());
+        // Nobody: who did it is gone, or a script left him out. The number of who it was stays.
+        if let Some(who) = super::owners::given(self.draftsman).ok().and_then(|who| crate::object::Object::new(who.cast())) {
+            (blow.who, blow.who_id) = (Some(who), who.id());
+        }
     }
 
     pub(super) fn bone(&self) -> &Name {
@@ -132,8 +134,8 @@ impl Hit {
             impulse: self.impulse,
             dir: self.direction,
             kind: self.kind as u32,
-            who,
-            who_id: who.map_or(u16::MAX, |who| who.id()),
+            who: who.or(hit.who),
+            who_id: who.map_or(hit.who_id, |who| who.id()),
             weapon_id: self.weapon,
             ..hit
         }

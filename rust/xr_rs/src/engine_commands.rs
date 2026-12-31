@@ -107,6 +107,9 @@ static COMMANDS: &[Command] = &[
     found(c"vid_mode", || unsafe { card::sizes() }).runs(video_mode).text(video_mode_text).about("change screen resolution WxH"),
     found(c"vid_monitor", || monitor_list::tokens().cast())
         .runs(|_, args| with(args, |name| {
+            if !engine_device::is_main_thread() {
+                return engine_device::for_main_thread(&[b"vid_monitor ", args].concat());
+            }
             if !set_monitor(name) {
                 say([b"! vid_monitor: live switch unavailable; restart to apply '", args, b"'"].concat());
             }

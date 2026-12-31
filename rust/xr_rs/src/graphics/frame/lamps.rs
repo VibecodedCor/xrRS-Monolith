@@ -431,31 +431,22 @@ impl Frame<'_, '_> {
             return;
         }
         let energy = (lamp.color.x + lamp.color.y + lamp.color.z) / 3.0;
-        // One lamp goes from wall to wall. It does not take the trouble for a small step, or for a range that is nearly the same.
-        let mut position = Vec3::new(0.0, -1000.0, 0.0);
-        let mut range = 8.0;
         for at @ Bounce { .. } in &lamp.walls {
             let energy = energy * at.energy;
             if energy < self.set.mirrors_least {
                 continue;
             }
-            if !position.similar(at.position, EPS) {
-                position = at.position;
-            }
             // As far as it can still be told from black
             const LEAST: f32 = 1.0 / 255.0;
-            let reach = (energy - LEAST) / LEAST;
-            if reach < 0.1 {
+            let range = (energy - LEAST) / LEAST;
+            if range < 0.1 {
                 continue;
-            }
-            if !similar(range, reach, max(range * 0.1, EPS)) {
-                range = reach;
             }
             let mut up = Vec3::new(0.0, 1.0, 0.0);
             if up.dot(at.dir).abs() > 0.99 {
                 up = Vec3::new(0.0, 0.0, 1.0);
             }
-            let direction = at.dir.normalize();
+            let (position, direction) = (at.position, at.dir.normalize());
             let place = Light::reflected(position, direction, up.cross(at.dir).normalize().normalize(), range).place();
             lighting::mirror(self.p, self.kept, &Mirror { place, position, direction, color: lamp.color.mul(at.energy), range });
             self.count.drawn += 1;

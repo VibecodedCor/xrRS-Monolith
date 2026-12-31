@@ -73,6 +73,12 @@ impl Task {
     }
 }
 
+/// A squad can be sent to a place before the cells of its level are there. The place knows its own cell.
+unsafe fn own_vertex(place: u16, vertex: u32) -> u32 {
+    let graph = crossroads::whole();
+    if vertex == NO_VERTEX && usize::from(place) < graph.vertices().len() { graph.vertex(place.into()).level_vertex_id() } else { vertex }
+}
+
 impl Detail {
     fn go_to(&mut self, place: u16, vertex: u32, position: Vec3) {
         let way = &mut self.0.way;
@@ -103,7 +109,7 @@ pub unsafe extern "C-unwind" fn xr_rs_scripts_journeys(l: *mut State) {
     Whole::<Task>::new(c"CALifeSmartTerrainTask")
         .made_or_refused_by(|path: Text| Task::at_point(path, 0))
         .made_or_refused_by(|path: Text, point: u32| Task::at_point(path, point))
-        .made_by(|place: u16, vertex: u32| Task { way: core::ptr::null(), point: 0, place, vertex })
+        .made_by(|place: u16, vertex: u32| Task { way: core::ptr::null(), point: 0, place, vertex: own_vertex(place, vertex) })
         .functions(vec![
             (c"game_vertex_id", vec![overload(|t: T| f64::from((*t).place()))]),
             (c"level_vertex_id", vec![overload(|t: T| f64::from((*t).vertex()))]),

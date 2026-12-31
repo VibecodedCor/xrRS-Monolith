@@ -8,7 +8,7 @@
 use super::detail_wind::{Swing, Wave, Wind};
 use super::hom::{Hom, Seen};
 use super::settings::{
-    flags, ps_current_detail_height, ps_r__ssaDISCARD_exp, ps_r__ssaDISCARD_fade_k, ps_ssfx_terrain_grass_align, ps_ssfx_terrain_grass_slope, psDeviceFlags2, r_ssaDISCARD,
+    flags, ps_current_detail_height, ps_r__detail_hom_groups, ps_r__ssaDISCARD_exp, ps_r__ssaDISCARD_fade_k, ps_ssfx_terrain_grass_align, ps_ssfx_terrain_grass_slope, psDeviceFlags2, ps_r2_ls_flags_ext, r_ssaDISCARD,
 };
 use crate::cdb::{ray_tri, Hit, LevelModel, OPT_FULL_TEST};
 use crate::frustum::{Frustum, P_BOTTOM, P_FAR, P_LEFT, P_RIGHT, P_TOP};
@@ -162,8 +162,14 @@ struct Slot {
 /// `CacheSlot1`: a square of slots that are looked at together.
 #[derive(Clone)]
 struct Cell {
-    empty: bool,
+    /// Slots of it in which something grows
+    count: u32,
+    bounds: Box3,
     sphere: Sphere,
+    /// Something of it shows for sure until this frame, `next_hom_test`.
+    shows_until: u32,
+    /// The latest frame until which one of its slots keeps its lists, `last_cached_frame`
+    kept_until: u32,
 }
 
 /// `VisibleSlotList`: what is drawn of one kind.
@@ -260,6 +266,10 @@ struct Look<'a> {
     size_power: f32,
     /// Blades do not get smaller with the distance.
     no_scale: u32,
+    /// All that waits is unpacked at once, and what is seen is chosen anew for each picture.
+    fast: bool,
+    /// Slots that something hides together are left out together.
+    groups: bool,
 }
 impl core::ops::Deref for Look<'_> {
     type Target = Frame;
@@ -278,6 +288,8 @@ impl<'a> Look<'a> {
             size_full: ps_r__ssaDISCARD_fade_k.get(),
             size_power: ps_r__ssaDISCARD_exp.get(),
             no_scale: psDeviceFlags2.get() & flags::rsNoScale,
+            fast: ps_r2_ls_flags_ext.get() & flags::R2FLAGEXT_FAST_DETAILS_UPDATE != 0,
+            groups: ps_r__detail_hom_groups.get() != 0,
         }
     }
 }
@@ -314,7 +326,7 @@ impl State {
             slots: core::iter::repeat_with(slot).take(count).collect(),
             grid: (0..count as u32).collect(),
             // Not measured before the camera has moved
-            cells: vec![Cell { empty: true, sphere: nowhere.sphere }; ground.cell_line * ground.cell_line],
+            cells: vec![Cell { count: 0, bounds: Box3::EMPTY, sphere: nowhere.sphere, shows_until: 0, kept_until: 0 }; ground.cell_line * ground.cell_line],
             tasks: Vec::with_capacity(count),
             x: 0,
             z: 0,
@@ -399,8 +411,11 @@ impl State {
 
         let State { ground, slots, tasks, .. } = self;
         let mut unpack = |number: u32| ground.unpack(frame, &mut slots[number as usize]);
-        if tasks.len() == ground.line * ground.line {
-            // Everything is new.
+        // Everything is new, or the player does not want to wait.
+        let all = !tasks.is_empty() && (frame.fast || tasks.len() == ground.line * ground.line);
+        let mut done = [0; UNPACK];
+        let mut count = 0;
+        if all {
             while let Some(number) = tasks.pop() {
                 unpack(number);
             }
@@ -418,14 +433,33 @@ impl State {
                 }
                 let number = tasks.remove(best);
                 ground.unpack(frame, &mut slots[number as usize]);
+                done[count] = number;
+                count += 1;
             }
         }
 
-        if moved {
+        if moved || all {
             for cell in 0..self.cells.len() {
                 self.measure(cell);
             }
+        } else {
+            // Blades can reach out of their slot, so its cell gets another size, also when the camera stands still.
+            let mut cells = done.map(|number| self.cell_of(number));
+            cells[count..].fill(None);
+            for i in 0..count {
+                if let Some(cell) = cells[i].filter(|_| !cells[..i].contains(&cells[i])) {
+                    self.measure(cell);
+                }
+            }
         }
+    }
+    /// Where in the grid it is. None if it is empty, or in the last row or column, which are in no cell
+    fn cell_of(&self, number: u32) -> Option<usize> {
+        let slot = &self.slots[number as usize];
+        let (line, cells) = (self.ground.line, self.ground.cell_line);
+        let x = (slot.x - self.x + self.ground.half) as usize / CELL;
+        let z = (line as i32 - 1 - (slot.z - self.z + self.ground.half)) as usize / CELL;
+        (!slot.empty && x < cells && z < cells).then_some(z * cells + x)
     }
 
     /// The numbers of the slots in a cell.
@@ -435,15 +469,21 @@ impl State {
         core::array::from_fn(|i| self.grid[first + i / CELL * line + i % CELL])
     }
 
+    /// `cache_RebuildGroup`
     fn measure(&mut self, cell: usize) {
-        let (mut bounds, mut empty) = (Box3::EMPTY, true);
+        let (mut bounds, mut count, mut shows_until, mut kept_until) = (Box3::EMPTY, 0, 0, 0);
         for number in self.slots_of(cell) {
             let slot = &self.slots[number as usize];
+            if slot.empty || slot.pending {
+                continue;
+            }
             bounds = bounds.merge(&slot.seen.bounds);
-            empty &= slot.empty;
+            count += 1;
+            shows_until = shows_until.max(slot.seen.hom_frame);
+            kept_until = kept_until.max(slot.frame);
         }
         let (p, r) = bounds.sphere();
-        self.cells[cell] = Cell { empty, sphere: Sphere { p, r } };
+        self.cells[cell] = Cell { count, bounds, sphere: Sphere { p, r }, shows_until, kept_until };
     }
 }
 
@@ -676,32 +716,44 @@ impl State {
         let Some(planes) = Planes::new(&frame.xform) else { return };
         let mut in_view = core::mem::take(&mut self.in_view);
         in_view.clear();
-        for (i, cell) in self.cells.iter().enumerate().filter(|(_, cell)| !cell.empty) {
+        for (i, cell) in self.cells.iter().enumerate().filter(|(_, cell)| cell.count != 0) {
             let (outside, apart) = planes.sides(cell.sphere.p, cell.sphere.r);
-            if outside == 0 {
+            // Nothing of it is near enough, and nothing is still drawn from when it was.
+            let far = self.ground.range + cell.sphere.r;
+            let is_far = frame.number > cell.kept_until && frame.eye.distance_to_sqr(cell.sphere.p) > far * far;
+            if outside == 0 && !is_far {
                 // Planes that the cell is entirely inside of are not asked again.
                 in_view.push((i, !apart));
             }
         }
         // SAFETY: whoever made the `Frame` promised that it is there.
         let hom = unsafe { &*frame.hom };
-        for &(cell, mask) in &in_view {
-            for number in self.slots_of(cell) {
+        for &(at, mask) in &in_view {
+            let cell = &self.cells[at];
+            // All at once. What is hidden is asked about in every frame.
+            if frame.groups && cell.count > 1 && frame.number >= cell.shows_until && !hom.box_visible(&cell.bounds, frame.eye) {
+                continue;
+            }
+            for number in self.slots_of(at) {
                 let slot = &mut self.slots[number as usize];
-                if slot.empty {
+                if slot.empty || slot.pending {
                     continue;
                 }
                 let (outside, _) = planes.sides(slot.seen.sphere.p, slot.seen.sphere.r);
-                if outside & mask != 0 || !hom.object_visible(&mut slot.seen, frame.number) {
+                if outside & mask != 0 {
                     continue;
                 }
-                if frame.number > slot.frame {
-                    let dist_sqr = frame.eye.distance_to_sqr(slot.seen.sphere.p);
-                    if dist_sqr > self.ground.range * self.ground.range {
-                        continue;
-                    }
-                    let wait = self.ground.random.rand_i_range(15, 30) as u32;
+                let is_due = frame.number > slot.frame;
+                let dist_sqr = if is_due { frame.eye.distance_to_sqr(slot.seen.sphere.p) } else { 0.0 };
+                if dist_sqr > self.ground.range * self.ground.range || !hom.object_visible(&mut slot.seen, frame.number) {
+                    continue;
+                }
+                let cell = &mut self.cells[at];
+                cell.shows_until = cell.shows_until.max(slot.seen.hom_frame);
+                if is_due {
+                    let wait = if frame.fast { 1 } else { self.ground.random.rand_i_range(15, 30) as u32 };
                     slot.frame = frame.number.wrapping_add(wait);
+                    cell.kept_until = cell.kept_until.max(slot.frame);
                     self.ground.list_blades(frame, slot, dist_sqr);
                 }
                 for (i, part) in slot.parts.iter().enumerate() {

@@ -3,7 +3,7 @@
 The X-Ray Monolith engine of S.T.A.L.K.E.R. Anomaly, translated from C++ to Rust.
 
 This is a fork of [themrdemonized/xray-monolith](https://github.com/themrdemonized/xray-monolith), the "Modded Exes" for Anomaly 1.5.3.
-It is a translation of its release **2026.12.21**. None of the engine's own C++ is left: about 434,000 lines of Rust do its work. Libraries
+It is a translation of its release **2026.12.31**. None of the engine's own C++ is left: about 438,000 lines of Rust do its work. Libraries
 by others, such as LuaJIT, OpenAL Soft and the upscalers, are still C and C++.
 
 It is a program for the game, not the game. **You need your own copy of [Anomaly 1.5.3](https://www.moddb.com/mods/stalker-anomaly).**
@@ -23,21 +23,21 @@ You need 64-bit Windows 10 (1903) or newer, a DirectX 11 graphics card, and the 
 
 To go back, use your original folder.
 
-## What is different from upstream 2026.12.21
+## What is different from upstream 2026.12.31
 
 The aim is the same game. These are the differences:
 
 - **Gone:** the DX8, DX9 and DX10 renderers, and the old multiplayer modes (deathmatch, team deathmatch, artefact hunt, capture the artefact).
 - **Repaired:** crashes and mistakes of the old engine that turned up during the translation, listed in [docs/engine-fixes.md](docs/engine-fixes.md).
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
+- **Drawing on several threads (DX11):** designed anew for this engine, and off at first. The console command `r2_mt_render 1` turns it on, or the
+  row in the Modded Exes options under Optimizations. If the picture looks wrong with it, set it back to 0.
 - **Off:** a first version of ray tracing is in the program. It is switched off, has no place in the menu, and is not supported.
 
-**Not in here yet:** upstream's update **2026.12.31**. Its commits are in the history of this fork, but its changes are not in these files.
-They are to be translated for a later version.
-
 Everything else that the Modded Exes offer (DLTX, DXML, the shader bus, script functions, console commands) is described in
-[upstream's readme](docs/UPSTREAM-README.md), kept as it was for 2026.12.21, and in [docs](docs). Its parts about installing, building and other
-renderers are about the C++ version.
+[upstream's readme](docs/UPSTREAM-README.md), kept as it was for 2026.12.31, and in [docs](docs). What was taken over from the last update is in
+[docs/update-2026.12.31.md](docs/update-2026.12.31.md). The parts of upstream's readme and of `docs/mt_renderer.md` about installing, building and other
+renderers, and about C++ code, are about the C++ version.
 
 ## Build it
 

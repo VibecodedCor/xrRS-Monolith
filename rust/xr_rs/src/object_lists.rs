@@ -207,6 +207,8 @@ pub struct ObjectLists {
     listeners: [Mutex<Vec<Listener>>; 2],
     /// The queue is to be worked off before the next picture.
     waits: AtomicBool,
+    /// While a level ends: objects are destroyed in the order in which they were to be, those that hang on others before them.
+    in_order: AtomicBool,
 }
 
 /// Somebody who wants to be told of objects
@@ -239,6 +241,7 @@ impl ObjectLists {
             owner: 0,
             listeners: Default::default(),
             waits: AtomicBool::new(false),
+            in_order: AtomicBool::new(false),
         }
     }
 
@@ -391,14 +394,22 @@ impl ObjectLists {
         }
     }
 
-    /// `ProcessDestroyQueue`: the last one first. Objects that come into the queue meanwhile are not destroyed.
+    /// `SetDestroyInEventOrder`. Those that wait already keep their turns.
+    pub(crate) fn destroy_in_order(&self, on: bool) {
+        if self.in_order.swap(on, Relaxed) != on {
+            self.list(DOOMED).reverse();
+        }
+    }
+
+    /// `ProcessDestroyQueue`: the last one first, unless they keep their order. Objects that come into the queue meanwhile are not destroyed.
     unsafe fn work_off(&self, queue: usize) {
         let count = self.count(queue);
         if count == 0 {
             return;
         }
-        for i in (0..count).rev() {
-            let gone = self.at(queue, i);
+        let in_order = queue == DOOMED && self.in_order.load(Relaxed);
+        for i in 0..count {
+            let gone = self.at(queue, if in_order { i } else { count - 1 - i });
             unsafe {
                 for which in [ACTIVE, SLEEPING] {
                     let all = self.list(which).clone();
@@ -448,13 +459,19 @@ impl ObjectLists {
 
     /// `register_object_to_destroy`
     unsafe fn doom(&self, object: Object, force: bool) {
-        self.push(if force { FORCED } else { DOOMED }, object);
+        let in_order = self.in_order.load(Relaxed);
+        if !in_order {
+            self.push(if force { FORCED } else { DOOMED }, object);
+        }
         let mut next = 0;
         loop {
             match self.next_child(object, &mut next) {
                 0 => break,
                 child => unsafe { (self.steps.child_goes)(object, child) },
             }
+        }
+        if in_order {
+            self.push(DOOMED, object);
         }
     }
 
@@ -917,6 +934,21 @@ mod tests {
         a.iter().for_each(|&o| l.set_number(o, o));
         assert_eq!(l.by_number.iter().position(|o| o.load(Relaxed) == a[0]), Some(5));
         assert_eq!(l.by_number.iter().filter(|o| o.load(Relaxed) != 0).count(), 1);
+    }
+
+    #[test]
+    fn the_end_of_a_level_keeps_the_order() {
+        let (_t, a) = things::<4>();
+        let l = ObjectLists::new(LAYOUT, steps());
+        unsafe {
+            l.doom(a[0], false);
+            l.doom(a[1], false);
+            l.destroy_in_order(true);
+            l.doom(a[2], true);
+        }
+        assert_eq!((l.count(FORCED), l.list(DOOMED).to_vec()), (0, vec![a[1], a[0], a[2]]));
+        l.destroy_in_order(false);
+        assert_eq!(l.list(DOOMED).to_vec(), [a[2], a[0], a[1]]);
     }
 
     #[test]

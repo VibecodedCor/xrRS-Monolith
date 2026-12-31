@@ -392,7 +392,11 @@ asks! {
         Item::goes_to_hands(it);
         (*it).object.address()
     }) }
-    fn weapon_shell(_b: *mut Body, weapon: Object) -> Shell { made::follower(Thing::new(weapon).expect("the hands hold a weapon")) }
+    fn weapon_shell(_b: *mut Body, weapon: Object) -> Shell {
+        let shell = made::follower(Thing::new(weapon).expect("the hands hold a weapon"));
+        crate::solids::scale(crate::object::Object::new(weapon).expect("the hands hold a weapon").solid(), shell);
+        shell
+    }
     fn shell_of(thing: Object) -> Shell { Thing::new(thing).and_then(Thing::body).unwrap_or(null_mut()) }
     fn drop_weapon_shell(shell: Shell) { let_go_of(shell) }
     fn first_part(shell: Shell) -> Part { bodies::part(shell, 0) }

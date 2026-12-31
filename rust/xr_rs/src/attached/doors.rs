@@ -9,6 +9,7 @@ use crate::text_and_console::settings::say;
 use crate::gear::attachments::{angles, Shape, BOX, CYLINDER, SPHERE};
 use crate::graphics::hands as models;
 use crate::math::{Box3, Cylinder, Matrix, Obb, Sphere, Vec3};
+use crate::scripts::added_motions;
 use crate::scripts::bind::call::Overload;
 use crate::scripts::bind::offer::{known, overload, property, Any, Answer, Argument, ByValue, Constant, Here, LuaFunction, New, Nothing, Pointer, Text, With};
 use crate::scripts::bind::whole::Whole;
@@ -367,6 +368,16 @@ fn doors() -> Doors {
                 gives!(|t, name: Text, mixes: bool, speed: f32, end: LuaFunction| play_to_end(t, name, mixes, speed, end.l, end.at)),
             ],
         ),
+        // On top of what it plays
+        (c"play_motion_add", vec![gives!(|t, name: Text, mixes: bool, speed: f32| show::play_on_top(t, name, mixes, speed))]),
+        (c"clear_specific_add_blends", vec![gives!(|t, table: Any| added_motions::stop_attached(show::moves_of(t), table))]),
+        (c"clear_add_blends", vec![gives!(|t| added_motions::stop_all_attached(show::moves_of(t)))]),
+        (c"get_motion_flags", vec![gives!(|t, name: Text| added_motions::flags(show::some_moves(t), name))]),
+        (
+            c"set_motion_flags",
+            vec![gives!(|t, name: Text, flags: u16, instead: bool| added_motions::set_flags(show::some_moves(t), name, flags, instead))],
+        ),
+        (c"list_motions", vec![gives!(|t| added_motions::list(show::some_moves(t)))]),
         (c"get_visbox", vec![gives!(|t| Constant(models::range(models::look(bones(t))).cast_const()))]),
         (c"bone_shape", vec![gives!(|t, bone: u16, is_local: bool| Table(move |l| tell_shape(t, bone, is_local, l)))]),
         (c"has_shapes", vec![gives!(|t| has_shapes(bones(t)))]),

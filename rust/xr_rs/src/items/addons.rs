@@ -272,6 +272,21 @@ impl Kept {
         [named(LAUNCHER), scope, named(SILENCER)].into_iter().flatten()
     }
 
+    /// `net_Spawn`: the configs can have fewer scopes than when the game was saved. The upgrades, which can add some, are on by
+    /// now. Gives the number of a scope that was on it and is gone.
+    pub fn lose_scope(&mut self, fit: &Fit) -> Option<u8> {
+        let number = self.now.scope;
+        if usize::from(number) < self.scopes.len() {
+            return None;
+        }
+        self.now.scope = 0;
+        let was_on = fit.scope == ATTACHABLE && self.now.on & SCOPE != 0;
+        if was_on {
+            self.now.on &= !SCOPE;
+        }
+        was_on.then_some(number)
+    }
+
     /// `net_Spawn`: a weapon that comes with a scope, but nobody said with which. The first in the list stands for none.
     pub fn choose_scope(&mut self, fit: &Fit, random: &Shared) -> bool {
         let chooses = fit.modular && self.now.scope == 0 && self.now.on & SCOPE != 0 && self.scopes.len() > 1;

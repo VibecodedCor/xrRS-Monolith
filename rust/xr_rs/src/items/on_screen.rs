@@ -9,10 +9,12 @@ use super::both_hands::{ArmNow, BothHands, Frame, Layers, Swaying, WholeHands, L
 use super::hand_calls::{Hand, Item};
 use super::hand_models::{Model, Models, MotionInfo, BoneCall, NO_BONE, NO_MOTION};
 use super::hands_game::{make, Game, Now, GAME};
-use super::hands_play;
+use super::hands_play::{self, OnTop};
 use super::held::{self, Measures, Motion, Motions, Script};
 use super::held_item::{HeldItem, SCOPE};
+use crate::graphics::animation::plays::MAX_PARTS;
 use crate::graphics::animation::walk::Instance;
+use crate::graphics::hands as models;
 use crate::math::{Matrix, Vec3};
 use crate::player_hud::{self as rules, NO_PART};
 use core::ffi::{c_void, CStr};
@@ -402,29 +404,48 @@ impl Hands {
 
     /// `anim_play`: what the hand of an item plays, 0 the right one. How long it takes, and its definition
     pub fn play(self, hand: u16, motion: u32, mix: bool, speed: f32) -> (u32, *const c_void) {
-        let who = match (hand, self.item(RIGHT).is_some() && self.item(LEFT).is_some()) {
+        unsafe { hands_play::play(self.0, self.who_plays(hand), motion, mix, speed, false) };
+        self.length(motion, speed, false)
+    }
+
+    /// 0 for both hands, 1 for the left and 2 for the right one
+    fn who_plays(self, hand: u16) -> u32 {
+        match (hand, self.item(RIGHT).is_some() && self.item(LEFT).is_some()) {
             (_, false) => 0,
             (0, _) => 2,
             _ => 1,
-        };
-        unsafe { hands_play::play(self.0, who, motion, mix, speed, false) };
-        self.length(motion, speed, false)
+        }
+    }
+
+    /// `create_hand_motion`: one more motion for a section. False if it has one of this name
+    pub fn add_motion(self, section: &CStr, alias: &CStr, of_hands: &CStr, of_item: &CStr) -> bool {
+        self.motions(section);
+        let (find, model) = (self.models().find, self.seen().models[RIGHT]);
+        let find = |name: &CStr| Some(unsafe { find(model, name.as_ptr()) }).filter(|id| *id != NO_MOTION);
+        self.all().motions(section).0.add(alias, [of_hands, of_item], find)
     }
 
     /// The motion of an item, or "idle" if it has none of the name
     fn play_item(self, model: Model, name: &CStr, section: &CStr, mix: bool, speed: f32, scale: f32) {
         let m = self.models();
-        let find = |name: &CStr| Some(unsafe { (m.find)(model, name.as_ptr()) }).filter(|id| *id != NO_MOTION);
-        let Some(motion) = find(name).or_else(|| find(c"idle")) else {
-            panic!("model has no motion [idle], section {}", section.to_string_lossy());
-        };
+        let motion = self.ready_item(model, name, section, scale);
         unsafe {
-            (m.root)(model, scale);
             for part in 0..(m.parts)(model) {
                 (m.cycle)(model, part, motion, mix, speed);
             }
             (m.changed)(model);
         }
+    }
+
+    /// The motion of an item for [`play_item`](Self::play_item). The root of its model stays where it is from now on
+    fn ready_item(self, model: Model, name: &CStr, section: &CStr, scale: f32) -> u32 {
+        let m = self.models();
+        let find = |name: &CStr| Some(unsafe { (m.find)(model, name.as_ptr()) }).filter(|id| *id != NO_MOTION);
+        let Some(motion) = find(name).or_else(|| find(c"idle")) else {
+            panic!("model has no motion [idle], section {}", section.to_string_lossy());
+        };
+        unsafe { (m.root)(model, scale) };
+        motion
     }
 
     // ---- what a script plays ----
@@ -1095,18 +1116,106 @@ impl HeldItem {
         let game = hands.game();
         let motion = self.motion(hands, name);
         let (variant, id, own_name) = hands.any(motion);
-        let speed = if speed != 1.0 { speed } else if motion.speed != 0.0 { motion.speed } else { 1.0 };
+        let speed = speed_of(motion, speed);
         let is_scope = usize::from(self.at) == SCOPE;
         let (millis, definition) = if is_scope { (0, null()) } else { hands.play(self.at, id, mix, speed) };
 
-        let scale = hands.item(RIGHT).filter(|_| is_scope).map_or(1.0, |main| main.scale_of_mounted(hands.seen()));
         let of_item = motion.for_item(own_name);
-        hands.play_item(self.model, of_item, self.section(), mix && mix_item, speed, scale);
+        hands.play_item(self.model, of_item, self.section(), mix && mix_item, speed, self.root_scale(hands));
         if !is_scope {
             game.camera_goes(self.owner, own_name);
         }
         Begun { definition, millis, speed, variant }
     }
+
+    /// Something mounted on the right item is as large as that one says.
+    fn root_scale(&self, hands: Hands) -> f32 {
+        let main = hands.item(RIGHT).filter(|_| usize::from(self.at) == SCOPE);
+        main.map_or(1.0, |main| main.scale_of_mounted(hands.seen()))
+    }
+
+    /// `add_anim_play`: a motion on top of what the item and its hand play. Nothing if it has none of this name
+    pub fn add(&self, hands: Hands, name: &CStr, mix: bool, speed: f32, whose: Whose) -> Option<Added> {
+        let motion = self.find(hands, name).filter(|motion| !motion.variants().is_empty())?;
+        let (_, id, own_name) = hands.any(motion);
+        let speed = speed_of(motion, speed);
+        let is_scope = usize::from(self.at) == SCOPE;
+        let mut added = Added::default();
+        if !is_scope && whose != Whose::Item {
+            added.hands = unsafe { hands_play::add(hands.0, hands.who_plays(self.at), id, mix, speed) };
+            added.hands_millis = hands.length(id, speed, false).0;
+        }
+        if whose != Whose::Hands {
+            let (m, model) = (hands.models(), self.model);
+            let motion = hands.ready_item(model, motion.for_item(own_name), self.section(), self.root_scale(hands));
+            let mut info = MotionInfo { definition: null(), stops: false, speed: 0.0, length: 0.0 };
+            unsafe {
+                added.item = (0..(m.parts)(model)).map(|part| models::play_on_top(model.cast(), part, motion, mix, speed)).collect();
+                (m.changed)(model);
+                (m.info)(model, motion, &mut info);
+            }
+            added.item_millis = if info.stops { rules::millis(info.length, info.speed, speed) } else { 0 };
+        }
+        if !is_scope {
+            hands.game().camera_goes(self.owner, own_name);
+        }
+        Some(added)
+    }
+
+    /// `ClearAddBlends`: these stop.
+    pub fn remove(&self, hands: Hands, added: &Added) {
+        let stop = |model: Model, numbers: &[u16]| {
+            for (part, &number) in numbers.iter().enumerate().filter(|(_, number)| **number != 0) {
+                unsafe { models::stop_on_top(model.cast(), part as u16, number) };
+            }
+        };
+        stop(self.model, &added.item);
+        for (model, numbers) in hands.seen().models.into_iter().zip(&added.hands) {
+            stop(model, numbers.as_ref().map_or(&[], |numbers| &numbers[..]));
+        }
+    }
+
+    /// All that plays on top, also in both hands
+    pub fn remove_all(&self, hands: Hands) {
+        let [right, left] = hands.seen().models;
+        for model in [self.model, right, left] {
+            (0..MAX_PARTS as u16).for_each(|part| unsafe { models::stop_on_top(model.cast(), part, 0) });
+        }
+    }
+}
+
+/// `speed` 1 is as the config says.
+fn speed_of(motion: &Motion, speed: f32) -> f32 {
+    if speed != 1.0 { speed } else if motion.speed != 0.0 { motion.speed } else { 1.0 }
+}
+
+/// Who plays something on top: `mode` of `anim_play_returns`
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Whose {
+    All,
+    Item,
+    Hands,
+}
+
+impl Whose {
+    pub fn from(mode: u16) -> Whose {
+        match mode {
+            2 => Whose::Item,
+            3 => Whose::Hands,
+            _ => Whose::All,
+        }
+    }
+}
+
+/// `anim_play_returns`: what has been played on top, and how long it takes
+#[derive(Default)]
+pub struct Added {
+    pub hands_millis: u32,
+    pub item_millis: u32,
+    /// Of the right hand and the left one
+    pub hands: [Option<OnTop>; 2],
+    /// For each part of its model
+    pub item: Vec<u16>,
 }
 
 /// What an item plays now

@@ -76,21 +76,22 @@ unsafe fn give(path: &[u8], to: *mut c_char) -> C {
     to
 }
 
-/// Writes a file from beginning to end. What goes wrong is told to the log.
-pub(crate) fn write_whole(name: &[u8], exclusive: bool, data: &[u8]) {
+/// Writes a file from beginning to end. What goes wrong is told to the log. False if the file could not be opened.
+pub(crate) fn write_whole(name: &[u8], exclusive: bool, data: &[u8]) -> bool {
     let name = name.to_ascii_lowercase();
     // SAFETY: the writer is only here.
     unsafe {
         let writer = writer_to(&name, exclusive);
         super::streams::writer_w(&mut *writer, data.as_ptr(), data.len() as u32);
-        end_file(writer);
+        end_file(writer)
     }
 }
 
 /// Closes a file that was written, and puts it on the list.
-pub(super) unsafe fn end_file(writer: *mut GameWriter) {
-    let Some((name, _)) = (unsafe { close_writer(writer) }) else { return };
+pub(super) unsafe fn end_file(writer: *mut GameWriter) -> bool {
+    let Some((name, _)) = (unsafe { close_writer(writer) }) else { return false };
     list(CString::from(name));
+    true
 }
 
 /// Puts a file that was written on the list, as it is on the disk now.
@@ -104,6 +105,23 @@ pub(crate) fn list(path: CString) {
     if let Ok(about) = std::fs::metadata(std::path::Path::new(&*wide(path.to_bytes()))) {
         files.register(path.to_bytes(), about.file_size() as u32, of_1970(about.last_write_time()));
     }
+}
+
+/// The same as [`wide`], for `std::fs`
+pub(crate) fn disk_path(path: &[u8]) -> std::path::PathBuf {
+    wide(path).into()
+}
+
+/// `GetDiskFreeSpaceEx`: how much this user may still write there. None if Windows does not say
+pub(crate) fn free_space(folder: &[u8]) -> Option<u64> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExA(folder: *const c_char, free: *mut u64, total: *mut u64, all_free: *mut u64) -> i32;
+    }
+    let (folder, mut free) = (CString::new(folder).ok()?, 0);
+    // SAFETY: a C string and a place for the answer, and null for those that nobody wants
+    let is_known = unsafe { GetDiskFreeSpaceExA(folder.as_ptr(), &mut free, core::ptr::null_mut(), core::ptr::null_mut()) } != 0;
+    is_known.then_some(free)
 }
 
 /// A path as Windows spells it with the letters of this PC

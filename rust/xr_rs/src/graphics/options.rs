@@ -236,7 +236,11 @@ impl Options {
         }
     }
     /// Whether the sun of this picture uses the smallest and largest depth of its shadow maps
-    pub(super) fn uses_min_max(&self, area: u32, has_shafts: bool) -> bool {
+    pub(super) fn uses_min_max(&self, area: u32, has_shafts: bool, maps: [u32; 3]) -> bool {
+        // It is too small for the first or last map if that is more than 1.5 times as large as the others.
+        if [maps[0], maps[2]].iter().any(|&pixels| pixels * 2 > self.smapsize * 3) {
+            return false;
+        }
         match self.dx10_minmax_sm {
             min_max::ON => true,
             min_max::WITH_SHAFTS => has_shafts,
@@ -335,7 +339,7 @@ pub extern "C-unwind" fn xr_rs_renderer_options(vendor: u32, level: u32, to: &mu
 /// `area`: of the screen in pixels
 #[no_mangle]
 pub extern "C" fn xr_rs_renderer_uses_min_max(options: &Options, area: u32, has_shafts: bool) -> bool {
-    options.uses_min_max(area, has_shafts)
+    options.uses_min_max(area, has_shafts, [0; 3])
 }
 /// So many pictures are taken in other places before it begins again.
 const PLACES: usize = 72;

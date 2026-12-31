@@ -46,7 +46,7 @@ pub struct Host {
     pub(in crate::graphics) see_from: extern "C-unwind" fn(view: &Matrix, project: &Matrix),
     pub(in crate::graphics) see_from_camera: extern "C-unwind" fn(),
     /// The smallest and largest depths of the shared map, for shafts of light
-    pub(in crate::graphics) minmax: extern "C-unwind" fn(),
+    pub(in crate::graphics) minmax: extern "C-unwind" fn(part: u32),
 
     // ---- Of lamps
     /// Where the body of a lamp is, for a question to the graphics card
@@ -154,5 +154,5 @@ pub extern "C" fn xr_rs_frame_lamps_start() {
 #[cfg(not(windows))]
 #[no_mangle]
 pub extern "C-unwind" fn xr_rs_frame_lamps_beside(jobs: &Jobs) {
-    jobs.work();
+    jobs.work(|_| ());
 }

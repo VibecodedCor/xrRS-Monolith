@@ -551,6 +551,11 @@ pub unsafe fn part_place(p: Part) -> Matrix {
     place
 }
 
+/// All joints of a shell, `get_JointByStoreOrder`
+pub unsafe fn joints(s: Shell) -> Vec<Joint> {
+    sh(s).joints.iter().map(|&joint| (*joint).face).collect()
+}
+
 /// `SetTransform` of a part, and nobody knows how it got there
 pub unsafe fn put_part(p: Part, to: &Matrix) {
     xr_rs_ph_part_set_pose(pt(p), to, history::NOWHERE);

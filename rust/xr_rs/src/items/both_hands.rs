@@ -582,6 +582,7 @@ impl WholeHands {
     /// The motions have moved the bones: layers of scripts, offsets, layers of movement and the lock to the camera.
     /// `bone` finds a bone of the model of a hand.
     pub fn add_layers(&mut self, l: &Layers, mut bone: impl FnMut(usize, &CStr) -> Option<Matrix>) {
+        let [has_right, has_left, _] = self.seen.items.map(|item| !item.is_null());
         let place = &mut self.seen.place;
         for layer in &mut self.layers {
             if !layer.on && layer.amount == 0.0 {
@@ -599,8 +600,11 @@ impl WholeHands {
                 layer.on = false; // it stays as it is and fades
             }
             let m = rules::layer(&layer.animator.place(), layer.amount, layer.power);
+            // Both hands turn about the same bone, that of the right model unless only the left hand has something to do.
+            let of_left = layer.part == LEFT as u32 || layer.part == BOTH && !has_right && has_left;
+            let about = if layer.pivot.is_empty() { None } else { bone(if of_left { LEFT } else { RIGHT }, &layer.pivot) };
             for hand in hands_of(layer.part) {
-                rules::add_layer(&mut place[hand], &m, bone(hand, &layer.pivot).as_ref());
+                rules::add_layer(&mut place[hand], &m, about.as_ref());
             }
         }
 
@@ -611,7 +615,7 @@ impl WholeHands {
             }
         }
 
-        let [right, left, _] = self.seen.items.map(|item| !item.is_null());
+        let [right, left] = [has_right, has_left];
         for layer in &mut self.movement {
             let Some(animator) = &mut layer.animator else { continue };
             if !layer.on && layer.amounts == [0.0; 2] {

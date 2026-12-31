@@ -442,7 +442,8 @@ pub fn next_shot(w: &mut RateOfFire, modes: &[i8]) -> bool {
         let longest = i32::from(modes.iter().copied().fold(0, i8::max));
         w.cycles_down && longest > 1 && w.shots < longest - 1
     };
-    w.counter = if fast { w.mode_shot_time } else { w.one_shot_time };
+    // Added, not set: what a frame was late counts for the next shot, or the rate would depend on the frame rate.
+    w.counter += if fast { w.mode_shot_time } else { w.one_shot_time };
     w.shots = w.shots.wrapping_add(1);
     true
 }
@@ -452,6 +453,11 @@ pub fn next_fire_mode(mode: i32, forward: bool, modes: u32) -> i32 {
     // As in C++, where the sum has 64 bits and no sign.
     let next = i64::from(mode.wrapping_add(if forward { 1 } else { -1 })) as u64;
     next.wrapping_add(modes.into()).checked_rem(modes.into()).unwrap_or(0) as i32
+}
+
+/// `ValidateFireMode`: a saved number can be too high for the modes that the configs give the weapon now.
+pub fn there_is_mode(mode: i32, modes: usize) -> i32 {
+    if usize::try_from(mode).is_ok_and(|mode| mode < modes) { mode } else { (modes as i32 - 1).max(0) }
 }
 
 // ---- ammunition --------------------------------------------------------------------------
@@ -886,10 +892,40 @@ mod tests {
             cycles_down: true,
         };
         let modes = [1, 2, -1];
-        assert!(next_shot(&mut w, &modes) && w.counter == 0.03 && w.shots == 1);
+        assert!(next_shot(&mut w, &modes) && w.counter == -0.1 + 0.03 && w.shots == 1);
         assert!(!next_shot(&mut w, &modes));
         (w.counter, w.working) = (-0.1, true);
-        assert!(next_shot(&mut w, &modes) && w.counter == 0.1);
+        assert!(next_shot(&mut w, &modes) && w.counter == 0.0);
         assert_eq!((next_fire_mode(0, false, 3), next_fire_mode(2, true, 3)), (2, 0));
+    }
+
+    #[test]
+    fn the_rate_does_not_depend_on_the_frames() {
+        let shots = |frame: f32| {
+            let mut w = RateOfFire {
+                counter: 0.0,
+                one_shot_time: 0.09,
+                mode_shot_time: 0.09,
+                shots: 0,
+                queue: -1,
+                mode: -1,
+                loaded: true,
+                working: true,
+                owes_shot: false,
+                cycles_down: false,
+            };
+            for _ in 0..(9.0 / frame) as u32 {
+                while next_shot(&mut w, &[-1]) {}
+                w.counter -= frame;
+            }
+            w.shots
+        };
+        assert!([0.05, 0.02, 0.005].into_iter().all(|frame| (99..=101).contains(&shots(frame))));
+    }
+
+    #[test]
+    fn a_saved_fire_mode_that_is_gone_is_the_usual_one() {
+        assert_eq!([-1, 0, 2, 3].map(|mode| there_is_mode(mode, 3)), [2, 0, 2, 2]);
+        assert_eq!(there_is_mode(4, 0), 0);
     }
 }

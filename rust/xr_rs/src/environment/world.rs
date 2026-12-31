@@ -170,12 +170,12 @@ unsafe fn script(name: &[u8]) -> Option<Function> {
 /// No louder than this is silence.
 use crate::math::EPS_S as SILENT;
 
-unsafe extern "C" fn thunder(_: *mut c_void, sound: *mut c_void, distance: f32, from: &Vec3) -> i32 {
+unsafe extern "C" fn thunder(_: *mut c_void, sound: *mut c_void, distance: f32, delay: f32, from: &Vec3) -> i32 {
     let sound = &*sound.cast::<Held>();
     let volume = script(b"_G.COnThunderboltSound").map_or(1.0, |ask| share(ask.answer((sound.name().to_bytes(), distance))));
     if volume > SILENT {
         let volume = (volume < 1.0).then_some(volume);
-        sound.play_once(&Once { at: *from, delay: distance / 300.0, volume, range: [distance / 2.0, distance * 2.0] });
+        sound.play_once(&Once { at: *from, delay, volume, range: [distance / 2.0, distance * 2.0] });
     }
     0
 }

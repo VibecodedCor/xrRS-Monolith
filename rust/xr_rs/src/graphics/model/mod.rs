@@ -31,7 +31,7 @@ use core::cell::Cell;
 use core::ffi::{c_char, c_void, CStr};
 use core::ptr::{null, null_mut};
 use std::ffi::CString;
-use std::sync::atomic::{AtomicPtr, Ordering::Relaxed};
+use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering::Relaxed};
 use std::sync::Arc;
 
 pub(super) mod ffi;
@@ -120,7 +120,7 @@ pub struct Visual {
     pub(super) hidden: Parts,
     pub(super) mesh: Mesh,
     /// The level of detail that was drawn last
-    pub(super) last_level: Cell<u32>,
+    pub(super) last_level: AtomicU32,
     /// Of [`FAR`]: how much of its bounding sphere it fills, about
     pub(super) far_factor: f32,
     /// Which shaders it gets: -1 for those without bones, else how many bones move a vertex, 0 for a single one for all
@@ -372,7 +372,7 @@ impl Visual {
             parts: Parts::NONE,
             hidden: Parts::NONE,
             mesh: Mesh::NONE,
-            last_level: Cell::new(0),
+            last_level: AtomicU32::new(0),
             far_factor: 0.0,
             skinning: -1,
             whole: null_mut(),
@@ -643,6 +643,9 @@ impl Visual {
                 (*part).mark(which, on, true);
             }
         }
+    }
+    pub(in crate::graphics) fn is_always_drawn(&self) -> bool {
+        self.flags & IGNORE_OPTIMIZATION != 0
     }
     unsafe fn ignore_optimization(&mut self, on: bool) {
         self.flags = if on { self.flags | IGNORE_OPTIMIZATION } else { self.flags & !IGNORE_OPTIMIZATION };

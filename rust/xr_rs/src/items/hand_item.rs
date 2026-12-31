@@ -219,13 +219,13 @@ impl Hand {
     pub(crate) unsafe fn follows(self, on: bool) {
         let Some(held) = self.on_screen().as_ref().filter(|held| !held.model.is_null()) else { return };
         if core::mem::replace(&mut self.it().watched, on) != on {
-            let model = held.model.cast();
+            let model = held.bones.cast();
             if on { models::watch(model, bones_moved, self.item()) } else { models::watch_none(model) }
         }
     }
 
     /// What it has in the hands, if it is there
-    fn shown(self) -> *mut HeldItem {
+    pub(crate) fn shown(self) -> *mut HeldItem {
         if self.is_on_screen() { self.on_screen() } else { null_mut() }
     }
 

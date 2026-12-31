@@ -22,7 +22,6 @@ use crate::attached::{self, family, life, owner};
 use crate::camera_lists::{self, ffi::*, CameraWork, Cameras, PictureWork};
 use crate::game_settings::{flags::{AF_GODMODE_RT, HUD_CROSSHAIR_RT, HUD_WEAPON_RT2}, psActorFlags, psHUD_Flags};
 use crate::input::owner::xr_rs_input_let_all_go;
-use crate::input::devices;
 use crate::interface::window_tree::Face;
 use crate::key_bindings::FIRST_BUTTON;
 use crate::interface::game_windows;
@@ -88,17 +87,10 @@ unsafe fn cameras() -> Try<&'static Cameras> {
     camera_lists::of_player().ok_or(NO_PLAYER)
 }
 
-const MOUSE_1: i32 = FIRST_BUTTON;
-const MOUSE_2: i32 = FIRST_BUTTON + 1;
 
-/// A key as if the player pressed it. The buttons of a mouse for the left hand are the other way round.
+/// A key as if the player pressed it
 unsafe fn key(what: Input, key: i32) -> Try<Nothing> {
     level()?;
-    let key = match key {
-        MOUSE_1 if devices::swapped() => MOUSE_2,
-        MOUSE_2 if devices::swapped() => MOUSE_1,
-        key => key,
-    };
     xr_rs_level_input(what, key, 0);
     DONE
 }

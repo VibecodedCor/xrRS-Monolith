@@ -891,10 +891,21 @@ unsafe fn it(display: Face) -> Rc<Display> {
 const IDLE: i32 = 0x800;
 
 pub unsafe fn make() -> Face {
+    make_at(None)
+}
+/// `at`: a window that becomes it
+pub unsafe fn make_at(at: Option<Face>) -> Face {
     let mut contact = Item::default();
     contact.load(c"maingame_ui", c"snd_new_contact", IDLE);
     let own = Rc::new(Display { map: UnsafeCell::default(), parts: OnceCell::new(), thing: Cell::new(null()), contact: RefCell::new(contact) });
-    let w = native::make_with(Kind::Window, Held::new(Kind::Window, own.clone()), 0.0);
+    let held = Held::new(Kind::Window, own.clone());
+    let w = match at {
+        Some(w) => {
+            native::begin_anew(w, Kind::Window, held);
+            w
+        }
+        None => native::make_with(Kind::Window, held, 0.0),
+    };
     own.build(Control::of(Kind::Window, w));
     w
 }

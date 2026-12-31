@@ -238,9 +238,13 @@ impl Fighter {
         }
     }
 
-    /// It is gone from the game.
-    pub(super) fn lose_weapon(&self) {
-        self.view.weapon.set(null());
+    /// `forget_best_item`: the thing is gone from the game. What he chose goes with it, since it was chosen together.
+    pub(super) fn forget_best(&self, thing: Thing) {
+        let view = &self.view;
+        let chosen = [&view.weapon, &view.ammo, &view.seen_weapon, &view.seen_ammo];
+        if chosen.iter().any(|it| it.get() == thing) {
+            chosen.iter().for_each(|it| it.set(null()));
+        }
     }
 
     /// Turns the bone of his head to `eyes`, or back.

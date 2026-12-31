@@ -2,6 +2,7 @@
 //! is. All that C++ makes comes from here. What Rust gives to C++ to free, or frees for it, has to as well.
 
 use super::crt::{HeapEntry, *};
+use super::say;
 use crate::crash;
 use core::ffi::{c_char, c_void};
 use core::ptr::{null_mut, write_bytes};
@@ -101,31 +102,43 @@ pub unsafe fn realloc(memory: *mut u8, size: usize) -> *mut u8 {
 
 static ONE_LOOKS: Mutex<()> = Mutex::new(());
 
-/// How many bytes are in use. `strict`: damage ends the game.
-pub fn in_use(strict: bool) -> usize {
+/// How many bytes are in use, 0 if it cannot be found out. `is_told`: then the log says so.
+pub fn in_use(is_told: bool) -> usize {
+    /// Other threads take memory meanwhile, so a look that fails starts over.
+    const TRIES: u32 = 3;
     const USED: i32 = 1;
+    const EMPTY: i32 = -1;
     const OK: i32 = -2;
+    const END: i32 = -5;
     let _one = ONE_LOOKS.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut entry = HeapEntry { place: null_mut(), size: 0, is_used: 0 };
-    let mut all = 0;
-    let end = loop {
-        // SAFETY: the runtime fills it.
-        match unsafe { _heapwalk(&mut entry) } {
-            OK if entry.is_used == USED => all += entry.size,
-            OK => {}
-            end => break end,
+    let mut end = OK;
+    for _ in 0..TRIES {
+        let mut entry = HeapEntry { place: null_mut(), size: 0, is_used: 0 };
+        let mut all = 0;
+        end = loop {
+            // SAFETY: the runtime fills it.
+            match unsafe { _heapwalk(&mut entry) } {
+                OK if entry.is_used == USED => all += entry.size,
+                OK => {}
+                end => break end,
+            }
+        };
+        if matches!(end, EMPTY | END) {
+            return all;
         }
-    };
-    let damage = match end {
-        -6 => "bad pointer to heap",
-        -3 => "bad start of heap",
-        -4 => "bad node in heap",
-        _ => return all,
-    };
-    if strict {
-        crash::fatal(damage);
     }
-    all
+    if is_told {
+        say::say(format!("! [x-ray]: heap walk failed {TRIES} times, last status {end}, process heap stats unavailable"));
+    }
+    0
+}
+
+/// As texts say it
+pub(crate) fn in_use_text(is_told: bool) -> String {
+    match in_use(is_told) {
+        0 => "unavailable".into(),
+        bytes => format!("{} K", bytes / 1024),
+    }
 }
 
 /// Whether there is memory at a place that can be read, though nothing may live there any more

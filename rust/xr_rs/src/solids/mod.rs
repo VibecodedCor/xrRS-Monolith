@@ -28,7 +28,7 @@ use crate::engine_core::configs;
 use crate::entities::fields::NetState;
 use crate::anomalies::artefact::Artefact;
 use crate::entities::packets::{body_read, body_write};
-use crate::graphics::hands::{self as models, Bones};
+use crate::graphics::hands::{self as models, Bones, Instance};
 use crate::items::gun::{Arm, Gun};
 use crate::items::rocket::{self, Rocket};
 use crate::net_packet::NetPacket;
@@ -218,10 +218,75 @@ unsafe fn appear(s: *mut Solid) {
     (*s).ignores = passes(b"map", rules::ignores::MAP) | passes(b"obj", rules::ignores::OBJECTS) | passes(b"npc", rules::ignores::PEOPLE);
 }
 
-unsafe fn scale(s: *mut Solid, shell: Shell) {
-    if (*s).scale != 0.0 {
-        hands::set_scale(shell, (*s).scale);
+/// `has_shell_scale`: how large its section wants it, if not as its model is
+unsafe fn own_scale(s: *mut Solid) -> Option<f32> {
+    let scale = (*s).scale;
+    (scale != 0.0 && scale != 1.0).then_some(scale)
+}
+
+/// `scale_physic_shell`: each part of a fresh shell grows from its own frame, so that the shapes lie where the scaled model is drawn.
+pub(crate) unsafe fn scale(s: *mut Solid, shell: Shell) {
+    let Some(scale) = own_scale(s) else { return };
+    let places: Vec<Matrix> = parts(shell).map(|part| hands::part_place(part)).collect();
+    hands::set_scale(shell, scale);
+    parts(shell).zip(&places).for_each(|(part, place)| hands::put_part(part, place));
+    // Their anchors have to match where the bodies are again.
+    for joint in hands::joints(shell) {
+        hands::stop_joint(joint);
+        hands::start_joint(joint);
     }
+}
+
+/// What is held has no shell, so its root bone is scaled and the others follow. SAFETY: the item takes this off when it is let go.
+unsafe extern "C-unwind" fn scale_root(bone: *mut Instance) {
+    let s = (*bone).callback_param().cast::<Solid>();
+    let model = bones(s);
+    // A hidden root keeps its last matrix, which would grow each time.
+    if model.is_null() || !models::is_seen(model, models::root(model)) {
+        return;
+    }
+    if let Some(scale) = own_scale(s) {
+        let place = Instance::matrices(bone).0;
+        *place = (*place).mul_43(&Matrix::scale(Vec3::new(scale, scale, scale)));
+    }
+}
+
+/// `add_shell_scale_callback`, unless something else is called for its root, and `remove_shell_scale_callback`
+pub(crate) unsafe fn scale_held(s: *mut Solid, on: bool) {
+    let model = bones(s);
+    if model.is_null() || own_scale(s).is_none() {
+        return;
+    }
+    let root = models::root(model);
+    let mut tie = models::Tie { kind: 0, call: None, whom: null_mut(), overwrites: false };
+    models::tie_of(model, root, &mut tie);
+    let is_ours = tie.call.is_some() && tie.whom == s.cast() && tie.kind == models::CUSTOM;
+    if on && tie.call.is_none() {
+        models::tie(model, root, models::CUSTOM, scale_root, s.cast(), false);
+        models::calculate_anew(model);
+    } else if !on && is_ours {
+        models::untie(model, root);
+    }
+}
+
+/// `shell_scale_point`: a point of the model, where the scaled one is drawn. It grows from the root of the shell when it lies on the
+/// ground, and from the root bone when it is held.
+pub(crate) unsafe fn scaled_point(object: Object, point: Vec3) -> Vec3 {
+    let s = object.solid();
+    let (Some(scale), model) = (own_scale(s), bones(s)) else { return point };
+    if model.is_null() {
+        return point;
+    }
+    let pivot = match some((*s).shell).filter(|&shell| hands::is_active(shell)) {
+        Some(shell) => hands::bone_of(hands::part(shell, 0)),
+        None => models::root(model),
+    };
+    grown((*models::bone(model, pivot)).c, point, scale)
+}
+
+/// `Fvector::lerp`, also beyond its ends
+fn grown(from: Vec3, point: Vec3, scale: f32) -> Vec3 {
+    from.mul(1.0 - scale).add(point.mul(scale))
 }
 
 /// `activate_physic_shell`: somebody lets go of it, and it flies ahead.

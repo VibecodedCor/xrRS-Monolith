@@ -176,8 +176,11 @@ fn begin_files(options: impl Fn(&str) -> bool, folder: &[u8], ltx: Option<&[u8]>
     }
     say("File System Ready...");
     let (files, archives) = list.counts();
-    let used = (memory::in_use(true) as i64 - before as i64) / 1024;
-    say(format!("FS: {files} files cached {archives} archives, {used}Kb memory used."));
+    let used = match (before, memory::in_use(true)) {
+        (0, _) | (_, 0) => "memory used unavailable".into(),
+        (before, now) => format!("{}Kb memory used", (now as i64 - before as i64) / 1024),
+    };
+    say(format!("FS: {files} files cached {archives} archives, {used}."));
     me.flags.fetch_or(READY, Relaxed);
     say(format!("Init FileSystem {:.6} sec", began.elapsed().as_secs_f32()));
 
@@ -237,9 +240,8 @@ pub(crate) fn begin(name: &[u8], ltx: Option<&[u8]>) {
         say("Found commandline file!");
     }
     // Before the file system and the game start their workers. It also holds for the log's thread, which there already is.
-    if is_given("no_cpu_affinity") {
-        say("* CPU affinity: automatic selection disabled by -no_cpu_affinity");
-    } else {
+    if is_given("cpu_affinity") {
+        say("* CPU affinity: automatic selection enabled by -cpu_affinity");
         processor::choose_cores();
     }
     begin_files(is_given, &folder, ltx, started.line.to_bytes());

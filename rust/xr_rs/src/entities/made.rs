@@ -11,6 +11,7 @@ use crate::game_logic::date_time::{generate_time, DateTime};
 use crate::hit::kind as hit;
 use crate::materials::is_true;
 use crate::math::scalar::deg2rad;
+use crate::math::Vec3;
 use crate::num;
 use crate::weather_config::Section;
 use core::ffi::CStr;
@@ -228,7 +229,7 @@ pub fn made(class: Kind, e: Entity, from: &Section, now: u32) -> Result<(), Unkn
         Kind::ALifeObjectClimable => {
             set_text(&mut e.new_fields::<ALifeObjectClimableFields>().material, c"materials\\fake_ladders".as_ptr());
         }
-        Kind::ALifeStationaryMgun => _ = e.new_fields::<ALifeStationaryMgunFields>(),
+        Kind::ALifeStationaryMgun => e.new_fields::<ALifeStationaryMgunFields>().enemy_dir = Vec3::new(0.0, 0.0, 1.0),
         Kind::ALifeTeamBaseZone => _ = e.new_fields::<ALifeTeamBaseZoneFields>(),
         Kind::ALifeInventoryBox => {
             let inventory_box = e.new_fields::<ALifeInventoryBoxFields>();

@@ -106,7 +106,7 @@ pub struct Environment {
     suns: Config,
     lanes: Lanes,
 }
-const _: () = assert!(size_of::<Shown>() == 200 && core::mem::offset_of!(Mixed, pictures) == 216 && size_of::<SkyMix>() == 48);
+const _: () = assert!(size_of::<Shown>() == 200 && core::mem::offset_of!(Mixed, pictures) == 216);
 const _: () = assert!(core::mem::offset_of!(Environment, boost) == 64 && core::mem::offset_of!(Environment, sun) == 92);
 
 /// `wind_strength_factor`, which anomalies change for a while. There is a weather as long as there are objects.
@@ -292,7 +292,7 @@ impl Environment {
         if !self.paused {
             let current = &mut *self.current;
             let [from, to] = [a, b].map(|env| &*Description::of(env));
-            current.pictures = SkyMix { from: from.pictures.clone(), to: to.pictures.clone() };
+            current.pictures.change(&from.pictures, &to.pictures);
             let [wetting, drying, _] = ssfx_wetness_multiplier.get();
             let settings = Settings {
                 vis_distance: psVisDistance.get(),
@@ -364,6 +364,7 @@ impl Environment {
         let all = [&*names.sky, &*names.reflected, &*names.clouds];
         sky::load_pictures(to, &all);
         if self.paused {
+            to.load_sky();
             let shown = &mut (*self.current).pictures;
             for at in [&mut shown.from, &mut shown.to] {
                 for (name, at, new) in [
@@ -580,6 +581,13 @@ impl Environment {
     pub(crate) unsafe fn effect_left() -> (bool, f32) {
         let now = &(*now()).lists.now;
         (now.effect != 0, now.effect_left)
+    }
+    /// A script wants a bolt from this collection. False if there cannot be one
+    pub(crate) unsafe fn wants_bolt(collection: &CStr, wanted: &crate::thunderbolt::Wanted) -> bool {
+        let e = now();
+        let eye = (*crate::engine_device::data()).numbers.position;
+        let is_there = !(*e).current.is_null() && sky::loaded((*e).sky) && crate::navigation::here::has_level();
+        is_there && wanted.is_possible(eye, (*(*e).current).shown.look.far_plane) && sky::want_bolt((*e).sky, collection.as_ptr(), wanted)
     }
 }
 

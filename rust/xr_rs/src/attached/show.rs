@@ -10,7 +10,8 @@ use crate::text_and_console::settings::say;
 use crate::graphics::picture_list::{xr_rs_pictures_cull, xr_rs_pictures_world, EVERY_SIDE, USUAL_SIDE};
 use crate::interface::screen::in_world;
 use crate::math::{color, Matrix, Vec3};
-use crate::scripts::bind::offer::{Pointer, Text};
+use crate::scripts::added_motions;
+use crate::scripts::bind::offer::{Answer, Pointer, Text};
 use crate::scripts::calls::Function;
 use crate::scripts::windows::{self, ScriptDialog};
 use core::ffi::{c_char, CStr};
@@ -150,6 +151,25 @@ pub unsafe fn play(t: T, name: Text, mixes: bool, speed: f32) -> u32 {
     length
 }
 
+/// Null for a model without motions
+pub unsafe fn moves_of(t: T) -> Moves {
+    models::moves(bones::bones(t))
+}
+
+pub unsafe fn some_moves(t: T) -> Option<Moves> {
+    Some(moves_of(t)).filter(|moves| !moves.is_null())
+}
+
+/// `PlayMotion_Add`: on top of what it plays
+pub unsafe fn play_on_top(t: T, name: Text, mixes: bool, speed: f32) -> impl Answer {
+    let numbers = added_motions::play_attached(moves_of(t), name, mixes, speed);
+    if let Some(moves) = some_moves(t) {
+        models::go_on(moves);
+        models::calculate_anew(bones::bones(t));
+    }
+    numbers
+}
+
 unsafe fn motion(a: Moves, name: *const c_char) -> Option<u32> {
     let motion = models::motion(a, name);
     (motion != u32::MAX).then_some(motion)
@@ -218,6 +238,14 @@ pub unsafe fn each_of_owner(t: T, mut what: impl FnMut(T)) {
         if (*other).whole.seen.kind == kind {
             what(other);
         }
+    });
+}
+
+/// What hangs on the owner of its model moves with it, and is placed on it.
+pub unsafe fn update_owner(t: T) {
+    each_of_owner(t, |other| {
+        update(other, frame());
+        place::update(other, bones::bones(t), (*t).at);
     });
 }
 

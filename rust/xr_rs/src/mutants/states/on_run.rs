@@ -66,6 +66,10 @@ impl AttackOnRun {
     pub(super) fn begin(&mut self, now: u32, game: Mutant) {
         self.target_node = NOWHERE;
         self.attacks = 0;
+        // The strike of an attack before this one, which would never end otherwise
+        if STRIKES.contains(&game.number(Ask::Override)) {
+            game.act(Ask::DoClearOverride, 0);
+        }
         self.attack_side = if game.rand(2) != 0 { side::RIGHT } else { side::LEFT };
         self.min_time_since = 0;
         self.min_time_period = 0;

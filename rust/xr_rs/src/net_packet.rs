@@ -16,7 +16,7 @@
 //! Kept exactly as in the C++:
 //! * reads do not look at `count`: reading past the written part returns whatever
 //!   bytes are in the buffer (the engine checks this only in debug builds);
-//! * `w_seek` may patch bytes past `count`;
+//! * `w_seek` changes only bytes that are written already;
 //! * the quantised floats, angles and directions use the same single-precision steps
 //!   in the same order, and `iFloor` keeps its behaviour for huge values, infinities
 //!   and NaN (shift counts wrap at 32, as on x86).
@@ -219,9 +219,9 @@ impl NetPacket {
         Ok(())
     }
 
-    /// `w_seek`: overwrites bytes at `pos` without moving the write position.
+    /// `w_seek`: overwrites bytes at `pos` without moving the write position. Only what is written already: scripts can name any place.
     pub fn w_seek(&mut self, pos: u32, p: &[u8]) -> Result<()> {
-        if p.len() > NET_PACKET_SIZE_LIMIT || pos > LIMIT - p.len() as u32 {
+        if (self.count as usize).checked_sub(p.len()).is_none_or(|last| pos as usize > last) {
             return Err(PacketError::OutOfBuffer);
         }
         self.data[pos as usize..pos as usize + p.len()].copy_from_slice(p);

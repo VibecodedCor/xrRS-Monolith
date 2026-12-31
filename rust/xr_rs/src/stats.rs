@@ -31,16 +31,16 @@ pub struct Stats {
 }
 
 impl Stats {
-    /// `render_ms` is how long the renderer took.
-    fn frame(&mut self, dt: f32, render_ms: f32, triangles: u32, memory_calls: f32) {
+    /// `seconds`: from the picture before this one, if there was one in the last frame. `render_ms` is how long the renderer took.
+    fn frame(&mut self, seconds: Option<f64>, render_ms: f32, triangles: u32, memory_calls: f32) {
         const NEW: f32 = 0.3;
         const OLD: f32 = 1.0 - NEW;
-        if dt > EPS_S {
-            self.fps = OLD * self.fps + NEW * (1.0 / dt);
-            if render_ms > EPS_S {
-                self.triangles = OLD * self.triangles + NEW * triangles as f32 / (render_ms * 1000.0);
-                self.render_fps = OLD * self.render_fps + NEW * 1000.0 / render_ms;
-            }
+        if let Some(seconds) = seconds {
+            self.fps = (1.0 / seconds) as f32;
+        }
+        if render_ms > EPS_S {
+            self.triangles = OLD * self.triangles + NEW * triangles as f32 / (render_ms * 1000.0);
+            self.render_fps = OLD * self.render_fps + NEW * 1000.0 / render_ms;
         }
         self.memory = if memory_calls > self.memory { memory_calls } else { 0.9 * self.memory + 0.1 * memory_calls };
     }
@@ -177,16 +177,17 @@ fn page(s: &Stats, t: &Counted, sounds: &Sounds, clock_reads: u32, font: &mut Ga
         ($($a:tt)*) => { p.say(format_args!($($a)*)) };
     }
 
-    say!("FPS/RFPS:    {:3.1}/{:3.1}", s.fps, s.render_fps);
+    say!("FPS/RFPS:    {:5.1}/{:5.1}", s.fps, s.render_fps);
     say!("TPS:         {:2.2} M", s.triangles);
     p.renderer(1);
     p.renderer(3);
     p.space();
 
-    let of_engine = |ms: f32| 100.0 * ms / t.engine.ms;
+    let of_engine = |ms: f32| if t.engine.ms > 0.0 { 100.0 * ms / t.engine.ms } else { 0.0 };
     say!("*** ENGINE:  {:2.2}ms", t.engine.ms);
     say!("Memory:      {:2.2}a", s.memory);
-    say!("uClients:    {:2.2}ms, {:2.1}%, crow({})/active({})/total({})", t.clients.ms, of_engine(t.clients.ms), t.crows, t.active, t.objects);
+    say!("uClients:    {:2.2}ms, {:2.1}%", t.clients.ms, of_engine(t.clients.ms));
+    say!("  Objects:   crow[{}] active[{}] total[{}]", t.crows, t.active, t.objects);
     say!("uSheduler:   {:2.2}ms, {:2.1}%", t.scheduler.ms, of_engine(t.scheduler.ms));
     say!("uSheduler_L: {:2.2}ms", t.scheduler_load);
     say!("Physics:     {:2.2}ms, {:2.1}%", t.physics.ms, of_engine(t.physics.ms));
@@ -231,10 +232,12 @@ struct Shown {
     stats: Stats,
     /// What `system.ltx` wants to be told for 1000 of 2000 frames
     evaluation: Vec<Vec<u8>>,
+    /// The last frame that was counted, and when, in ticks
     last: u32,
+    last_time: u64,
 }
 static SHOWN: Mutex<Shown> =
-    Mutex::new(Shown { font: None, stats: Stats { fps: 30.0, render_fps: 30.0, triangles: 0.0, memory: 0.0 }, evaluation: vec![], last: 0 });
+    Mutex::new(Shown { font: None, stats: Stats { fps: 30.0, render_fps: 30.0, triangles: 0.0, memory: 0.0 }, evaluation: vec![], last: u32::MAX, last_time: 0 });
 
 fn shown() -> MutexGuard<'static, Shown> {
     SHOWN.lock().unwrap_or_else(PoisonError::into_inner)
@@ -263,23 +266,27 @@ pub(crate) fn picture_goes() {
 /// Only the thread that draws, between the begin and the end of a picture
 pub(crate) unsafe fn show() {
     let d = data();
-    let (at, dt) = ((*d).time.global_ms, (*d).time.delta);
+    let number = (*d).frame;
     let mut all = shown();
     let shown = &mut *all;
-    if core::mem::replace(&mut shown.last, at) == at {
+    let before = core::mem::replace(&mut shown.last, number);
+    if before == number {
         return;
     }
     let per_second = the().counter().per_second;
+    // By the real clock: that of the game can be paused, and a frame of it has a longest length.
+    let time = now();
+    let last_time = core::mem::replace(&mut shown.last_time, time);
+    let seconds = (number == before.wrapping_add(1) && last_time != 0 && time > last_time).then(|| (time - last_time) as f64 / per_second as f64);
     timers().iter_mut().for_each(|t| t.ms = shown_time(t.ms, t.ticks, per_second));
 
     let counted = xr_rs_counted.get();
     let reads = cpp::reads();
     let sounds = crate::sound::engine::game::counts();
-    let is_drawn = dt > EPS_S && counted.render.ms > EPS_S;
-    let triangles = if is_drawn { crate::graphics::backend::Renderer::game().triangles_drawn() } else { 0 };
-    shown.stats.frame(dt, counted.render.ms, triangles, reads[0] as f32);
+    let triangles = if counted.render.ms > EPS_S { crate::graphics::backend::Renderer::game().triangles_drawn() } else { 0 };
+    shown.stats.frame(seconds, counted.render.ms, triangles, reads[0] as f32);
 
-        let is_active = (*d).is_active != 0;
+    let is_active = (*d).is_active != 0;
     if let Some(font) = &mut shown.font {
         let height = (*d).size[1] as f32;
         let small = 0.01 * height;
@@ -296,7 +303,8 @@ pub(crate) unsafe fn show() {
             (font.pen.height, font.pen.color, font.pen.at) = (small, 0xffff_ffff, Vec2::new(0.0, 0.0));
             if is_active {
                 page(&shown.stats, &counted, &sounds, reads[1], font);
-                font.pen.at = Vec2::new(500.0, 0.0);
+                // Beside as many letters as the longest line has
+                font.pen.at = Vec2::new(64.0 * font.font().byte_width(b'0'), 0.0);
                 renderer::show_lamps(|line: String| font.write(line.as_bytes()));
             }
             font.draw();
@@ -321,9 +329,9 @@ mod tests {
     #[test]
     fn smoothed_numbers() {
         let mut s = Stats { fps: 0.0, render_fps: 0.0, triangles: 0.0, memory: 10.0 };
-        s.frame(0.0, 1.0, 1, 0.0);
+        s.frame(None, 0.0, 1, 0.0);
         assert_eq!((s.fps, s.memory), (0.0, 9.0));
-        s.frame(0.5, 0.0, 1, 20.0);
-        assert_eq!((s.fps, s.triangles, s.memory), (0.6, 0.0, 20.0));
+        s.frame(Some(0.5), 0.0, 1, 20.0);
+        assert_eq!((s.fps, s.triangles, s.memory), (2.0, 0.0, 20.0));
     }
 }

@@ -1161,12 +1161,14 @@ pub unsafe fn collide<H: Host>(
         let v = corners(tri);
         neg = Triangle::new(tri, p, &v);
         neg_contains_center = neg.contains(&v, p);
-        if neg.dist < 0.0 || (!neg_contains_center && !no_last_pos) {
+        // Beside the triangle it goes back to where it was last. If that is not known the contact begins anew.
+        if if neg_contains_center { neg.dist < 0.0 } else { !no_last_pos } {
             neg.depth = c.reach(neg.norm) - neg.dist;
             neg_depth = neg.depth;
             intersect = true;
         } else {
             *memory.pushing_neg = false;
+            neg_contains_center = true;
         }
     }
     if was_pushing_b {
@@ -1205,8 +1207,9 @@ pub unsafe fn collide<H: Host>(
             continue;
         }
 
-        let last_dist = last_pos.dot(t.norm) - t.pos;
-        if (last_dist < 0.0 && !pushing) || !box_touches(p, half, &v) {
+        // From infinitely far it would be no number, or minus infinity, as the triangle lies.
+        let last_dist = if no_last_pos { 0.0 } else { last_pos.dot(t.norm) - t.pos };
+        if !(last_dist >= 0.0 || pushing) || !box_touches(p, half, &v) {
             continue;
         }
         let passable = host.passable(material(&*tri));
@@ -1247,7 +1250,8 @@ pub unsafe fn collide<H: Host>(
     }
 
     if intersect && neg_depth < f32::INFINITY {
-        let hidden = in_front.iter().any(|t| t.contains(&corners(t.tri), p) && ignored(&neg, t, level.verts));
+        // Those in front only decide how a contact begins.
+        let hidden = !pushing && in_front.iter().any(|t| t.contains(&corners(t.tri), p) && ignored(&neg, t, level.verts));
         if !hidden {
             if neg_contains_center {
                 let count = c.behind(&neg, flags, out);

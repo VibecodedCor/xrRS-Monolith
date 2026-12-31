@@ -62,7 +62,7 @@ unsafe fn moved(t: T) {
         let bone = bone_or_root(bones::bones(t), (*t).whole.seen.light_bone);
         xr_rs_script_light_put(light.cast(), &seen(&*(*t).at, &*bone, None));
     }
-    show::each_of_owner(t, |other| update(other, bones::bones(t), (*t).at));
+    show::update_owner(t);
 }
 
 /// The left arm has the first bones of the hands.

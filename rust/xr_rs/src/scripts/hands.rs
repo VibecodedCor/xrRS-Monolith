@@ -5,6 +5,7 @@
 
 use super::bind::offer::{free, known, offer_in, offer_to_all, overload, Answer, Any, New, Nothing, Pointer, Text, With};
 use super::bind::whole::Whole;
+use super::added_motions;
 use super::lua::{lua, State, BOOLEAN, STRING, TABLE};
 use super::records::GameObject;
 use super::surroundings::say;
@@ -229,6 +230,20 @@ unsafe fn named(function: &str, name: Text) -> Option<(Model, u32)> {
     Some((model, motion))
 }
 
+unsafe fn right_model() -> Option<models::Moves> {
+    hands().map(|hands| hands.seen.models[RIGHT].cast()).filter(|model: &models::Moves| !model.is_null())
+}
+
+/// A name for one more motion of the hands and of an item with this section
+unsafe fn load_motion(section: Text, alias: Text, of_hands: Text, of_item: Text) -> bool {
+    let Some(hands) = hands() else { return false };
+    if !hands.game.has_section(cstr(section)) {
+        log(&[b"!load_motion section [", cstr(section).to_bytes(), b"] does not exist"]);
+        return false;
+    }
+    added_motions::load_for(cstr(section), alias, of_hands, of_item)
+}
+
 unsafe fn marks(l: *mut State, name: Text) -> Here {
     table(l, || {
         let Some((model, motion)) = named("get_hand_motion_marks", name) else { return };
@@ -427,6 +442,15 @@ pub(super) unsafe fn offer(l: *mut State) {
         (c"list_hand_motions", free(|section: Text| With(move |l| unsafe { list_motions(l, section) }))),
         (c"get_hand_motion_marks", free(|name: Text| With(move |l| unsafe { marks(l, name) }))),
         (c"set_hand_motion_marks", free(|name: Text, table: Any| unsafe { set_marks(name, table) })),
+        (c"list_hand_motions_total", free(|| unsafe { added_motions::list(right_model()) })),
+        (c"get_hand_motion_flags", free(|name: Text| unsafe {
+            named("get_hand_motion_flags", name);
+            added_motions::flags(right_model(), name)
+        })),
+        (c"set_hand_motion_flags", free(|name: Text, flags: u16, instead: bool| unsafe {
+            named("set_hand_motion_flags", name).is_some() && added_motions::set_flags(right_model(), name, flags, instead)
+        })),
+        (c"load_motion", free(|section: Text, alias: Text, of_hands: Text, of_item: Text| unsafe { load_motion(section, alias, of_hands, of_item) })),
     ]);
     offer_in(l, c"hud_adjust", &[
         (c"enabled", free(|on: bool| unsafe { each(|h| h.seen.tool.on = on) })),

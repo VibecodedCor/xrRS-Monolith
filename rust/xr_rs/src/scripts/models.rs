@@ -103,7 +103,7 @@ impl Thing {
     unsafe fn held(self) -> Option<Held> {
         let item = Hand::of(self.0?)?.on_screen();
         let none = Held { item, model: null_mut(), section: null() };
-        Some(item.as_ref().map_or(none, |it| Held { item, model: it.model.cast(), section: it.section().as_ptr() }))
+        Some(item.as_ref().map_or(none, |it| Held { item, model: it.bones.cast(), section: it.section().as_ptr() }))
     }
 
     unsafe fn is_player(self) -> bool {

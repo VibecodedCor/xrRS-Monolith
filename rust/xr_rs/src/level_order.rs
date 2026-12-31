@@ -58,6 +58,8 @@ questions! {
         CountObjects,
         TellLeft,
         ClearWorld,
+        /// 1: objects go in the order in which they are told to, as scripts expect it
+        DestroyInOrder,
 
         // ---- the end ----
         TellEnd,
@@ -147,6 +149,7 @@ const TURNS: u32 = 20;
 /// `CLevel::remove_objects`
 pub(crate) fn remove_objects(game: Game<Ask>) {
     let was_near = game.number(Ask::IsNear);
+    game.act(Ask::DestroyInOrder, game.is(Ask::HasServer) as _);
     for _ in 0..TRIES {
         // Without a server the start went wrong before any object came.
         if game.is(Ask::HasServer) {
@@ -166,6 +169,7 @@ pub(crate) fn remove_objects(game: Game<Ask>) {
         }
         game.act(Ask::TellLeft, left);
     }
+    game.act(Ask::DestroyInOrder, 0);
     game.act(Ask::ClearWorld, 0);
     game.act(Ask::SetNear, was_near);
 }

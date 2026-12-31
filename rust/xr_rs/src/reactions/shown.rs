@@ -23,7 +23,7 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_void, CStr};
 use core::mem::offset_of;
 use core::ptr::null_mut;
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::AcqRel, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// `STYPE_PARTICLE`
@@ -96,7 +96,7 @@ impl Shown {
                 is_over: AtomicBool::new(false),
                 goes_with_game,
                 is_looped: limit <= 0.0,
-                is_late: AtomicBool::new(WORKS.load(Acquire)),
+                is_late: AtomicBool::new(runs()),
             });
             spatial::set_drawn(&it.thing, Arc::as_ptr(&it).cast_mut().cast());
             it
@@ -220,7 +220,7 @@ impl Shown {
         let now = now().0;
         (*it).last.store(now.wrapping_sub(33), Relaxed);
         Shown::told_where(it);
-        if (*it).is_late.swap(false, Relaxed) && WORKS.load(Acquire) {
+        if (*it).is_late.swap(false, Relaxed) && runs() {
             Shown::change(it, now);
         }
     }
@@ -297,8 +297,15 @@ static ALL: Mutex<Vec<Ref>> = Mutex::new(Vec::new());
 static NEW: Mutex<Vec<Ref>> = Mutex::new(Vec::new());
 /// `ps_needtoplay`: they play from the next frame on.
 static WAITING: Mutex<Vec<Ref>> = Mutex::new(Vec::new());
-/// The worker is at them.
-static WORKS: AtomicBool = AtomicBool::new(false);
+/// What is done about them in this frame: nothing (more), it is to be done, somebody is at it
+static STATE: AtomicU32 = AtomicU32::new(IDLE);
+const IDLE: u32 = 0;
+const QUEUED: u32 = 1;
+const RUNS: u32 = 2;
+
+fn runs() -> bool {
+    STATE.load(Acquire) == RUNS
+}
 
 fn lock(list: &Mutex<Vec<Ref>>) -> MutexGuard<'_, Vec<Ref>> {
     list.lock().unwrap_or_else(PoisonError::into_inner)
@@ -310,10 +317,12 @@ fn sweep(gone: impl Fn(&Ref) -> bool) {
     drop(removed);
 }
 
-/// Changes all by the time that has passed.
+/// Changes all by the time that has passed. The worker and whoever waits for it both come here; the first one does it.
 fn work() {
+    if STATE.compare_exchange(QUEUED, RUNS, AcqRel, Relaxed).is_err() {
+        return;
+    }
     let (now, delta) = now();
-    WORKS.store(true, Release);
     let all = lock(&ALL);
     // SAFETY: the list has them.
     unsafe {
@@ -330,7 +339,7 @@ fn work() {
         }
     }
     drop(all);
-    WORKS.store(false, Release);
+    STATE.store(IDLE, Release);
 }
 
 fn has_worker() -> bool {
@@ -350,6 +359,7 @@ pub extern "C-unwind" fn xr_rs_shown_frame() {
     let new = core::mem::take(&mut *lock(&NEW));
     lock(&ALL).extend(new);
     sweep(Ref::is_over);
+    STATE.store(QUEUED, Release);
     if !has_worker() {
         work();
     }
@@ -363,11 +373,12 @@ pub extern "C-unwind" fn xr_rs_shown_work() {
     }
 }
 
-/// Until the worker has done its part
+/// Until they are done. Nobody waits for a worker that has not begun yet.
 #[no_mangle]
-pub extern "C" fn xr_rs_shown_wait() {
+pub extern "C-unwind" fn xr_rs_shown_wait() {
+    work();
     let mut turns = 0u32;
-    while WORKS.load(Acquire) {
+    while runs() {
         turns += 1;
         if turns < 64 {
             core::hint::spin_loop();
@@ -384,7 +395,10 @@ pub(crate) fn clear_shown(all: bool) {
         drop(core::mem::take(&mut *lock(&NEW)));
         drop(core::mem::take(&mut *lock(&ALL)));
     } else {
-        // SAFETY: the list has them.
-        sweep(|it| unsafe { (*it.it()).goes_with_game });
+        // SAFETY: the lists have them.
+        let goes = |it: &Ref| unsafe { (*it.it()).goes_with_game };
+        let new: Vec<Ref> = lock(&NEW).extract_if(.., |it| goes(it)).collect();
+        drop(new);
+        sweep(goes);
     }
 }

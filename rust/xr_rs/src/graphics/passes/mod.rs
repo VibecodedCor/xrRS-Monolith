@@ -95,7 +95,7 @@ pub struct PostEffects {
     pub(in crate::graphics) gray_color: u32,
     pub(in crate::graphics) add_color: Vec3,
     /// How much another table of colors counts, and between which two it is
-    pub(in crate::graphics) map: f32,
+    pub(crate) map: f32,
     pub(in crate::graphics) map_between: f32,
 }
 impl PostEffects {
@@ -172,7 +172,7 @@ pub enum Pass {
     Occlusion, MsaaEdges, MinMax, Wallmarks, CombineVolumetric,
     Bloom, HdrBloom, HdrFlare, HalfDepth, Ssao, Hdao,
     SssSsr, SssVolumetric, SssWaterBlur, SssWaves, SssShadows, SssFog, SssMotionBlur, SssTaa, SssUpscale, SssSharpen, SssPosSpecial,
-    SssTerrain, SssRipples, SssRain, SssBloom, SssAo, SssIl,
+    SssTerrain, SssRipples, SssRain, SssBloom, SssAo, SssIl, MinMax1, MinMax2,
 }
 
 #[no_mangle]
@@ -195,7 +195,9 @@ pub extern "C-unwind" fn xr_rs_pass_run(pass: Pass, host: &Host, view: &View, po
         Pass::Reticle => screen::reticle(c),
         Pass::Occlusion => screen::occlusion(c),
         Pass::MsaaEdges => screen::msaa_edges(c),
-        Pass::MinMax => screen::min_max(c),
+        Pass::MinMax => screen::min_max(c, 0),
+        Pass::MinMax1 => screen::min_max(c, 1),
+        Pass::MinMax2 => screen::min_max(c, 2),
         Pass::Wallmarks => screen::wallmarks(c),
         Pass::CombineVolumetric => screen::combine_volumetric(c),
         Pass::Bloom => light::bloom(c, eye),

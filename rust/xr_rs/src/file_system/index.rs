@@ -338,17 +338,17 @@ impl Index {
 
     /// `file_rename`: true if the file is now called `to` on the list and has to be renamed on
     /// disk. `on_disk` deletes the file that was called `to` before.
-    pub fn rename(&mut self, from: &[u8], to: &[u8], overwrite: bool, on_disk: impl FnOnce(&Entry)) -> bool {
-        // Onto itself: `on_disk` would delete the very file that is to be renamed
+    pub fn rename(&mut self, from: &[u8], to: &[u8], overwrite: bool, on_disk: impl FnOnce() -> bool) -> bool {
         if from.eq_ignore_ascii_case(to) {
             return false;
         }
         let Some(info) = self.find(from).map(|e| e.file.info()) else { return false };
-        if self.find(to).is_some() {
-            if !overwrite {
-                return false;
-            }
-            self.delete_file(to, on_disk);
+        let is_taken = self.find(to).is_some();
+        if is_taken && !overwrite || !on_disk() {
+            return false;
+        }
+        if is_taken {
+            self.delete_file(to, |_| {});
         }
         self.touch(from);
         self.touch(&to.to_ascii_lowercase());
@@ -557,13 +557,14 @@ mod tests {
     #[test]
     fn renaming() {
         let mut x = sample();
-        assert!(!x.rename(b"g\\a.xml", b"h", false, |_| panic!()));
-        let mut gone = 0;
-        assert!(x.rename(b"g\\a.xml", b"h", true, |_| gone += 1));
-        assert_eq!((gone, x.find(b"h").unwrap().file.vfs.get()), (1, LOOSE));
+        assert!(!x.rename(b"g\\a.xml", b"h", false, || panic!()));
+        // the disk does not want to: both stay
+        assert!(!x.rename(b"g\\a.xml", b"h", true, || false) && x.find(b"g\\a.xml").is_some());
+        assert!(x.rename(b"g\\a.xml", b"h", true, || true));
+        assert_eq!((x.find(b"g\\a.xml").is_none(), x.find(b"h").unwrap().file.vfs.get()), (true, LOOSE));
         // onto itself, in any case: nothing happens
-        assert!(!x.rename(b"h", b"H", true, |_| panic!()) && x.find(b"h").is_some());
-        assert!(!x.rename(b"none", b"h", true, |_| panic!()));
+        assert!(!x.rename(b"h", b"H", true, || panic!()) && x.find(b"h").is_some());
+        assert!(!x.rename(b"none", b"h", true, || panic!()));
     }
 
     #[test]

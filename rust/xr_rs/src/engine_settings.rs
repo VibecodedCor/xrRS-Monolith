@@ -43,7 +43,7 @@ settings! {
     COMMANDS;
     // General
     dump_cvar_enable: i32 = 1 => c"dump_cvar_enable" int(0, 1);
-    psDeviceFlags: u32 = rsFullscreen | rsDetails | mtPhysics | mtSound | mtNetwork | rsDrawStatic | rsDrawDynamic | mtParticles
+    psDeviceFlags: u32 = rsR4 | rsFullscreen | rsDetails | mtPhysics | mtSound | mtNetwork | rsDrawStatic | rsDrawDynamic | mtParticles
         => c"mt_particles" switch(mtParticles)
         => c"rs_render_portals" switch(rsDrawPortals)
         => c"rs_v_sync" switch(rsVSync)
@@ -137,8 +137,9 @@ settings! {
     g_screenmode: u32 = 1;
     psCurrentVidMode: [u32; 2] = [0; 2];
     renderer_value: u32 = 0;
-    r2_sun_static: i32 = 1;
-    r2_advanced_pp: i32 = 0; // post process and effects
+    // As `renderer` sets them, for a user.ltx without that line. X-Ray started with those of a renderer that is gone.
+    r2_sun_static: i32 = 0;
+    r2_advanced_pp: i32 = 1; // post process and effects
     ps_gamma: f32 = 1.0;
     ps_brightness: f32 = 1.0;
     ps_contrast: f32 = 1.0;

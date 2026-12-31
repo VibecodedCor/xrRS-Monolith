@@ -304,6 +304,8 @@ impl Grass {
 /// Everything that bends grass now, and where it was bent in the picture before
 pub struct Bent {
     pub now: Grass,
+    /// As it is in this picture: the game goes on with `now` while the picture is drawn.
+    pub drawn: Grass,
     pub places_before: [Vec4; PLACES],
     pub directions_before: [Vec4; PLACES],
     noise: Option<Curve>,
@@ -312,6 +314,8 @@ pub struct Bent {
 static mut BENT: Bent = Bent {
     // SAFETY: numbers
     now: unsafe { core::mem::zeroed() },
+    // SAFETY: numbers
+    drawn: unsafe { core::mem::zeroed() },
     places_before: [Vec4::new(0.0, 0.0, 0.0, 0.0); PLACES],
     directions_before: [Vec4::new(0.0, 0.0, 0.0, 0.0); PLACES],
     noise: None,
@@ -374,13 +378,13 @@ pub unsafe fn for_shader(
     now: *mut Four,
     before: *mut Four,
 ) {
-    let (g, at_before, direction_before) = unsafe { (&(*bent).now, (&raw const (*bent).places_before).cast::<Four>(), (&raw const (*bent).directions_before).cast::<Four>()) };
+    let (g, at_before, direction_before) = unsafe { (&(*bent).drawn, (&raw const (*bent).places_before).cast::<Four>(), (&raw const (*bent).directions_before).cast::<Four>()) };
     let count = (count as usize).min(PLACES);
     let put = |to: *mut Four, i: usize, first: Four, second: Four| unsafe {
         to.add(i).write(first);
         to.add(PLACES + i).write(second);
     };
-    if !now.is_null() {
+    if !now.is_null() && count != 0 {
         put(now, 0, player.map_or(four(Vec3::ZERO, 0.0), |p| four(p.0, -1.0)), four(DOWN, 1.0));
         for i in 1..count {
             put(now, i, four(g.at[i].0, g.radius_now[i]), four(g.direction[i].0, g.strength[i]));

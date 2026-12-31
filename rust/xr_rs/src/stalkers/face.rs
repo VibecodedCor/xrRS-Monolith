@@ -367,8 +367,8 @@ impl Stalker {
         him.look_forgets(other.id());
         him.way_forgets(other);
         him.fighter.forget(other.address());
-        if object_of_item(him.fighter.view().weapon.get().cast_mut()).is_some_and(|weapon| weapon.id() == other.id()) {
-            him.fighter.lose_weapon();
+        if let Some(item) = other.part(Kind::InventoryItem) {
+            him.fighter.forget_best(item.as_ptr().cast_const().cast());
         }
         if him.does_live() {
             if let Some(squad) = him.squad() {

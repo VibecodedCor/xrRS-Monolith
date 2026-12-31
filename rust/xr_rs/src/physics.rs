@@ -53,6 +53,7 @@ pub mod bones;
 pub mod breaking;
 pub mod building;
 pub mod camera;
+pub(crate) mod clear_view;
 pub mod carrying;
 pub mod character;
 pub mod contacts;

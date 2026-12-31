@@ -235,7 +235,6 @@ fn sun(r: &mut Recorder) {
         r.behind();
     }
     let shadows = match n {
-        4 if r.msaa() => SHADOWS,
         4 => r.sun_shadows(0),
         _ => r.sun_shadows(n as usize),
     };
@@ -243,9 +242,7 @@ fn sun(r: &mut Recorder) {
     if n == 4 || (n != 2 && !r.msaa()) {
         r.texture(c"s_smap_minmax", SHADOWS_RANGE);
     }
-    if n != 4 {
-        r.texture(c"s_ssfx_sss", CONTACT);
-    }
+    r.texture(c"s_ssfx_sss", CONTACT);
     r.samplers(&[NEAREST, SHINE, LINEAR]);
     r.grain();
     if let (Some(place), 2) = (r.sampler(SHADOW), n) {
@@ -317,8 +314,8 @@ fn lamp_beams(r: &mut Recorder) {
 
 /// `CBlender_createminmax`
 fn shadows_range(r: &mut Recorder) {
-    if r.number() == 0 {
-        let shadows = r.sun_shadows(0);
+    if let part @ 0..=2 = r.number() {
+        let shadows = r.sun_shadows(part as usize);
         r.draw(Pass::flat(c"stub_notransform_2uv", c"create_minmax_sm"), &[(c"s_smap", shadows)], &[NEAREST]);
     }
 }

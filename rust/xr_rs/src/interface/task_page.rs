@@ -25,6 +25,7 @@ use core::ffi::{c_void, CStr};
 /// None until the page has been filled with one
 type Shown = Option<Task>;
 
+/// Where the rows of the list come from, whatever layout the page has
 const LAYOUT: &CStr = c"pda_tasks.xml";
 /// Milliseconds that the mouse is on the name of a task in the list before its hint shows
 const HINT_DELAY: u32 = 700;
@@ -91,8 +92,8 @@ struct Legend {
 
 impl Page {
     /// Its window is the caller's.
-    unsafe fn build(this: &Rc<Page>) -> Control {
-        let layout = Layout::open(LAYOUT);
+    unsafe fn build(this: &Rc<Page>, layout: &CStr) -> Control {
+        let layout = Layout::open(layout);
         let window = own::window(Kind::Window, this.clone()).to_owner();
         window.read(&layout, c"main_wnd");
         Control::from(&layout, c"background", Kind::Frame, window);
@@ -516,10 +517,10 @@ impl Own for Legend {
 // ---- for the PDA and the map: `src/xrGame/xr_rs_task_page.h` ----
 
 /// Makes the page. Its window is the caller's, and the result lives as long as that window.
-pub(super) unsafe fn new(window: &mut Face) -> *const Page {
+pub(super) unsafe fn new(layout: &CStr, window: &mut Face) -> *const Page {
     let page =
         Rc::new(Page { shown: [const { Cell::new(true) }; 4], seen: Cell::new(None), list_open: Cell::new(false), parts: OnceCell::new() });
-    *window = Page::build(&page).face();
+    *window = Page::build(&page, layout).face();
     Rc::as_ptr(&page)
 }
 

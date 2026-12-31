@@ -7,8 +7,8 @@
 
 #![allow(clippy::missing_safety_doc)]
 
-use super::animation::moves::{xr_rs_moves_definition, xr_rs_moves_find, xr_rs_moves_has, xr_rs_moves_motion, xr_rs_moves_name, xr_rs_moves_part_count, xr_rs_moves_part_of, xr_rs_moves_replace_marks, xr_rs_moves_set};
-use super::animation::plays::{xr_rs_plays_close, xr_rs_plays_keys, xr_rs_plays_look_ahead, xr_rs_plays_matrix, xr_rs_plays_need, xr_rs_plays_step, xr_rs_plays_update, Plays, MAX_PARTS};
+use super::animation::moves::{xr_rs_moves_definition, xr_rs_moves_find, xr_rs_moves_has, xr_rs_moves_motion, xr_rs_moves_name, xr_rs_moves_part_count, xr_rs_moves_part_of, xr_rs_moves_replace_marks, xr_rs_moves_set, NO_MOTION};
+use super::animation::plays::{xr_rs_plays_close, xr_rs_plays_keys, xr_rs_plays_look_ahead, xr_rs_plays_matrix, xr_rs_plays_need, xr_rs_plays_step, xr_rs_plays_update, Plays, MAX_PARTS, ON_TOP};
 pub use super::animation::walk::{Callback, Instance};
 use super::animation::KeyTable;
 pub use super::animation::{Blend, PlayCallback};
@@ -22,7 +22,7 @@ use super::skin::xr_rs_skin_corners;
 use crate::collide_form::BoneShape;
 use crate::math::obb::Obb;
 use crate::math::{Box3, Matrix, Quat, Sphere, Vec2, Vec3};
-use core::ffi::{c_char, c_void};
+use core::ffi::{c_char, c_void, CStr};
 use core::ptr::{null, null_mut};
 
 /// `IRenderVisual`: a model or a part of one
@@ -47,6 +47,7 @@ pub struct Tie {
     pub overwrites: bool,
 }
 
+use super::animation::store::Definition;
 pub use super::animation::store::Marks;
 /// The marks of a motion. Not to be kept: scripts may replace them.
 pub(crate) unsafe fn all_marks<'a>(m: Moves, motion: u32) -> &'a [Marks] {
@@ -343,6 +344,39 @@ crate::hands! {
 }
 
 const _: () = assert!(size_of::<BoneShape>() == 112);
+
+/// `PlayCycle` in the channel on top of all others. Its number there, 0 if it does not play
+pub unsafe fn play_on_top(m: Moves, part: u16, motion: u32, mixes: bool, speed: f32) -> u16 {
+    let blend = Plays::play_in(m, Some(part), motion, mixes, speed, None, null_mut(), ON_TOP);
+    if blend.is_null() { 0 } else { (*blend).add_id }
+}
+
+/// `CloseAddCycles`: the one with this number, or all of them for 0
+pub unsafe fn stop_on_top(m: Moves, part: u16, number: u16) {
+    if usize::from(part) < MAX_PARTS {
+        Plays::close_added(m, part, number);
+    }
+}
+
+/// `ListCycles`: the names of all its cycles
+pub unsafe fn cycles(m: Moves) -> impl Iterator<Item = &'static CStr> {
+    Plays::known(m).cycles()
+}
+
+unsafe fn cycle_like<'a>(m: Moves, name: *const c_char) -> Option<&'a Definition> {
+    let motion = xr_rs_moves_find(Plays::known(m), name, CYCLES);
+    (motion != NO_MOTION).then(|| &*xr_rs_moves_definition(Plays::known(m), motion))
+}
+
+/// `CMotionDef::flags` of the cycle with this name, if there is one
+pub unsafe fn flags_of(m: Moves, name: *const c_char) -> Option<u16> {
+    cycle_like(m, name).map(Definition::flags)
+}
+
+/// For all models that have it. `instead`: of the flags that it has. False if there is no such cycle
+pub unsafe fn set_flags_of(m: Moves, name: *const c_char, flags: u16, instead: bool) -> bool {
+    cycle_like(m, name).map(|motion| motion.set_flags(flags, instead)).is_some()
+}
 
 /// Nobody is called any more when its bones were calculated.
 pub unsafe fn watch_nobody(b: Bones) {

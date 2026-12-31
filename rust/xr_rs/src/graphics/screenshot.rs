@@ -195,7 +195,7 @@ const _: () = assert!(size_of::<Host>() == 48 && size_of::<Wish>() == 40);
 const RGBA8: u32 = 28; // DXGI_FORMAT_R8G8B8A8_UNORM
 const RGB10A2: u32 = 24; // DXGI_FORMAT_R10G10B10A2_UNORM
 const BC1: u32 = 71; // DXGI_FORMAT_BC1_UNORM
-const BC5: u32 = 83; // DXGI_FORMAT_BC5_UNORM
+const BC3: u32 = 77; // DXGI_FORMAT_BC3_UNORM
 const FOR_SHADERS: u32 = 8; // D3D11_BIND_SHADER_RESOURCE
 const STAGING: u32 = 3; // D3D11_USAGE_STAGING
 const CPU_READ: u32 = 0x20000; // D3D11_CPU_ACCESS_READ
@@ -398,12 +398,13 @@ impl<'a> Shot<'a> {
         }
         let whole = [self.screen.chain.width, self.screen.chain.height];
         let size = [0, 1].map(|i| (wanted[i] as i32).clamp(0, whole[i] as i32) as u32);
-        // `eDXE_DXT5` has always been BC5, and `eDXE_BC7` the same as that.
         let (mips, format) = match encoding {
             ..=0 => (0, RGBA8),
             1 => (1, BC1),
-            2.. => (1, BC5),
+            2.. => (1, BC3), // also `eDXE_BC7`
         };
+        // These are made of squares of 4 x 4.
+        let size = if format == RGBA8 { size } else { size.map(|side| side & !3) };
         self.write_as(size, mips, format, name);
     }
 }

@@ -129,6 +129,7 @@ pub struct ItemNow {
     place: u32,
     /// [`Numbers`], [`DeviceKept`], [`PdaKept`] or [`Thrown`]
     own: *mut c_void,
+    object: Object,
     pub pick: *mut Pick,
     /// Where it is for others
     in_world: *const Matrix,
@@ -148,6 +149,7 @@ impl ItemNow {
             kind,
             place,
             own,
+            object,
             pick: &raw mut hand.it().pick,
             in_world: object.place_pointer(),
             is_seen: hand.is_in_view(),
@@ -210,7 +212,7 @@ pub struct Motion {
 const _: () = {
     use core::mem::offset_of;
     assert!(size_of::<Pick>() == 136 && offset_of!(Pick, object) == 40 && offset_of!(Pick, barrel) == 60);
-    assert!(size_of::<ItemNow>() == 40 && size_of::<View>() == 128 && size_of::<Motion>() == 20);
+    assert!(size_of::<ItemNow>() == 48 && size_of::<View>() == 128 && size_of::<Motion>() == 20);
 };
 
 impl View {
@@ -389,7 +391,7 @@ impl Hands {
             place.mul_43(&Matrix { c: Vec3::ZERO, ..hands })
         };
         let point = now.numbers().map_or([0.0; 3], |gun| gun.fire_point);
-        turned.mul_43(&Matrix::translate(point.into()))
+        turned.mul_43(&Matrix::translate(unsafe { crate::solids::scaled_point(now.object, point.into()) }))
     }
 
     // ---- how the hands sway with it ----

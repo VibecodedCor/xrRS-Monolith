@@ -481,7 +481,7 @@ struct Lean {
     step: f32,
 }
 
-struct LeanFrom {
+pub(crate) struct LeanFrom {
     feet: Matrix,
     /// Yaw, pitch and roll
     torso: Vec3,
@@ -490,6 +490,21 @@ struct LeanFrom {
     near: f32,
     fov: f32,
     aspect: f32,
+}
+
+impl LeanFrom {
+    /// How far the head goes
+    pub(crate) fn length(&self) -> f32 {
+        self.height * 0.5 * (self.wanted_roll / 2.0).abs()
+    }
+    /// Where it is after so much of it, from 0 to 1
+    pub(crate) fn head_at(&self, share: f32) -> Vec3 {
+        self.feet.transform_tiny(leaning(self.height * 0.5, 0.0, self.wanted_roll / 2.0 * share))
+    }
+    /// `get_box_mat`: how the head is turned at the end
+    pub(crate) fn turn(&self) -> Matrix {
+        Matrix::from_xyz(Vec3::new(-self.torso.y, self.torso.x, -lean_roll(self.wanted_roll / 2.0)))
+    }
 }
 
 impl Lean {
@@ -503,7 +518,7 @@ impl Lean {
             step *= f.torso.z / f.torso.z.abs();
         }
         let mut lean = Lean {
-            box_at: Matrix::from_xyz(Vec3::new(-f.torso.y, f.torso.x, -lean_roll(alpha))),
+            box_at: f.turn(),
             half: Vec3::new(w / 2.0, h / 2.0, f.near / 2.0),
             feet: f.feet,
             radius: f.height * 0.5,
@@ -694,8 +709,10 @@ pub struct Calls {
     pub(crate) recoil: unsafe extern "C-unwind" fn(*mut c_void),
     /// Does this box touch anything?
     pub(crate) touches: unsafe extern "C-unwind" fn(*mut c_void, half: &Vec3, at: &Matrix) -> bool,
-    /// The cameras go to the head.
-    pub(crate) place: unsafe extern "C-unwind" fn(*mut c_void, point: &Vec3, turn: &Vec3),
+    /// How much of a lean is possible, from 0 to 1. None: that is found out with `touches`.
+    pub(crate) leans: unsafe fn(*mut c_void, &LeanFrom) -> Option<f32>,
+    /// The cameras go to the head. `above`: the point above the feet at its height
+    pub(crate) place: unsafe extern "C-unwind" fn(*mut c_void, point: &Vec3, turn: &Vec3, above: &Vec3),
     /// The camera of the dead goes there. `first`: they have just died.
     pub(crate) dead: unsafe extern "C-unwind" fn(*mut c_void, hpb: &Vec3, at: &Vec3, first: bool),
     /// The effects of the player's camera go on.
@@ -774,13 +791,17 @@ unsafe fn update(view: *mut View, eye: *mut Cam, movement: *mut Movement, torso:
                 0.0
             } else {
                 let from = LeanFrom { feet, torso: *torso, wanted_roll, height, near: l.near, fov: l.fov, aspect: l.aspect };
-                lean(from, |half, at| (calls.touches)(ctx, half, at)) * 2.0
+                match (calls.leans)(ctx, &from) {
+                    Some(share) => from.wanted_roll * share,
+                    None => lean(from, |half, at| (calls.touches)(ctx, half, at)) * 2.0,
+                }
             };
             (*torso).z = roll;
             (*movement).roll = roll;
         }
         let (point, turn) = head(&feet, &mut (*view).feet_y, height, (*torso).z, l.on_ground, l.dt);
-        (calls.place)(ctx, &point, &turn);
+        let above = feet.transform_tiny(Vec3::new(0.0, height + ((*view).feet_y - feet.c.y), 0.0));
+        (calls.place)(ctx, &point, &turn, &above);
 
         let mut near = l.near;
         let mut before = BEFORE.lock().unwrap_or_else(|e| e.into_inner());

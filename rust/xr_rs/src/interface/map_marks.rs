@@ -821,7 +821,10 @@ fn mark_of(relation: u32, is_alive: bool) -> &'static CStr {
 pub(crate) unsafe fn xr_rs_map_marks_add_person(who: *mut c_void) {
     let (Some(player), who) = (things::viewer().and_then(|who| Carrier::of(who)), Carrier::of_class(who)) else { return };
     let kind = mark_of(who.relation(&player), who.is_alive());
-    assert!(find(kind, who.number()).is_none(), "somebody has a mark already");
+    // A script may have given a mark already.
+    if find(kind, who.number()).is_some() {
+        return;
+    }
     put(Mark::new(kind, who.number(), Some(player.number())));
 }
 #[no_mangle]

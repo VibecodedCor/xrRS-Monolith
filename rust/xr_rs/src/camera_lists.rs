@@ -494,10 +494,12 @@ impl Cameras {
 /// How the last pass changes the picture from now on
 unsafe fn tell_renderer(look: &Effect, maps: [*const c_char; 2]) {
     const EPS_S: f32 = crate::math::EPS_S;
-    let to = PostEffects::new(look, EPS_S);
+    let mut to = PostEffects::new(look, EPS_S);
     unsafe {
+        if !xr_rs_color_maps_show(maps[0], maps[1]) {
+            to.map = 0.0; // The tables of colors are not loaded yet.
+        }
         crate::graphics::renderer::set_post_effects(&to);
-        xr_rs_color_maps_show(maps[0], maps[1]);
     }
 }
 /// `ResetPP`

@@ -245,7 +245,7 @@ mod on_walls {
                 xr_rs_mark_model(picture, &raw const (*whom.form()).place, &*bones, &end, &dir, size, 0.0);
                 xr_rs_painter_drop_shader(picture);
             }
-            // The bone is taken for a triangle here too, as it always was: it leaves blood on walls near a body.
+            return;
         }
         let Some(wall) = area::level().and_then(|level| level.tris().get(usize::try_from(struck.element).ok()?)) else { return };
         if takes_blood(wall.material()) {

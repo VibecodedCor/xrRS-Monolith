@@ -209,6 +209,9 @@ unsafe extern "C" fn rows(lane: *mut c_void, count: *mut u32) -> *const Row {
 static WORLD: Stays<MaybeUninit<World>> = Stays::new(MaybeUninit::zeroed());
 /// Only the thread that draws, as all that is told
 unsafe extern "C-unwind" fn world() -> *mut World {
+    if let Some(own) = backend::recorder::world_now() {
+        return own;
+    }
     let w = WORLD.at().cast::<World>();
     if (*w).constants.is_null() {
         let d = data();

@@ -10,6 +10,8 @@ use super::gif;
 use super::made_pictures::picture_ending;
 use super::resources::Names;
 use super::texture::{xr_rs_texture_bump, xr_rs_texture_material};
+use super::shared::Held;
+use super::texture_budget as budget;
 use super::texture_files::{self as files, Kind};
 use crate::file_system::game::{self, GameFile};
 use crate::films::{avi, Film as Theora};
@@ -22,12 +24,13 @@ use crate::gpu::dx11::objects::{Any, Device1};
 use crate::gpu::dx11::texture_load::{self as load, D3dx};
 use crate::gpu::dx11::texture_queue::QUEUE;
 use core::ffi::{c_char, CStr};
+use core::cell::Cell;
 use core::marker::PhantomPinned;
 use core::ptr::{null, null_mut};
 use std::ffi::CString;
 use std::io::Write;
 use std::sync::atomic::{
-    AtomicU32,
+    AtomicBool, AtomicU32,
     Ordering::{AcqRel, Acquire, Relaxed, Release},
 };
 use std::sync::{Mutex, MutexGuard};
@@ -154,6 +157,16 @@ pub struct Texture {
     /// Milliseconds for a picture of a sequence
     ms: u32,
     player: Option<Player>,
+    /// Somebody took its picture or asked for its size, without showing it
+    touched: AtomicBool,
+    /// It is from a file, and nothing that plays
+    is_plain: AtomicBool,
+    /// Nobody saw it in the whole last level, nor asked for it since. Only under the lock of the table
+    pub(super) cold: Cell<bool>,
+    /// The table has one of its counts, as somebody will ask for it later. Only under the lock of the table
+    pub(super) is_awaited: Cell<bool>,
+    /// `last_used` when the level before that ended
+    pub(super) used_before: Cell<u32>,
     owned_name: CString,
     /// Other threads look at the flags while one has it for loading, so the compiler must not take it for its own.
     _shared: PhantomPinned,
@@ -181,6 +194,11 @@ impl Texture {
             card: Default::default(),
             ms: 0,
             player: None,
+            touched: false.into(),
+            is_plain: false.into(),
+            cold: false.into(),
+            is_awaited: false.into(),
+            used_before: u32::MAX.into(),
             owned_name: name,
             _shared: PhantomPinned,
         }
@@ -234,6 +252,10 @@ impl Texture {
     pub(super) fn references(&self) -> u32 {
         self.references.load(Relaxed)
     }
+    /// Without the count of the table
+    pub(super) fn holders(&self) -> u32 {
+        self.references().saturating_sub(self.is_awaited.get().into())
+    }
     pub(super) fn is_kept(&self) -> bool {
         self.kept
     }
@@ -242,6 +264,10 @@ impl Texture {
     }
     pub(super) fn is_loaded(&self) -> bool {
         self.has(LOADED)
+    }
+    /// It comes back by itself when somebody shows it, so it may be missing until then.
+    pub(super) fn can_wait(&self) -> bool {
+        self.is_plain.load(Relaxed) && !self.kept && !self.touched.load(Relaxed)
     }
     pub(super) fn last_used(&self) -> u32 {
         self.last_used.load(Relaxed)
@@ -277,6 +303,7 @@ impl Texture {
         if self.card.surface.is_null() {
             self.set(OF_SOMEONE, false);
             self.set_memory(0);
+            self.is_plain.store(false, Relaxed);
             self.read(host);
         }
         // In this order: who waits for the first must find the second.
@@ -308,6 +335,7 @@ impl Texture {
                 let picture = picture_of_file(host, &name, true, &mut memory);
                 if !picture.is_null() {
                     self.set_memory(memory);
+                    self.is_plain.store(true, Relaxed);
                 }
                 let is_staging = card::loaded(&mut self.card, host.device(), picture);
                 self.set(STAGING, is_staging);
@@ -562,7 +590,15 @@ unsafe fn picture_of_file(host: &Host, name: &CStr, may_copy: bool, memory: &mut
     let is_staging = may_copy && !*host.no_copies;
     let mut through = load::ThroughD3dx { path: path.as_ptr(), is_staging, info: [0; 9] };
     let d3dx = D3dx { context: (&raw mut through).cast(), look: host.look, make: host.make };
-    let skipped = (host.skipped)(path.as_ptr()) as u32;
+    let asked = (host.skipped)(path.as_ptr()) as u32;
+    // Only if all smaller sizes are in the file
+    let skipped = files::layout(&file).map_or(asked, |of| budget::skipped(name.as_bytes(), [of.width, of.height], of.levels, asked));
+    let skipped = if skipped > asked && files::smaller_layout(&file, skipped as usize).is_some() {
+        budget::count_reduced();
+        skipped
+    } else {
+        asked
+    };
     load::load(host.device(), &file, &load::How { skipped, is_staging, is_flat_bump: is_flat }, &d3dx, memory)
 }
 
@@ -612,6 +648,7 @@ pub unsafe extern "C-unwind" fn xr_rs_texture_get(host: &Host, name: *const c_ch
         if let Some(same) = all.thing(&name) {
             let same = same as *mut Texture;
             (*same).hold();
+            (*same).cold.set(false);
             return (same, false);
         }
         let mut new = Box::new(Texture::new(name));
@@ -626,13 +663,30 @@ pub unsafe extern "C-unwind" fn xr_rs_texture_get(host: &Host, name: *const c_ch
     }
     texture
 }
-/// Has it loaded, for somebody who will ask for it later. Nobody has it until then.
+/// `AcquireTextureForSurface`: for somebody who takes its picture and never shows it. It is loaded when this comes back, also if it
+/// was unloaded with the last level.
+/// # Safety
+/// See above.
+pub(super) unsafe fn acquire(host: &Host, name: &CStr) -> Held<Texture> {
+    let texture = xr_rs_texture_get(host, name.as_ptr());
+    if let Some(texture) = texture.as_mut() {
+        texture.keep();
+        texture.touched.store(true, Relaxed);
+        if *host.ready != 0 && !texture.is_loaded() {
+            (host.all_at_once)(&(&raw mut *texture), 1);
+            texture.wait();
+        }
+    }
+    Held::over(texture)
+}
+/// `_PrefetchTexture`: has it loaded, for somebody who will ask for it later. It stays in the table until then, also if nobody has it.
 /// # Safety
 /// See above.
 #[no_mangle]
 pub unsafe extern "C-unwind" fn xr_rs_texture_prefetch(host: &Host, name: *const c_char) {
-    if let Some(texture) = xr_rs_texture_get(host, name).as_ref() {
-        texture.references.fetch_sub(1, AcqRel);
+    let texture = xr_rs_texture_get(host, name);
+    if !texture.is_null() && with_all(|_| (*texture).is_awaited.replace(true)) {
+        xr_rs_texture_drop(texture);
     }
 }
 /// The one with this name if there is one, not counted
@@ -693,12 +747,49 @@ pub unsafe extern "C-unwind" fn xr_rs_texture_load_now(host: &Host, texture: *mu
 }
 /// `DeferredUpload`: loads all that are not loaded, and waits for that. Says how many textures there are.
 /// # Safety
-/// See above. No texture may go meanwhile.
+/// See above.
 #[no_mangle]
 pub unsafe extern "C-unwind" fn xr_rs_textures_load_all(host: &Host) -> u32 {
-    let all: Vec<_> = with_all(|all| all.all().map(|e| e.thing() as *mut Texture).collect());
-    (host.all_at_once)(all.as_ptr(), all.len() as u32);
-    all.len() as u32
+    // They are held meanwhile: other threads may give theirs back.
+    let load = |all: &[Held<Texture>]| {
+        let all: Vec<_> = all.iter().map(Held::at).collect();
+        (host.all_at_once)(all.as_ptr(), all.len() as u32);
+    };
+    let hold = |texture: *mut Texture| Held::of(texture);
+    // A few hold it: the model that waits for its next use, and the list of what every level needs.
+    let is_cold = |t: *mut Texture, ours: u32| (*t).cold.get() && (*t).can_wait() && (*t).holders() <= 3 + ours;
+    let (all, cold): (Vec<_>, Vec<_>) = with_all(|all| {
+        let (cold, all): (Vec<_>, Vec<_>) = all.all().map(|e| e.thing() as *mut Texture).partition(|&t| budget::is_on() && is_cold(t, 0));
+        (all.into_iter().map(hold).collect(), cold.into_iter().map(hold).collect())
+    });
+    let count = (all.len() + cold.len()) as u32;
+    load(&all);
+    if budget::is_on() {
+        // How much is left shows only when the new level is there.
+        let is_short = !cold.is_empty() && budget::is_short();
+        let (wait, now): (Vec<_>, Vec<_>) = with_all(|_| cold.into_iter().partition(|t| is_short && is_cold(t.at(), 1)));
+        load(&now);
+        host.log(&[budget::report(wait.len() as u32).as_bytes()]);
+    }
+    count
+}
+/// `ReloadTextureFile`: another picture is in this file now, a path in small letters or not. What shows it reads it anew.
+/// # Safety
+/// Only the thread that draws
+pub(super) unsafe fn file_changed(path: &[u8]) {
+    for folder in [c"$game_saves$", c"$game_textures$"] {
+        let folder = game::files().path_in(folder, b"");
+        let Some((start, name)) = path.split_at_checked(folder.len()) else { continue };
+        if !start.eq_ignore_ascii_case(&folder) {
+            continue;
+        }
+        let name = &name[..picture_ending(name).unwrap_or(name.len())];
+        let same: Vec<_> = with_all(|all| all.all().map(|e| e.thing() as *mut Texture).filter(|&t| (*t).text().eq_ignore_ascii_case(name)).map(|t| Held::of(t)).collect());
+        // Not under the lock, as this can wait for a load
+        for texture in same {
+            (*texture.at()).unload();
+        }
+    }
 }
 /// `surface_set`: it shows this picture from now on, or none. It holds it itself.
 /// # Safety
@@ -721,6 +812,7 @@ pub unsafe extern "C" fn xr_rs_texture_show_view(texture: &mut Texture, surface:
 /// See above.
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_texture_picture(host: &Host, texture: &mut Texture) -> Object {
+    texture.touched.store(true, Relaxed);
     texture.settle(host);
     if !texture.card.surface.is_null() {
         Any(texture.card.surface).AddRef();
@@ -732,6 +824,7 @@ pub unsafe extern "C" fn xr_rs_texture_picture(host: &Host, texture: &mut Textur
 /// See above.
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_texture_size(texture: &mut Texture, size: &mut [u32; 2]) {
+    texture.touched.store(true, Relaxed);
     texture.wait();
     *size = texture.card.size();
 }

@@ -632,8 +632,8 @@ pub unsafe extern "C" fn xr_rs_scripts_offer_objects(l: *mut State) {
         c"health" => "GetHealth" |c| c.health, "SetHealth" |c, to| c.health = to;
         c"psy_health" => "GetPsyHealth" |c| c.body.psy_health, "SetPsyHealth" |c, to| c.body.psy_health = to;
         c"power" => "GetPower" |c| c.body.power, "SetPower" |c, to| c.body.power = to;
-        // Nobody reads the player's here, as it always was: in C++ his own function has another type than the one that is asked.
-        c"satiety" => "GetSatiety" |_c| 1.0, "SetSatiety" |c, to| if let Some(player) = &mut c.player { player.actor.satiety = to };
+        // Only the player gets hungry.
+        c"satiety" => "GetSatiety" |c| c.player.as_ref().map_or(1.0, |player| player.actor.satiety), "SetSatiety" |c, to| if let Some(player) = &mut c.player { player.actor.satiety = to };
         c"radiation" => "GetRadiation" |c| c.body.radiation, "SetRadiation" |c, to| c.body.radiation = to;
         c"morale" => "GetMorale" |c| c.body.morale, "SetMorale" |c, to| c.body.morale = to;
         c"bleeding" => "GetBleeding" |c| c.bleeding(), "ChangeBleeding" |c, to| c.heal(to);

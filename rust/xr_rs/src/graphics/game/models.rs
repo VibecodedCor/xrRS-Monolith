@@ -174,10 +174,18 @@ pub(super) unsafe fn forget_particles() {
     xr_rs_particle_library_unload();
 }
 pub(crate) unsafe fn export_particles() {
+    // Effects that play point at what is read anew.
+    if super::has_drawn_level() {
+        return crate::engine_core::say::say("! part_export needs the main menu without a level loaded");
+    }
     crate::engine_core::say::say("Export particles with R4");
     xr_rs_particle_library_export();
 }
 pub(crate) unsafe fn import_particles() {
+    // Effects that play point at what is read anew.
+    if super::has_drawn_level() {
+        return crate::engine_core::say::say("! part_import needs the main menu without a level loaded");
+    }
     crate::engine_core::say::say("Import particles with R4");
     xr_rs_particle_library_import();
 }

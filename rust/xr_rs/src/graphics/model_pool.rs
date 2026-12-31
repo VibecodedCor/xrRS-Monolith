@@ -32,13 +32,21 @@ impl Bases {
         self.by_name.get(name).map(|b| b.model)
     }
 
-    /// If another thread has loaded the same model meanwhile, that one gets another use and is returned.
+    /// The same for somebody who makes a copy of it, which is another use.
+    pub fn find_to_copy(&mut self, name: &CStr) -> Option<Address> {
+        let base = self.by_name.get_mut(name)?;
+        base.uses = base.uses.wrapping_add(1);
+        Some(base.model)
+    }
+
+    /// For somebody who makes a copy of it. If another thread has loaded the same model meanwhile, that one gets another use and is
+    /// returned.
     pub fn register(&mut self, name: &CStr, model: Address) -> Address {
         if let Some(base) = self.by_name.get_mut(name) {
             base.uses = base.uses.wrapping_add(1);
             return base.model;
         }
-        self.by_name.insert(name.into(), Base { model, uses: 0 });
+        self.by_name.insert(name.into(), Base { model, uses: 1 });
         self.names.insert(model, name.into());
         model
     }
@@ -223,7 +231,8 @@ impl Pool {
             model::spawn(model as *mut Visual);
             return Some(model);
         }
-        let known = self.bases().find(name);
+        // The use counts from here on, so that the last other copy does not take the model with it before this one is made.
+        let known = self.change_bases().find_to_copy(name);
         let base = match known {
             Some(base) => base,
             None => {
@@ -233,7 +242,7 @@ impl Pool {
                 base?
             }
         };
-        let model = self.copy(base);
+        let model = Visual::copy(base as *mut Visual) as Address;
         self.copies().enter(model, name);
         Some(model)
     }
@@ -249,12 +258,13 @@ impl Pool {
     /// A part of a model. That of a base model is not a copy itself, and is not in the books.
     unsafe fn create_child(&self, name: &CStr, data: Option<&Reader>) -> Address {
         let name = &*pool_name(name);
-        let known = self.bases().find(name);
+        let is_copied = !LOADS_BASE.get();
+        let known = if is_copied { self.change_bases().find_to_copy(name) } else { self.bases().find(name) };
         let base = known.unwrap_or_else(|| match data {
             Some(data) => model::load::load(Some(name), data) as Address,
             None => model::load::from_file(name, false).map_or(0, |v| v as Address),
         });
-        if LOADS_BASE.get() { base } else { self.copy(base) }
+        if is_copied { Visual::copy(base as *mut Visual) as Address } else { base }
     }
     unsafe fn copy(&self, model: Address) -> Address {
         let copy = Visual::copy(model as *mut Visual) as Address;
@@ -484,7 +494,6 @@ mod tests {
         let mut b = Bases::default();
         assert_eq!(b.register(c"wolf", 16), 16);
         b.add_use(16);
-        b.add_use(16);
         assert_eq!(b.register(c"wolf", 32), 16);
         assert_eq!((0..3).map(|_| b.end_use(c"wolf", true)).collect::<Vec<_>>(), [None, None, Some(16)]);
         assert_eq!(b.find(c"wolf"), None);
@@ -496,8 +505,6 @@ mod tests {
         let mut b = Bases::default();
         b.register(c"wolf", 16);
         b.register(c"wolf#1", 32);
-        b.add_use(16);
-        b.add_use(32);
         assert_eq!(b.end_use(c"wolf", false), None);
         assert_eq!(b.end_use(c"wolf", false), None);
         assert_eq!(b.list().next(), Some((c"wolf", 16, 0)), "never below zero");
@@ -509,8 +516,8 @@ mod tests {
     fn the_last_copy_takes_its_model_with_it() {
         let pool = Pool::default();
         pool.change_bases().register(c"wolf", 16);
+        assert_eq!(pool.change_bases().find_to_copy(c"wolf"), Some(16));
         for copy in [32, 48] {
-            pool.change_bases().add_use(16);
             pool.copies().enter(copy, c"wolf");
         }
         assert_eq!(pool.forget(64, true), None, "an effect, which is not in the books");

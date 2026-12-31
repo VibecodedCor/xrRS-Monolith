@@ -238,8 +238,17 @@ pub fn swapped() -> bool {
 }
 
 /// Text in the page of this computer, with its zero
-pub fn to_page(text: &[u16], to: *mut u8, size: i32) {
-    unsafe { WideCharToMultiByte(0, 0, text.as_ptr(), -1, to, size, null(), null_mut()) };
+/// `None` if it does not fit, or false if the page has not all of its letters.
+pub fn to_page(text: &[u16], to: *mut u8, size: i32) -> Option<bool> {
+    let mut is_poorer = 0;
+    let count = unsafe { WideCharToMultiByte(0, NO_LOOKALIKES, text.as_ptr(), -1, to, size, null(), &mut is_poorer) };
+    (count != 0).then_some(is_poorer == 0)
+}
+
+/// What is on a key of a keyboard for the United States
+pub fn letter_of(key: u32) -> Option<u8> {
+    const ROWS: [(u32, &[u8]); 3] = [(0x10, b"QWERTYUIOP[]"), (0x1E, b"ASDFGHJKL;'`"), (0x2B, b"\\ZXCVBNM,./")];
+    ROWS.iter().find_map(|(first, row)| row.get(key.checked_sub(*first)? as usize).copied())
 }
 
 /// `dik_to_text`: what a key types with the present layout, in the page of the game's texts. False if

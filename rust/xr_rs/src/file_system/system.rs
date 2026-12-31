@@ -326,11 +326,11 @@ impl FileSystem {
 
     pub fn rename(&self, from: &CStr, to: &CStr, overwrite: bool) {
         self.refresh();
-        let on_disk = |e: &Entry| disk::remove_file(e.c_name());
-        if self.write().index.rename(from.to_bytes(), to.to_bytes(), overwrite, on_disk) {
+        let on_disk = || {
             disk::make_folders(to.to_bytes());
-            disk::rename(from, to);
-        }
+            disk::rename(from, to, overwrite)
+        };
+        self.write().index.rename(from.to_bytes(), to.to_bytes(), overwrite, on_disk);
     }
 
     // ---- folders ----

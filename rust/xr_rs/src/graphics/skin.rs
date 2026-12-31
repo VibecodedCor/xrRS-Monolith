@@ -26,6 +26,7 @@ use crate::math::random::Shared;
 use crate::math::scalar::deg2rad;
 use crate::math::{Matrix, Obb, Sphere, Vec2, Vec3, EPS};
 use core::ffi::c_void;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// The matrices that move vertices, `CBoneInstance::mRenderTransform`. Another thread may be making them: a triangle
@@ -291,13 +292,66 @@ pub(super) struct Mark {
     /// Where the model is. The game changes it.
     model: *const Matrix,
     size: f32,
-    faces: Vec<Face>,
+    /// Each corner once, although several triangles have it
+    corners: Vec<Bound>,
+    /// Three for each triangle
+    indices: Vec<u32>,
+}
+
+/// `WMVertex`: a corner of a mark, which moves with up to four bones
+#[derive(Clone, Copy)]
+struct Bound {
+    p: Vec3,
+    uv: Vec2,
+    bones: [u16; 4],
+    weights: [f32; 3],
+}
+impl Bound {
+    /// Those that are the same to the last bit are one.
+    fn key(&self) -> [u32; 10] {
+        let [b0, b1, b2, b3] = self.bones.map(u32::from);
+        let [x, y, z, u, v, w0, w1, w2] =
+            [self.p.x, self.p.y, self.p.z, self.uv.x, self.uv.y, self.weights[0], self.weights[1], self.weights[2]].map(f32::to_bits);
+        [x, y, z, u, v, w0, w1, w2, b0 | b1 << 16, b2 | b3 << 16]
+    }
+}
+/// `WeldFaces`: every corner and every triangle once. One that moves with several bones was found once for each of them.
+fn weld(faces: &[Face]) -> (Vec<Bound>, Vec<u32>) {
+    let (mut corners, mut indices) = (Vec::new(), Vec::new());
+    let (mut known, mut seen) = (HashMap::new(), HashSet::new());
+    for face in faces {
+        let triangle = [0, 1, 2].map(|k| {
+            let corner = Bound { p: face.verts[k], uv: face.uv[k], bones: face.bones[k], weights: face.weights[k] };
+            *known.entry(corner.key()).or_insert_with(|| {
+                corners.push(corner);
+                corners.len() as u32 - 1
+            })
+        });
+        if seen.insert(triangle) {
+            indices.extend(triangle);
+        }
+    }
+    corners.shrink_to_fit();
+    indices.shrink_to_fit();
+    (corners, indices)
 }
 
 /// A mark that is drawn, and the bones that move it. They have to be there as long as the mark.
 pub(super) struct OnModel {
     pub(super) body: *const Body,
     pub(super) mark: Mark,
+    /// The object has another model now, which the mark is not for.
+    pub(super) hidden: bool,
+}
+impl OnModel {
+    /// Whether the two are nearly in the same place of the same thing. Then the newer one takes the place of the other.
+    pub(super) fn is_like(&self, other: &OnModel) -> bool {
+        self.body == other.body && self.mark.model == other.mark.model && self.mark.at.similar(other.mark.at, 0.02)
+    }
+    /// Whether it is on what stands there
+    pub(super) fn is_at(&self, place: *const Matrix) -> bool {
+        self.mark.model == place
+    }
 }
 // SAFETY: C++ takes care that the model, whose place and bones these point to, is there.
 unsafe impl Send for OnModel {}
@@ -311,32 +365,31 @@ impl Mark {
             (now - self.time.start) / self.time.lasts
         }
     }
-    unsafe fn move_bounds(&mut self) {
+    /// `UpdateBounds`
+    pub(super) unsafe fn move_bounds(&mut self) {
         self.bounds = Sphere::new((*self.model).transform_tiny(self.at), self.size * 2.0);
     }
     pub(super) fn corner_count(&self) -> u32 {
-        self.faces.len() as u32 * 3
+        self.indices.len() as u32
     }
 
-    /// `RenderWallmark`: writes `count` triangles from `first` on, three corners each, to where the graphics card
-    /// reads them. Only writes there. Returns how many there were.
-    pub(super) unsafe fn draw(&mut self, body: &Body, first: u32, count: u32, now: f32, to: *mut Corner) -> u32 {
-        let faces = self.faces.get(first as usize..).unwrap_or(&[]);
-        let faces = &faces[..faces.len().min(count as usize)];
+    /// `RenderWallmark`: where its corners are now
+    pub(super) unsafe fn moved<'a>(&self, body: &Body, now: f32, room: &'a mut Vec<Corner>) -> &'a [Corner] {
         let bones = Bones::of(body);
         let color = color_at(self.time.start, self.time.lasts, now);
-        let mut to = to;
-        for face in faces {
-            for k in 0..3 {
-                // A bone that the model does not have: the corner stays where it was made.
-                let p = corner(&bones, face.verts[k], face.bones[k], face.weights[k]).unwrap_or(face.verts[k]);
-                to.write_unaligned(Corner { p: (*self.model).transform_tiny(p), color, uv: face.uv[k] });
-                to = to.add(1);
-            }
+        room.clear();
+        room.extend(self.corners.iter().map(|c| {
+            // A bone that the model does not have: the corner stays where it was made.
+            let p = corner(&bones, c.p, c.bones, c.weights).unwrap_or(c.p);
+            Corner { p: (*self.model).transform_tiny(p), color, uv: c.uv }
+        }));
+        room
+    }
+    /// Writes `count` corners of triangles from `first` on to where the graphics card reads them. Only writes there.
+    pub(super) unsafe fn write(&self, moved: &[Corner], first: u32, count: u32, to: *mut Corner) {
+        for (i, &index) in self.indices[first as usize..][..count as usize].iter().enumerate() {
+            to.add(i).write_unaligned(moved[index as usize]);
         }
-        let drawn = faces.len() as u32;
-        self.move_bounds();
-        drawn
     }
 }
 
@@ -344,8 +397,10 @@ impl Mark {
 #[derive(Default)]
 pub(super) struct Unseen {
     list: Vec<(ShaderRef, Mark)>,
-    /// `wm_frame`: when they were last looked through
-    frame: u32,
+    /// `wm_frame`: when they were last looked through, which is once in each picture that the model is in
+    pub(super) frame: u32,
+    /// `wm_end_time`: when the last mark goes, also of those that are drawn
+    until: f32,
 }
 // SAFETY: as for `OnModel`.
 unsafe impl Send for Unseen {}
@@ -353,25 +408,29 @@ unsafe impl Send for Unseen {}
 impl Unseen {
     pub(super) fn clear(&mut self) {
         self.list.clear();
+        self.until = 0.0;
     }
     /// `CalculateWallmarks`: gives away marks that are in view, and forgets those whose time is over.
-    fn look(&mut self, frame: u32, now: f32, view: &Frustum, mut seen: impl FnMut(ShaderRef, Mark)) {
-        if self.list.is_empty() || self.frame == frame {
-            return;
+    unsafe fn look(&mut self, frame: u32, now: f32, view: &Frustum) -> Vec<(ShaderRef, Mark)> {
+        let mut seen = Vec::new();
+        if self.frame == frame {
+            return seen;
         }
         self.frame = frame;
-        for (picture, mark) in core::mem::take(&mut self.list) {
+        for (picture, mut mark) in core::mem::take(&mut self.list) {
             // Not a number is over too.
             #[allow(clippy::neg_cmp_op_on_partial_ord)]
             if !(mark.gone(now) < 1.0) {
                 continue;
             }
+            mark.move_bounds();
             if view.test_sphere_dirty(mark.bounds.p, mark.bounds.r) {
-                seen(picture, mark);
+                seen.push((picture, mark));
             } else {
                 self.list.push((picture, mark));
             }
         }
+        seen
     }
 }
 
@@ -460,11 +519,6 @@ pub unsafe extern "C" fn xr_rs_skin_mark(body: &Body, new: &New, picture: *mut S
     let Some(picture) = ShaderRef::hold(picture) else { return };
     let drawn = Drawn::new(body, body.visual());
     let Some((at, near)) = hit(body, drawn, &*new.model, new.start, new.dir, new.size) else { return };
-    let mut unseen = body.unseen();
-    // In nearly the same place as another: it goes.
-    if let Some(old) = unseen.list.iter().position(|(p, m)| *p == picture && m.at.similar(at.p, 0.02)) {
-        unseen.list.swap_remove(old);
-    }
     let angle = new.random.rand_f_range(deg2rad(-20.0), deg2rad(20.0));
     let view = view_of(at.normal, at.p, 1.0 / (0.9 * new.size), angle);
     let bones = Bones::of(body);
@@ -474,17 +528,50 @@ pub unsafe extern "C" fn xr_rs_skin_mark(body: &Body, new: &New, picture: *mut S
             by_links!(s.part.links, cut)(s, &bones, bone, &view, &at, new.size, &mut faces);
         }
     }
-    faces.shrink_to_fit();
+    let (corners, indices) = weld(&faces);
     let time = Time { start: new.now, lasts: if new.lasts != 0.0 { new.lasts } else { ps_r__WallmarkTTL.get() } };
-    let mut mark = Mark { bounds: Sphere::new(at.p, 0.0), at: at.p, time, model: new.model, size: new.size, faces };
+    let mut mark = Mark { bounds: Sphere::new(at.p, 0.0), at: at.p, time, model: new.model, size: new.size, corners, indices };
     mark.move_bounds();
+    let mut unseen = body.unseen();
+    // In nearly the same place as another: it goes.
+    if let Some(old) = unseen.list.iter().position(|(p, m)| *p == picture && m.at.similar(at.p, 0.02)) {
+        unseen.list.swap_remove(old);
+    }
+    unseen.until = unseen.until.max(mark.time.end());
     unseen.list.push((picture, mark));
 }
 
 /// `CalculateWallmarks`, once in a frame: marks that are in `view` go to those that are drawn.
+///
+/// # Safety
+/// See the note above.
 #[no_mangle]
-pub extern "C" fn xr_rs_skin_marks_look(body: &Body, frame: u32, now: f32, view: &Frustum, drawn: &Marks) {
-    body.unseen().look(frame, now, view, |picture, mark| drawn.add_on_model(OnModel { body, mark }, picture));
+pub unsafe extern "C" fn xr_rs_skin_marks_look(body: &Body, frame: u32, now: f32, view: &Frustum, drawn: &Marks) {
+    // Marks are moved after the model is drawn, so the bones have to be those of this moment for both.
+    let until = body.unseen().until;
+    if until > now {
+        body.calculate(true);
+    }
+    let seen = body.unseen().look(frame, now, view);
+    for (picture, mark) in seen {
+        drawn.add_on_model(OnModel { body, mark, hidden: false }, picture);
+    }
+}
+
+/// `TakeWallmarks`: what stands at `place` changes its model from `old` to `new`. Its marks go on if the new one is of the same
+/// kind, and else are not seen until it has such a model again.
+///
+/// # Safety
+/// See the note above.
+pub(super) unsafe fn take_marks(new: &Body, old: &Body, place: *const Matrix, drawn: &Marks) {
+    // Those that were never seen are still with the old one.
+    let waiting = core::mem::take(&mut old.unseen().list);
+    for (picture, mark) in waiting {
+        drawn.add_on_model(OnModel { body: old, mark, hidden: false }, picture);
+    }
+    let until = drawn.change_model(place, new);
+    let mut unseen = new.unseen();
+    unseen.until = unseen.until.max(until);
 }
 
 #[cfg(test)]
@@ -494,6 +581,14 @@ mod tests {
     #[test]
     fn layouts() {
         assert_eq!([size_of::<Picked>(), size_of::<New>()], [52, 56]);
+    }
+
+    #[test]
+    fn a_triangle_of_two_bones_once() {
+        let v = |x: f32| Vec3::new(x, 0.0, 1.0);
+        let face = |a: f32| Face { verts: [v(a), v(a + 1.0), v(a + 2.0)], uv: [Vec2::new(a, 0.0), Vec2::new(a + 1.0, 0.0), Vec2::new(a + 2.0, 0.0)], bones: [[1, 2, 2, 2]; 3], weights: [[0.5, 0.0, 0.0]; 3] };
+        let (corners, indices) = weld(&[face(0.0), face(1.0), face(0.0)]);
+        assert_eq!((corners.len(), indices), (4, vec![0, 1, 2, 1, 2, 3]));
     }
 
     #[test]

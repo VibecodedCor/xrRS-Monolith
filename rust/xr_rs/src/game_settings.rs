@@ -188,6 +188,8 @@ settings! {
     g_ai_crouch_look_out_delta: u32 = 5000 => c"ai_crouch_look_out_delta" int(0, 12000);
     g_ai_wait_in_smart_cover_time: u32 = 30000 => c"ai_wait_in_smart_cover_time" int(0, 120000);
 
+    ui_cursor_scale: f32 = 1.0 => c"ui_cursor_scale" float(0.1, 3.0);
+
     // Weapons and crosshairs
     g_nearwall: i32 = 1 => c"g_nearwall" int(0, 2);
     g_nearwall_trace: i32 = 0 => c"g_nearwall_trace" int(0, 1);
@@ -200,6 +202,14 @@ settings! {
     g_launcher_dynamic_range_zoom: i32 = 1 => c"g_launcher_dynamic_range_zoom" int(0, 1);
     g_use_non_linear_inertia: i32 = 1 => c"g_use_non_linear_inertia" int(0, 1);
     g_clamp_actor_camera_collision: i32 = 0 => c"g_clamp_actor_camera_collision" int(0, 1);
+    // How the camera is kept out of walls: as always, or as `physics/clear_view.rs` says, and what that goes by
+    g_actor_camera_collision_mode: i32 = 0 => c"g_actor_camera_collision_mode" int(0, 2);
+    g_cam_pushout_margin: f32 = 0.02 => c"g_cam_pushout_margin" float(0.0, 1.0);
+    g_cam_pushout_recover_speed: f32 = 12.0 => c"g_cam_pushout_recover_speed" float(0.5, 50.0);
+    g_cam_pushout_min_mass: f32 = 20.0 => c"g_cam_pushout_min_mass" float(0.0, 1000.0);
+    g_cam_anchored_sweep_margin: f32 = 0.02 => c"g_cam_anchored_sweep_margin" float(0.0, 1.0);
+    g_cam_anchored_sweep_recover_speed: f32 = 12.0 => c"g_cam_anchored_sweep_recover_speed" float(0.5, 50.0);
+    g_cam_anchored_sweep_min_mass: f32 = 20.0 => c"g_cam_anchored_sweep_min_mass" float(0.0, 1000.0);
     recon_show_speed: f32 = 0.5 => c"g_recon_show_speed" float(0.0, 20.0);
     recon_hide_speed: f32 = 10.0 => c"g_recon_hide_speed" float(0.0, 20.0);
     recon_mindist: f32 = 2.0 => c"g_recon_mindist" float(0.0, 300.0);

@@ -3,7 +3,7 @@
 
 use super::grass;
 use super::pass::{self, To, SHAFTS_BOTH, SHAFTS_IN_AIR};
-use super::{rays, card, finds, lights, made, more_target, numbers, options, parts, things, view, weather, Mine, Weather};
+use super::{rays, recording, card, finds, lights, made, more_target, numbers, options, parts, things, view, weather, Mine, Weather};
 use super::models::SHADOWS;
 use crate::frustum::{P_BOTTOM, P_FAR, P_LEFT, P_RIGHT, P_TOP};
 use crate::graphics::{hom, sector};
@@ -53,6 +53,9 @@ pub(super) unsafe fn wait_for_all() {
     *EARLY.at() = Early { sun_was_beside: false, last_map: None };
     for which in [Beside::Sun, Beside::Rain] {
         wait(which);
+    }
+    for s in parts().sun {
+        Scene::forget_drawn(s);
     }
 }
 /// The numbers about rooms, if they are wanted, count for all threads.
@@ -132,19 +135,32 @@ extern "C-unwind" fn begin_beside(which: Maps) {
     extern "C-unwind" fn rain(_: *mut c_void) {
         unsafe { find_level_beside(RAIN_LIST) }
     }
-    extern "C-unwind" fn sun(_: *mut c_void) {
+    extern "C-unwind" fn sun(drawer: *mut c_void) {
         unsafe {
+            // SAFETY: null, or what it was started with
+            let mut drawer = (!drawer.is_null()).then(|| Box::from_raw(drawer.cast::<recording::Sun>()));
             for i in 0..MAPS {
-                if (&(*maps()).sun)[i].draw != 0 {
+                let map = &(&(*maps()).sun)[i];
+                if map.draw != 0 {
                     find_level_beside(i as List);
+                    if let Some(drawer) = &mut drawer {
+                        drawer.draw(i, scene(i as List), &map.drawn);
+                    }
                 }
+            }
+            if let Some(drawer) = drawer {
+                drawer.end();
             }
         }
     }
     unsafe {
         match which {
             Maps::Rain => begin(Beside::Rain, rain, core::ptr::null_mut()),
-            _ => begin(Beside::Sun, sun, core::ptr::null_mut()),
+            _ => {
+                let wanted = core::array::from_fn(|i| (&(*maps()).sun)[i].draw != 0 && !is_for_grass(i as List));
+                let drawer = recording::Sun::begin(wanted).map_or(core::ptr::null_mut(), Box::into_raw);
+                begin(Beside::Sun, sun, drawer.cast());
+            }
         }
     }
 }
@@ -156,7 +172,10 @@ extern "C-unwind" fn wait_beside(which: Maps) -> u32 {
                 return (wait(Beside::Sun) || was).into();
             }
             Maps::Rain => Beside::Rain,
-            Maps::Lamps => Beside::Lamps,
+            Maps::Lamps => {
+                recording::wait_for_lamps();
+                Beside::Lamps
+            }
         })
         .into()
     }
@@ -196,7 +215,7 @@ extern "C-unwind" fn find(list: List) -> u32 {
 extern "C-unwind" fn draw(list: List, priority: u32) {
     unsafe {
         if is_for_grass(list) {
-            return;
+            return Scene::forget_drawn(scene(list));
         }
         things::draw_level(scene(list), priority != 0, false);
         things::draw_things(scene(list), priority != 0);
@@ -214,15 +233,18 @@ extern "C-unwind" fn see_from(view: &Matrix, project: &Matrix) {
 extern "C-unwind" fn see_from_camera() {
     unsafe { view::world() }
 }
-extern "C-unwind" fn minmax() {
-    pass::run(Pass::MinMax);
+extern "C-unwind" fn minmax(part: u32) {
+    pass::run([Pass::MinMax, Pass::MinMax1, Pass::MinMax2][part.min(2) as usize]);
 }
 extern "C-unwind" fn stand(place: &Matrix) {
     unsafe { card().transform(Transform::World, place) }
 }
 extern "C-unwind" fn begin_lamps(jobs: &Jobs) {
     extern "C-unwind" fn work(jobs: *mut c_void) {
-        unsafe { (*jobs.cast::<Jobs>()).work() }
+        unsafe { (*jobs.cast::<Jobs>()).work(|_| ()) }
+    }
+    if unsafe { recording::begin_lamps(jobs) } {
+        return;
     }
     unsafe { begin(Beside::Lamps, work, (&raw const *jobs).cast_mut().cast()) }
 }
@@ -284,6 +306,7 @@ unsafe fn sun<'a>() -> Option<Sun<'a>> {
     let (o, n, w) = (options(), numbers(), weather());
     let own = [MoreTarget::SunShadows0, MoreTarget::SunShadows1, MoreTarget::SunShadows2];
     let shafts = has_shafts(&w);
+    let pixels = own.map(|map| more_target(map).filter(|_| o.ssfx.is_24).map_or(o.smapsize, |t| t.size[0]));
     let [width, height] = (*card().screen()).size();
     let [grass_maps, grass_part, ..] = ps_ssfx_grass_shadows.get();
     Some(Sun {
@@ -295,7 +318,7 @@ unsafe fn sun<'a>() -> Option<Sun<'a>> {
         color: light.color,
         sizes: three(ps_ssfx_shadow_cascades.get()),
         delays: three(ps_ssfx_sun_delay.get()),
-        pixels: own.map(|map| more_target(map).filter(|_| o.ssfx.is_24).map_or(o.smapsize, |t| t.size[0])),
+        pixels,
         grass: grass_throws_shadows().into(),
         grass_maps,
         grass_distance: dm_fade.get(),
@@ -305,7 +328,7 @@ unsafe fn sun<'a>() -> Option<Sun<'a>> {
         range: ps_r2_sun_depth_far_scale.get(),
         moved: ps_r2_sun_tsm_bias.get(),
         far: OLES_SUN_LIMIT_27_01_07.get(),
-        minmax: o.uses_min_max(width * height, shafts).into(),
+        minmax: o.uses_min_max(width * height, shafts, pixels).into(),
         depth_test: (ps_r2_ls_flags_ext.get() & R2FLAGEXT_SUN_ZCULLING != 0).into(),
         beams: (o.advancedpp && matches!(ps_sunshafts_mode.get(), SHAFTS_IN_AIR | SHAFTS_BOTH)).into(),
         wind_direction: w.wind_direction,

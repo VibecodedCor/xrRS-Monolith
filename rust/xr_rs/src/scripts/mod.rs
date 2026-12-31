@@ -42,6 +42,7 @@ pub mod file_text;
 pub mod files;
 pub mod flags;
 pub mod game_class;
+pub mod added_motions;
 pub mod gear;
 pub mod goals;
 pub mod hands;

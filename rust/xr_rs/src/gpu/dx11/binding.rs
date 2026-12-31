@@ -16,7 +16,8 @@ use crate::graphics::textures;
 use core::arch::x86_64::*;
 use core::ffi::c_void;
 use core::ptr::{addr_of, addr_of_mut, null, null_mut};
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 /// Kinds of shaders in the order of `CTexture::ResourceShaderType`: pixel, vertex, geometry, hull, domain, compute.
 pub const KINDS: usize = 6;
@@ -114,11 +115,17 @@ impl Card {
     }
 }
 
+/// For this signature of a vertex shader
+struct Layout {
+    signature: Object,
+    layout: Object,
+}
 /// `XrRsLayouts`: the layouts of one declaration of vertices, one for each signature of a vertex shader
 pub struct Layouts {
-    /// Most draws need the same again
-    last: (Object, Object),
-    all: Vec<(Object, Object)>,
+    /// Most draws need the same again. One of `all`, or null
+    last: AtomicPtr<Layout>,
+    /// Several threads can draw with the same vertices.
+    all: Mutex<Vec<Box<Layout>>>,
     /// `D3D11_INPUT_ELEMENT_DESC`, of the declaration
     elements: *const c_void,
     element_count: u32,
@@ -168,16 +175,27 @@ pub unsafe fn blob<'a>(blob: Object) -> &'a [u8] {
 
 impl Layouts {
     /// Null if Direct3D refuses
-    unsafe fn find(&mut self, device: Device1, signature: Object) -> Object {
-        if let Some(&(_, layout)) = self.all.iter().find(|l| l.0 == signature) {
-            return layout;
+    #[inline(always)]
+    unsafe fn get(&self, device: Device1, signature: Object) -> Object {
+        match self.last.load(Ordering::Acquire).as_ref() {
+            Some(last) if last.signature == signature => last.layout,
+            _ => self.find(device, signature),
+        }
+    }
+    unsafe fn find(&self, device: Device1, signature: Object) -> Object {
+        let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = all.iter().find(|l| l.signature == signature) {
+            self.last.store((&raw const **known).cast_mut(), Ordering::Release);
+            return known.layout;
         }
         let read = blob(signature);
         let mut layout = null_mut();
         if device.CreateInputLayout(self.elements, self.element_count, read.as_ptr().cast(), read.len(), &mut layout) < 0 {
             return null_mut();
         }
-        self.all.push((signature, layout));
+        let new = Box::new(Layout { signature, layout });
+        self.last.store((&raw const *new).cast_mut(), Ordering::Release);
+        all.push(new);
         layout
     }
 }
@@ -229,7 +247,8 @@ unsafe fn send_numbers(b: *mut Binding, card: &Card) -> Answer {
     let list = core::slice::from_raw_parts(addr_of!((*b).numbers).cast::<*mut Numbers>(), (*b).number_count as usize);
     for &n in list {
         let n = &mut *n;
-        if n.changed {
+        // A recorder whose buffer Direct3D refused has null, and what it draws is not used.
+        if n.changed && !n.d3d.is_null() {
             let answer = xr_rs_buffers_send(card.context, n.d3d, n.data, n.size, &mut n.kept);
             n.changed = false;
             if answer < 0 {
@@ -266,11 +285,7 @@ pub unsafe fn draw(b: *mut Binding, card: &Card, draw: &Draw) -> Answer {
     let mut result = 0;
     let signature = (*b).signature;
     if !(*b).layouts.is_null() && !signature.is_null() {
-        let layouts = &mut *(*b).layouts;
-        if layouts.last.0 != signature || layouts.last.1.is_null() {
-            layouts.last = (signature, layouts.find(card.device, signature));
-        }
-        let layout = layouts.last.1;
+        let layout = (*(*b).layouts).get(card.device, signature);
         if layout.is_null() {
             result = REFUSED;
         }
@@ -300,6 +315,10 @@ const REFUSED: Answer = 0x8000_4005_u32 as i32;
 pub struct TextureRecord {
     stage: u32,
     texture: Texture,
+}
+/// Whether nothing but their pictures has to be bound, which any thread that draws can do. See [`textures::Texture::plain`].
+pub unsafe fn all_plain(records: &[TextureRecord], frame: u32) -> bool {
+    records.iter().all(|r| r.texture.is_null() || (*r.texture).plain(frame).is_some())
 }
 /// Puts the textures of a list in their places, binds those that are others than before, and clears what comes after them.
 pub unsafe fn textures(b: *mut Binding, records: &[TextureRecord], host: &textures::Host, frame: u32) {
@@ -352,6 +371,15 @@ pub struct BufferRecord {
     /// The kind of shader, from 1, in bits 4 to 6, and the place in the lowest four
     index: u32,
     buffer: Buffer,
+}
+impl BufferRecord {
+    pub fn buffer(&self) -> *mut u8 {
+        self.buffer
+    }
+    /// Another one in the same place
+    pub fn with(&self, buffer: *mut u8) -> BufferRecord {
+        BufferRecord { index: self.index, buffer }
+    }
 }
 unsafe fn same(a: &[Buffer; BUFFERS], b: &[Buffer; BUFFERS]) -> bool {
     let (a, b) = (a.as_ptr().cast::<__m128i>(), b.as_ptr().cast::<__m128i>());
@@ -524,16 +552,17 @@ pub unsafe fn compute(b: *mut Binding, card: &Card, x: u32, y: u32, z: u32, grou
 /// `elements` must stay where they are as long as the layouts are there.
 #[no_mangle]
 pub extern "C" fn xr_rs_layouts_new(elements: *const c_void, element_count: u32) -> *mut Layouts {
-    Box::into_raw(Box::new(Layouts { last: (null_mut(), null_mut()), all: Vec::new(), elements, element_count }))
+    Box::into_raw(Box::new(Layouts { last: AtomicPtr::new(null_mut()), all: Mutex::new(Vec::new()), elements, element_count }))
 }
 /// The signature goes: also its layout
 /// # Safety
 /// `layouts` must be from [`xr_rs_layouts_new`].
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_layouts_forget(layouts: &mut Layouts, signature: Object) {
-    if let Some(at) = layouts.all.iter().position(|l| l.0 == signature) {
-        super::objects::Any(layouts.all.swap_remove(at).1).Release();
-        layouts.last = (null_mut(), null_mut());
+    let all = layouts.all.get_mut().unwrap_or_else(PoisonError::into_inner);
+    if let Some(at) = all.iter().position(|l| l.signature == signature) {
+        *layouts.last.get_mut() = null_mut();
+        super::objects::Any(all.swap_remove(at).layout).Release();
     }
 }
 /// # Safety
@@ -541,8 +570,8 @@ pub unsafe extern "C" fn xr_rs_layouts_forget(layouts: &mut Layouts, signature: 
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_layouts_delete(layouts: *mut Layouts) {
     if !layouts.is_null() {
-        for (_, layout) in Box::from_raw(layouts).all {
-            super::objects::Any(layout).Release();
+        for of in Box::from_raw(layouts).all.into_inner().unwrap_or_else(PoisonError::into_inner) {
+            super::objects::Any(of.layout).Release();
         }
     }
 }

@@ -343,6 +343,12 @@ impl Arm {
         const READY: i32 = 2;
         self.gun().aim = (self.points().muzzle, self.points().dir);
         let Some(owner) = self.owner() else { return NOBODY };
+        if !owner.is(Part::InventoryOwner) || !owner.is(Part::Entity) {
+            // A stash cannot fire.
+            let (name, whose) = (self.object().name(), owner.name());
+            crate::configs::log(&[b"! [", name.text(), b"]: in the firing state, but its parent [", whose.text(), b"] can't fire, stopping"].concat());
+            return UNARMED;
+        }
         if !self.owner_is_armed() {
             return UNARMED;
         }

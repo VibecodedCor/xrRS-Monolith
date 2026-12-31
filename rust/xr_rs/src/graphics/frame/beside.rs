@@ -1,8 +1,9 @@
-//! The parts of the level in the shadow maps of lamps are found on another thread, while this one draws the maps before them.
+//! The parts of the level in the shadow maps of lamps are found on another thread, and with `r2_mt_render` drawn there too, while this one draws the maps before them.
 //! Whoever comes first to a lamp does it, so nobody waits for a thread that has not started.
 
 use super::{Host, Maps};
 use crate::graphics::lamp::Lamp;
+use crate::graphics::renderer::recording::draws_lamps;
 use core::sync::atomic::{AtomicU32, Ordering};
 
 const FREE: u32 = 0;
@@ -20,12 +21,20 @@ impl Jobs {
     fn take(&self, at: usize) -> bool {
         self.lamps[at].1.compare_exchange(FREE, TAKEN, Ordering::Acquire, Ordering::Acquire).is_ok()
     }
-    /// What the other thread does
-    pub fn work(&self) {
+    pub fn count(&self) -> usize {
+        self.lamps.len()
+    }
+    /// What another thread does, or several. `draw`: gets each lamp once all of its level is found
+    pub fn work(&self, mut draw: impl FnMut(*mut Lamp)) {
         for (at, (lamp, state)) in self.lamps.iter().enumerate() {
             if self.take(at) {
                 // SAFETY: see above
-                unsafe { Lamp::find_beside(*lamp) };
+                unsafe {
+                    if (**lamp).is_new() {
+                        Lamp::find_beside(*lamp);
+                    }
+                }
+                draw(*lamp);
                 state.store(DONE, Ordering::Release);
             }
         }
@@ -46,8 +55,10 @@ impl<'a> Beside<'a> {
     pub unsafe fn jobs(host: &Host, lamps: &[*mut Lamp]) -> Jobs {
         let mut jobs = Jobs { lamps: Vec::new() };
         if lamps.len() > 1 && (host.may_work_beside)() != 0 {
+            // Those that stand still are drawn again too, though nobody has to look what they show.
+            let draws = draws_lamps();
             let others = lamps[..lamps.len() - 1].iter().rev();
-            jobs.lamps = others.filter(|&&lamp| (*lamp).is_new() && Lamp::decor(lamp).next().is_none()).map(|&lamp| (lamp, AtomicU32::new(FREE))).collect();
+            jobs.lamps = others.filter(|&&lamp| (draws || (*lamp).is_new()) && Lamp::decor(lamp).next().is_none()).map(|&lamp| (lamp, AtomicU32::new(FREE))).collect();
         }
         jobs
     }

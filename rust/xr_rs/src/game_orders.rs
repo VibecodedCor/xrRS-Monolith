@@ -16,15 +16,19 @@ use crate::interface::tutorial_run::xr_rs_tutorials_stop;
 use crate::mutants::beast::living::xr_rs_pack_end;
 use crate::num::atoi;
 use crate::text_and_console::console_ffi::execute;
-use crate::text_and_console::string_table::xr_rs_texts_end;
+use crate::interface::overlay::xr_rs_overlay_make_anew;
+use crate::text_and_console::string_table::{xr_rs_texts_end, xr_rs_texts_language};
 use crate::{configs, game_around, shader_bus_ffi, the_level};
 use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicPtr, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// `Game:QuickLoad` with the name of a game, and `GAME:demo` with the name of a flight and its seconds
-static EVENTS: [AtomicPtr<Event>; 2] = [const { AtomicPtr::new(null_mut()) }; 2];
+/// `Game:QuickLoad` with the name of a game, `GAME:demo` with the name of a flight and its seconds, and what a script wants of the main
+/// thread
+static EVENTS: [AtomicPtr<Event>; 4] = [const { AtomicPtr::new(null_mut()) }; 4];
+const RELOAD_HUD: &core::ffi::CStr = c"Game:ReloadHud";
+const RELOAD_LANGUAGE: &core::ffi::CStr = c"Game:ReloadLanguage";
 static RECEIVER: Told<OnEvent> = Told::new(&(on_event as OnEvent));
 
 // ---- one flight after another ----
@@ -100,6 +104,23 @@ pub fn load_here(name: &[u8]) {
     events::defer(c"Game:QuickLoad", memory::text(name) as u64, 0);
 }
 
+/// The windows over the game are made anew. The main thread may be drawing the old ones, so another one leaves it to that.
+pub(crate) unsafe fn make_windows_anew() {
+    if !device::is_main_thread() {
+        events::defer(RELOAD_HUD, 0, 0);
+    } else if game_windows::now().is_some() {
+        xr_rs_overlay_make_anew();
+    }
+}
+/// All texts are read again, in the language of now. The same goes for them.
+pub(crate) unsafe fn read_texts_again() {
+    if device::is_main_thread() {
+        xr_rs_texts_language();
+    } else {
+        events::defer(RELOAD_LANGUAGE, 0, 0);
+    }
+}
+
 /// In each frame
 pub(crate) fn play_demos() {
     // SAFETY: the main thread, which is the one that changes it
@@ -139,6 +160,8 @@ unsafe extern "C-unwind" fn on_event(_: *mut c_void, event: *mut Event, a: u64, 
                 demos.ends_at = Some(ends_at);
             }
         }
+        Some(2) => return make_windows_anew(),
+        Some(3) => return read_texts_again(),
         _ => return,
     }
     cpp::free(name);
@@ -161,6 +184,8 @@ pub(crate) unsafe fn begin() {
         attach(1, c"GAME:demo");
     }
     attach(0, c"Game:QuickLoad");
+    attach(2, RELOAD_HUD);
+    attach(3, RELOAD_LANGUAGE);
 }
 
 /// # Safety

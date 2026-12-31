@@ -66,7 +66,7 @@ const WAITS: u32 = 2;
 pub struct Velocities {
     pub allowed: u32,
     pub desirable: u32,
-    /// `set_try_min_time(true)`. Otherwise that stays as it was.
+    /// `set_try_min_time`: 1 unless there is danger
     pub hurry: u32,
 }
 

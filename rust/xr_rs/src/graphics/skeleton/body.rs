@@ -198,6 +198,10 @@ impl Body {
     /// # Safety
     /// Nobody uses it, or its bones, any more. `is_kind`: it was read from a file, and its copies are gone too.
     pub(in crate::graphics) unsafe fn free(this: *mut Body) {
+        // Marks on it look at its bones.
+        if let Some(marks) = crate::graphics::renderer::marks::game() {
+            marks.forget_model(this);
+        }
         let body = Box::from_raw(this);
         if !body.plays.is_null() {
             Plays::free(body.plays);

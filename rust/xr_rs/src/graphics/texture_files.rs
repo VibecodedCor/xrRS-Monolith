@@ -253,7 +253,7 @@ const HEADER_DX10: usize = HEADER + 20;
 
 /// Where the sizes of a plain picture are in a `.dds` file. `None` for all that needs more than that, and for damaged files:
 /// D3DX reads those.
-fn layout(file: &[u8]) -> Option<Layout> {
+pub(super) fn layout(file: &[u8]) -> Option<Layout> {
     let word = |i: usize| file.get(4 * i..4 * i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
     if file.len() < HEADER || &file[..4] != b"DDS " || word(1)? != 124 || word(19)? != 32 {
         return None;

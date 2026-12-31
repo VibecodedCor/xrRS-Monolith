@@ -139,10 +139,9 @@ pub fn mirror(p: &Painter, kept: &mut Kept, lamp: &Mirror) {
         },
         |edges| {
             p.stencil(Stencil::only(1, compare, 1 | edges, mask));
-            // The first drawing has the sides that its shader says.
-            if edges != 0 {
-                p.state(State::Cull, seen);
-            }
+            // After its shader, which says it too
+            p.state(State::Colors, canvas::ALL_COLORS);
+            p.state(State::Cull, seen);
             p.draw_volume(Kind::Reflected);
         },
     );

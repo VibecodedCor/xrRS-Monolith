@@ -184,8 +184,9 @@ pub fn msaa_edges(c: &Canvas) {
     draw_everywhere(c, 1, 0);
 }
 /// The nearest and the farthest in each part of the shadows of the sun
-pub fn min_max(c: &Canvas) {
-    c.begin(Target::MinMax, Depth::None, false, &everywhere(), Shader::MinMax, 0);
+/// `part`: of the sun's shadow maps
+pub fn min_max(c: &Canvas, part: u32) {
+    c.begin(Target::MinMax, Depth::None, false, &everywhere(), Shader::MinMax, part);
     draw_everywhere(c, 0, ALL_COLORS);
 }
 /// Before marks on walls are drawn, only where something is

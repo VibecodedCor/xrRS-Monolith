@@ -217,7 +217,7 @@ pub(crate) unsafe fn offer_stage(l: *mut State) {
             (
                 c"reload_language",
                 free(|| {
-                    unsafe { xr_rs_texts_language() };
+                    unsafe { crate::game_orders::read_texts_again() };
                     Nothing
                 }),
             ),
@@ -297,7 +297,7 @@ pub(crate) unsafe fn offer_stage(l: *mut State) {
             (
                 c"reload_ui_xml",
                 free(|| {
-                    unsafe { xr_rs_overlay_make_anew() };
+                    unsafe { crate::game_orders::make_windows_anew() };
                     Nothing
                 }),
             ),

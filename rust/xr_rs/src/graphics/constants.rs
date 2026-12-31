@@ -140,22 +140,26 @@ impl Constants {
     }
     /// A row of an array
     pub(super) unsafe fn set_row_at(&self, constant: Constant, at: u32, row: [f32; 4]) {
-        self.each(constant, |data, index, _| {
+        self.each_load(constant, |data, load| {
             let mut other = Other::none();
-            // C++ keeps 16 bits of each place.
-            let place = (index as u32).wrapping_add(at.wrapping_mul(ROW)) as u16;
-            other.store(data.add(place as usize).cast(), _mm_loadu_ps(row.as_ptr()));
+            let from = at.saturating_mul(ROW);
+            let to = data.add(load.index as usize).cast::<f32>().add(from.min(load.size) as usize / 4);
+            // Nothing beyond the array. Its last row may have fewer numbers.
+            match load.size.saturating_sub(from) {
+                ROW.. => other.store(to, _mm_loadu_ps(row.as_ptr())),
+                left => other.store_words(to, &row[..left as usize / 4]),
+            }
             other
         });
     }
     /// Where the constant is in the buffer of one kind of shader, for as many bytes. Counts as a change, whatever is written there.
-    /// Null if that kind does not use it, or the buffer is too small.
+    /// Null if that kind does not use it, or has less room for it.
     pub(super) unsafe fn memory(&self, constant: Constant, kind: usize, bytes: u32) -> *mut u8 {
         let mut found = null_mut();
         if !constant.is_null() {
             users(constant, self, |k, buffer| {
                 let load = constant.add(LOADS).cast::<Load>().add(k).read();
-                if k == kind && (load.index as u32).wrapping_add(bytes) <= (*buffer).size {
+                if k == kind && bytes <= load.size && load.index as u32 + bytes <= (*buffer).size {
                     (*buffer).changed = true;
                     found = (*buffer).data.add(load.index as usize);
                 }
@@ -178,15 +182,15 @@ impl Constants {
     }
     /// The first three columns of `count` matrices, `stride` bytes apart, into an array
     pub(super) unsafe fn set_bones(&self, constant: Constant, first: *const u8, stride: usize, count: u32) {
-        self.each(constant, |data, index, _| {
+        self.each_load(constant, |data, load| {
             let mut other = Other::none();
-            for i in 0..count {
+            // As many as the shader has room for
+            for i in 0..count.min(load.size / (3 * ROW)) {
                 let bone = WideRows::of(&*first.add(i as usize * stride).cast::<Matrix>());
                 let columns = columns(&bone);
-                // C++ keeps 16 bits of each place.
-                let place = index as u32 + i * 3 * ROW;
+                let place = load.index as u32 + i * 3 * ROW;
                 for (k, column) in columns[..3].iter().enumerate() {
-                    other.store(data.add((place + k as u32 * ROW) as u16 as usize).cast(), *column);
+                    other.store(data.add((place + k as u32 * ROW) as usize).cast(), *column);
                 }
             }
             other

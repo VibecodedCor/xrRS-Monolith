@@ -417,6 +417,7 @@ pub(crate) unsafe fn drop_camera(of: Option<Object>) {
     if of.is_none_or(|who| CAMERA_SHELL.as_ref().is_some_and(|shell| shell.owner() == who.holder().cast())) {
         destroy_physics_shell(&mut *&raw mut CAMERA_SHELL);
     }
+    super::clear_view::drop_bodies(of.map(|who| who.holder().cast()));
 }
 
 pub(crate) unsafe fn is_camera_stuck(size: *const Vec3, pose: *const Matrix, player: *mut Holder) -> bool {

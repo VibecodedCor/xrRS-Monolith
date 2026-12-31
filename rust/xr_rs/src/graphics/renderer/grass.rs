@@ -13,7 +13,7 @@ use crate::graphics::detail_wind::Swing;
 use crate::graphics::engine::engine;
 use crate::graphics::lamp::Lamp;
 use crate::graphics::settings::{flags::R2FLAG_EXP_MT_CALC, ps_r2_ls_flags, ps_ssfx_grass_interactive, ps_ssfx_int_grass_params_1};
-use crate::graphics::{hom, painter, sector};
+use crate::graphics::{constants, hom, painter, sector};
 use crate::math::{Vec3, Vec4};
 use core::mem::MaybeUninit;
 use core::ptr::{null_mut, NonNull};
@@ -92,6 +92,8 @@ unsafe extern "C-unwind" fn look() {
         number: *p.frame,
         outdoor: sector::outdoors(),
     };
+    // This thread may come here before the one that draws what hides others.
+    hom::draw_frame();
     (p.measure)(Measured::GrassSeen, true);
     detail_draw::xr_rs_meadow_look(meadow, &frame);
     (p.measure)(Measured::GrassSeen, false);
@@ -155,24 +157,33 @@ pub(super) fn clear() {
     }
 }
 
-/// Tells the shaders in use, of grass or trees, who bends them.
+/// 16 places, then 16 directions
+const BENDERS: usize = 32;
+/// `upload_benders`: tells the shaders in use, of grass or trees, who bends them.
 pub(super) unsafe extern "C-unwind" fn tell_benders() {
     static SETUP: QuickName = QuickName::new(c"benders_setup");
     static NOW: QuickName = QuickName::new(c"benders_pos");
     static BEFORE: QuickName = QuickName::new(c"benders_prevpos");
     let [by_player, how_many, ..] = ps_ssfx_grass_interactive.get();
-    if how_many <= 0.0 {
-        return;
-    }
     let r = card();
-    r.row(r.quick(&SETUP), &ps_ssfx_int_grass_params_1.get());
     // The first one is the player.
-    let count = (how_many + 1.0).min(16.0) as u32;
-    let bytes = count * size_of::<Vec4>() as u32 * 2;
-    let now = r.memory(r.quick(&NOW), binding::VERTEX, bytes);
-    let before = r.memory(r.quick(&BEFORE), binding::VERTEX, bytes);
+    let count = if how_many > 0.0 { (how_many + 1.0).min(16.0) as u32 } else { 0 };
+    if count != 0 {
+        r.row(r.quick(&SETUP), &ps_ssfx_int_grass_params_1.get());
+    }
+    // Places that nobody has now are 0, so that nobody who was there before still bends it.
+    let (mut now, mut before) = ([Vec4::new(0.0, 0.0, 0.0, 0.0); BENDERS], [Vec4::new(0.0, 0.0, 0.0, 0.0); BENDERS]);
     let player = (by_player > 0.0).then(|| &*(&raw const (*numbers()).position).cast());
-    crate::grass::for_shader(crate::grass::game(), player, count, now.cast(), before.cast());
+    crate::grass::for_shader(crate::grass::game(), player, count, now.as_mut_ptr().cast(), before.as_mut_ptr().cast());
+    for (name, rows) in [(&NOW, &now), (&BEFORE, &before)] {
+        // Some shaders have only the places, not where the grass goes.
+        let Some((_, room)) = constants::array(r.quick(name), binding::VERTEX) else { continue };
+        let count = (room as usize / size_of::<Vec4>()).min(BENDERS);
+        let to = r.memory(r.quick(name), binding::VERTEX, (count * size_of::<Vec4>()) as u32);
+        if !to.is_null() {
+            to.cast::<Vec4>().copy_from_nonoverlapping(rows.as_ptr(), count);
+        }
+    }
 }
 
 // ---- For the renderer. SAFETY of all: only the thread that draws, while nobody else looks for grass

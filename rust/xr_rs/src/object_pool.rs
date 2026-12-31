@@ -5,6 +5,7 @@
 
 use crate::configs::{shared, stop};
 use crate::core_math::class_of;
+use crate::core_math::start::is_given;
 use crate::object::Object;
 use crate::engine_core::memory;
 use crate::engine_cpp::say;
@@ -41,7 +42,9 @@ static READS: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 /// `Prefetch`: loads what this kind of game names, before the first level.
 pub(crate) fn prefetch(game: &[u8]) {
-    let used = || memory::in_use(true);
+    // It looks at the whole heap, which takes long.
+    let is_told = ["dbg", "dbgdev", "dbgact", "dbgbullet"].into_iter().any(is_given);
+    let used = || if is_told { memory::in_use(true) } else { 0 };
     say("* [x-ray]: Prefetching Data");
     let (start, before, kind) = (Instant::now(), used(), game.to_vec());
     wait_for_reads();
@@ -62,7 +65,12 @@ pub(crate) fn prefetch(game: &[u8]) {
     fill(game);
     say("* [x-ray]: Prefetched Data");
     say(format!("* [prefetch] time:   {} ms", start.elapsed().as_millis()));
-    say(format!("* [prefetch] memory: {}Kb", used().wrapping_sub(before) as i64 / 1024));
+    if is_told {
+        say(match (before, used()) {
+            (0, _) | (_, 0) => "* [prefetch] memory: unavailable".into(),
+            (before, now) => format!("* [prefetch] memory: {}Kb", (now as i64 - before as i64) / 1024),
+        });
+    }
 }
 crate::rules::ffi::exports! {
 }

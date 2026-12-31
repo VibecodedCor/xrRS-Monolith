@@ -11,7 +11,7 @@ use crate::math::color::rgba;
 use crate::math::scalar::i_floor;
 use crate::math::{Matrix, Vec2, Vec3};
 use crate::stop::if_thrown;
-use crate::thunderbolt::{Colors, Lightning, Settings};
+use crate::thunderbolt::{Colors, Lightning, Settings, Wanted};
 use crate::weather::Look;
 use crate::weather_config::{read_glow, read_storm, Section};
 use core::ffi::CStr;
@@ -34,7 +34,8 @@ impl Glow {
 /// `SThunderboltDesc`: how a bolt looks and sounds
 struct Bolt {
     game: &'static Game,
-    model: Small,
+    /// None for one that is only light
+    model: Option<Small>,
     /// An empty one if it has no name
     sound: Sound,
     /// Around its top, and around its middle
@@ -53,7 +54,7 @@ impl Bolt {
                 // A second long
                 light_anim::xr_rs_lanim_set_rate(color, Some(&(light_anim::xr_rs_lanim_frames(color) as f32)));
             }
-            let model = game.model(text(c"lightning_model"));
+            let model = from.ask_text(c"lightning_model", false).filter(|name| !name.is_empty()).map(|name| game.model(name));
             Bolt { game, model, sound: game.sound(text(c"sound"), false), top, middle, color }
         }
     }
@@ -76,6 +77,8 @@ pub(super) struct Storm {
     now: Lightning,
     /// The bolt that is seen, in `kinds`
     current: (usize, usize),
+    /// What a script wants to see as soon as there is no other bolt, and of which kind
+    wanted: Option<(usize, Wanted)>,
 }
 impl Storm {
     pub fn new(game: &'static Game) -> Self {
@@ -88,7 +91,23 @@ impl Storm {
             kinds: Vec::new(),
             now: Lightning::new(),
             current: (0, 0),
+            wanted: None,
         }
+    }
+    /// `RequestBolt`: false if there is no such collection, or another bolt is wanted already
+    pub fn want(&mut self, name: &CStr, wanted: &Wanted) -> bool {
+        if self.wanted.is_some() {
+            return false;
+        }
+        let is_there = self.collections.section(name.to_bytes()).is_some_and(|all| {
+            !all.lines().is_empty() && all.lines().iter().all(|line| self.bolts.section(line.first.text()).is_some())
+        });
+        if !is_there {
+            crate::configs::log(format!("! [weather.thunderbolt] [{}] is not a valid thunderbolt collection", name.to_string_lossy()).as_bytes());
+            return false;
+        }
+        self.wanted = self.kind(name).map(|kind| (kind, *wanted));
+        self.wanted.is_some()
     }
     /// The number of a collection, or nothing without a name
     pub fn kind(&mut self, name: &CStr) -> Option<usize> {
@@ -130,7 +149,13 @@ impl Storm {
             }
         }
         if self.now.timer.working == 0 {
-            return;
+            let Some((kind, wanted)) = self.wanted.take() else { return };
+            let bolts = &self.kinds[kind].1;
+            self.current = (kind, self.now.strike_at(&wanted, f.eye, self.settings.tilt, bolts.len() as u32, painter::random()) as usize);
+            if wanted.is_heard {
+                let far = f.eye.distance_to(wanted.point);
+                if_thrown((f.game.thunder)(f.ctx, bolts[self.current.1].sound, far, 0.0, &wanted.point) < 0);
+            }
         }
         let part = self.now.timer.glow(f.dt);
         let bolt = &self.kinds[self.current.0].1[self.current.1];
@@ -160,7 +185,7 @@ impl Storm {
         let new = self.now.strike(&settings, painter::random(), |start, dir, range| f.game.rays.ray(f.ctx, start, dir, range));
         self.current = (kind, new.kind as usize);
         if new.heard != 0 {
-            if_thrown((f.game.thunder)(f.ctx, bolts[self.current.1].sound, new.distance, &new.top) < 0);
+            if_thrown((f.game.thunder)(f.ctx, bolts[self.current.1].sound, new.distance, new.distance / 300.0, &new.top) < 0);
         }
     }
 
@@ -173,27 +198,29 @@ impl Storm {
         let phase = l.timer.phase;
         // There are two pictures of bolts, one above the other. In the second half of its life it flickers between them.
         let picture = if phase > 0.5 { painter::random().draw(|r| r.rand_i_max(2)) as f32 * 0.5 } else { phase * 0.5 };
-        let model = &bolt.model;
-        let (vertex_count, index_count) = (model.vertices().len() as u32, model.indices().len() as u32);
-        let (mut vertices, first) = Stream::Models.room(vertex_count);
-        let (mut indices, first_index) = painter::indices(index_count);
-        // SAFETY: there is room for one.
-        unsafe { put(model, &l.xform, 0xffff_ffff, Some(Vec2::new(0.0, picture)), 0, &mut vertices, &mut indices) };
-        Stream::Models.done(vertex_count);
-        painter::indices_done(index_count);
-        painter::world(&Matrix::IDENTITY);
-        model.shader(0);
-        Stream::Models.draw(Shape::Triangles, first, vertex_count, first_index, index_count / 3);
+        if let Some(model) = &bolt.model {
+            let (vertex_count, index_count) = (model.vertices().len() as u32, model.indices().len() as u32);
+            let (mut vertices, first) = Stream::Models.room(vertex_count);
+            let (mut indices, first_index) = painter::indices(index_count);
+            // SAFETY: there is room for one.
+            unsafe { put(model, &l.xform, 0xffff_ffff, Some(Vec2::new(0.0, picture)), 0, &mut vertices, &mut indices) };
+            Stream::Models.done(vertex_count);
+            painter::indices_done(index_count);
+            painter::world(&Matrix::IDENTITY);
+            model.shader(0);
+            Stream::Models.draw(Shape::Triangles, first, vertex_count, first_index, index_count / 3);
+        }
         painter::state(State::Cull, CULL_CCW);
 
-        // Both are as bright as the top.
-        let c = i_floor(bolt.top.opacity * phase * 255.0) as u32;
-        let light = |at: Vec3, radius: Vec2| flat(at, view.right.mul(radius.x * l.size), view.top.mul(-radius.y * l.size), rgba(c, c, c, c));
+        let light = |at: Vec3, glow: &Glow| {
+            let c = i_floor(glow.opacity * phase * l.glow_power * 255.0) as u32;
+            flat(at, view.right.mul(glow.radius.x * l.size), view.top.mul(-glow.radius.y * l.size), rgba(c, c, c, c))
+        };
         let (mut corners, first) = Stream::WorldQuads.room::<Flat>(8);
         // SAFETY: there is room for two.
         unsafe {
-            corners.put(light(l.xform.c, bolt.top.radius));
-            corners.put(light(l.center, bolt.middle.radius));
+            corners.put(light(l.xform.c, &bolt.top));
+            corners.put(light(l.center, &bolt.middle));
         }
         Stream::WorldQuads.done(8);
         for (i, glow) in [&bolt.top, &bolt.middle].into_iter().enumerate() {

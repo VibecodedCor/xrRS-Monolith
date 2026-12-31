@@ -26,7 +26,8 @@ use std::ffi::CString;
 
 type Name = *const c_char;
 
-const LAYOUT: &CStr = c"pda.xml";
+/// The file of the window, and those of the pages in their order
+const LAYOUTS: [&CStr; 4] = [c"pda.xml", c"pda_tasks.xml", c"pda_ranking.xml", c"pda_logs.xml"];
 /// What the tab of the tasks is called. It is open at first.
 const TASKS: &CStr = c"eptTasks";
 /// The names of the pages that are not a script's, in the order of `XrRsPdaPage`
@@ -104,7 +105,7 @@ pub struct PdaWindow {
     window: Cell<Control>,
     pages: Cell<Pages>,
     hand: Cell<Hand>,
-    layout: RefCell<CString>,
+    layouts: RefCell<[CString; 4]>,
     parts: Cell<Option<Parts>>,
     /// These are in no window.
     over: RefCell<Option<Over>>,
@@ -151,8 +152,8 @@ pub enum Key {
 impl PdaWindow {
     /// `Init`
     unsafe fn build(&self) {
-        let name = self.layout.borrow().clone();
-        let l = Layout::open(&name);
+        let layouts = self.layouts.borrow().clone();
+        let l = Layout::open(&layouts[0]);
         let w = self.window.get();
         self.page.set(Face::NONE);
         self.name.replace(CString::default());
@@ -165,7 +166,7 @@ impl PdaWindow {
         let hint = Owned::from(&l, c"hint_wnd", Kind::Hint);
         let battery = Control::from(&l, c"battery_bar", Kind::Bar, w);
         battery.show(true);
-        self.make_pages();
+        self.make_pages(&layouts);
         let tabs = Control::from(&l, c"tab", Kind::Tabs, w);
         tabs.set_target(w);
         self.parts.set(Some(Parts { frame, caption, clock, battery, tabs }));
@@ -175,7 +176,7 @@ impl PdaWindow {
         drop(old);
     }
 
-    unsafe fn make_pages(&self) {
+    unsafe fn make_pages(&self, [_, tasks, ranking, news]: &[CString; 4]) {
         // The game gets at them as soon as each is there.
         let known = |which: usize, window: Face, change: &dyn Fn(&mut Pages)| {
             let mut pages = self.pages.get();
@@ -184,11 +185,11 @@ impl PdaWindow {
             self.pages.set(pages);
         };
         let mut window = Face::NONE;
-        let page = task_page::new(&mut window);
+        let page = task_page::new(tasks, &mut window);
         known(0, window, &|to| to.tasks = page);
-        let page = ranking_page::new(&mut window);
+        let page = ranking_page::new(ranking, &mut window);
         known(1, window, &|to| to.ranking = page);
-        let page = news_page::new(&mut window);
+        let page = news_page::new(news, &mut window);
         known(2, window, &|to| to.news = page);
     }
 
@@ -513,13 +514,18 @@ impl Own for PdaWindow {
     }
 }
 
-impl Drop for PdaWindow {
-    fn drop(&mut self) {
-        for page in self.pages.get().windows {
+impl PdaWindow {
+    fn drop_pages(&self) {
+        for page in self.pages.replace(Pages::NONE).windows {
             if !page.is_none() {
                 drop(Owned(Control::of(Kind::Window, page)));
             }
         }
+    }
+}
+impl Drop for PdaWindow {
+    fn drop(&mut self) {
+        self.drop_pages();
     }
 }
 
@@ -568,7 +574,7 @@ pub unsafe fn make() -> Face {
             window: Cell::new(Control::of(Kind::Window, Face::NONE)),
             pages: Cell::new(Pages::NONE),
             hand: Cell::new(hand),
-            layout: RefCell::new(LAYOUT.to_owned()),
+            layouts: RefCell::new(LAYOUTS.map(CStr::to_owned)),
             parts: Cell::new(None),
             over: RefCell::new(None),
             title: RefCell::default(),
@@ -584,13 +590,19 @@ pub unsafe fn make() -> Face {
     w
 }
 
-/// `SetPdaXml`: everything is made anew from another layout. Which tasks are shown stays.
-#[no_mangle]
-pub unsafe extern "C-unwind" fn xr_rs_pda_window_set_layout(w: Face, name: Name) {
-    let (w, name) = (it(w), said(name).to_owned());
+/// `SetPdaXml`: everything is made anew from other layouts, or from the same where none is given. Which tasks are shown stays.
+pub(crate) unsafe fn set_layouts(w: Face, layouts: [Option<CString>; 4]) {
+    let w = it(w);
     let shows = [0, 1, 2, 3].map(|i| w.pages.get().tasks().is_none_or(|tasks| task_page::xr_rs_task_page_shows(tasks, i)));
     w.leave();
-    w.layout.replace(name);
+    w.parts.set(None);
+    w.drop_pages();
+    let old = w.over.take();
+    drop(old);
+    w.window.get().detach_all();
+    for (layout, new) in w.layouts.borrow_mut().iter_mut().zip(layouts) {
+        *layout = new.unwrap_or_else(|| core::mem::take(layout));
+    }
     w.build();
     if let Some(tasks) = w.pages.get().tasks() {
         for (i, shows) in (0..).zip(shows) {
@@ -608,7 +620,7 @@ pub(crate) unsafe fn tasks_of<'a>(w: Face) -> Option<&'a task_page::Page> {
 /// This and the next one are good until it changes.
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_pda_window_layout(w: Face) -> Name {
-    it(w).layout.borrow().as_ptr()
+    it(w).layouts.borrow()[0].as_ptr()
 }
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_pda_window_name(w: Face) -> Name {

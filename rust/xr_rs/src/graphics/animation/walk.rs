@@ -13,7 +13,7 @@
 use super::moves::Moves;
 use super::plays::{is_in, BoneList, Plays};
 use super::store::{fetch, StoredMotion};
-use super::{mix_channel, mix_channels, parent_times, Pose, ADDED, CHANNELS, MAX_BLENDED};
+use super::{channel_pose, mix_channels, parent_times, Pose, ADDED, CHANNELS, MAX_BLENDED};
 use crate::graphics::skeleton::body::Body;
 use crate::graphics::skeleton::{bit, Skeleton};
 use crate::math::matrix::WideRows;
@@ -143,6 +143,7 @@ struct Playing {
     time: f32,
     amount: f32,
     channel: u8,
+    skips_first: bool,
 }
 
 /// Room for what moves the bones of a stretch. Bone after bone, `ends` says where each ends.
@@ -164,7 +165,7 @@ impl Playing {
                 continue;
             }
             if let Some(motion) = moves.motion((*blend).motion_id, bone) {
-                put(Playing { motion, time: (*blend).time_current, amount: (*blend).amount, channel });
+                put(Playing { motion, time: (*blend).time_current, amount: (*blend).amount, channel, skips_first: (*blend).skips_first });
             }
         }
     }
@@ -369,7 +370,7 @@ unsafe fn pose_of(playing: &[Playing], factors: &[f32; CHANNELS]) -> Pose {
     // Most bones have one motion.
     if let [p] = playing {
         if p.channel == 0 {
-            if let Some(pose) = (*p.motion).open().view().pose(p.time) {
+            if let Some(pose) = (*p.motion).open().view().pose(p.time, false) {
                 return pose;
             }
         }
@@ -391,7 +392,7 @@ unsafe fn pose_of(playing: &[Playing], factors: &[f32; CHANNELS]) -> Pose {
             }
             let motion = (*p.motion).open();
             let motion = motion.view();
-            let Some(mut pose) = motion.pose(p.time) else { continue };
+            let Some(mut pose) = motion.pose(p.time, p.skips_first) else { continue };
             if ADDED[channel] {
                 let Some(change) = pose.without_first(&motion) else { continue };
                 pose = change;
@@ -402,7 +403,7 @@ unsafe fn pose_of(playing: &[Playing], factors: &[f32; CHANNELS]) -> Pose {
         }
         // The first `count` of both have been written.
         let amounts = core::slice::from_raw_parts(amounts.as_ptr().cast::<f32>(), count);
-        (count > 0).then(|| mix_channel(|i| poses[i].assume_init(), amounts))
+        (count > 0).then(|| channel_pose(channel, |i| poses[i].assume_init(), amounts))
     })
 }
 

@@ -110,6 +110,19 @@ pub(crate) struct Frame {
     /// 72 of them
     pub(crate) halton: *const Vec2,
 }
+impl Frame {
+    /// The camera is that of these numbers.
+    pub(crate) unsafe fn camera_from(&mut self, n: *const crate::frame_numbers::FrameNumbers) {
+        self.position = &raw const (*n).position;
+        self.direction = &raw const (*n).direction;
+        self.top = &raw const (*n).top;
+        self.full = &raw const (*n).full;
+        self.view = &raw const (*n).view;
+        self.fov = &raw const (*n).fov;
+        self.aspect = &raw const (*n).aspect;
+        self.near = &raw const (*n).near;
+    }
+}
 /// Of the console. The ones whose four numbers are given as they are come by name: [`Named`].
 #[repr(C)]
 struct Settings {

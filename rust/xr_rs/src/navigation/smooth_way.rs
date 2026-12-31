@@ -327,7 +327,7 @@ impl SmoothWay {
     pub fn is_over_at(&self, really: bool, at: u32) -> bool {
         match self.points().len() as u32 {
             0 => true,
-            count if really || !self.is_patrol.get() => at == count - 1,
+            count if really || !self.is_patrol.get() || at >= count => at >= count - 1,
             _ => at >= self.last_patrol_point.get(),
         }
     }

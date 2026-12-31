@@ -514,6 +514,9 @@ impl Movement {
         let level = if level.is_null() { "".into() } else { unsafe { CStr::from_ptr(level) }.to_string_lossy() };
         say(format!("! CURRENT LEVEL : {level}"));
         say(format!("! CURRENT game point position : {}", point(here)));
+        if target as usize >= graph.vertices().len() {
+            return say(format!("! TARGET game vertex is invalid : [{target}]"));
+        }
         say(format!("! TARGET LEVEL : {}", here::map().and_then(|map| map.level_of_id(graph.vertex(target).level_id().into())).map_or("".into(), |level| level.name.to_string_lossy())));
         say(format!("! TARGET  game point position : {}", point(target)));
         say(format!("! Target point mask {}", mask(graph.vertex(target).terrain)));

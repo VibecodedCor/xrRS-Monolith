@@ -38,25 +38,28 @@ pub trait Files {
     fn is_missing(&mut self, name: &[u8]);
 }
 
-/// Files within files. The C++ ends the game with a file that includes itself.
-const DEEPEST: u32 = 100;
+/// A file whose includes are being added, and the one that includes it. Headers with guards may include each other.
+struct Open<'a> {
+    name: &'a [u8],
+    by: Option<&'a Open<'a>>,
+}
 
-fn add(sources: &mut Sources, files: &mut dyn Files, folder: &[u8], text: &[u8], includes: &[Vec<u8>], sum: u32, depth: u32) -> Option<u32> {
-    if depth == DEEPEST {
-        return None;
-    }
+fn add(sources: &mut Sources, files: &mut dyn Files, folder: &[u8], text: &[u8], includes: &[Vec<u8>], sum: u32, by: Option<&Open>) -> u32 {
     let mut sum = checksum(text, sum);
     for name in includes {
+        if core::iter::successors(by, |open| open.by).any(|open| open.name == name) {
+            continue;
+        }
         let source = sources
             .entry((folder.to_vec(), name.clone()))
             .or_insert_with(|| files.read(folder, name).map(|text| Arc::new(Source::new(text))))
             .clone();
         match source {
-            Some(s) => sum = add(sources, files, folder, &s.text, &s.includes, sum, depth + 1)?,
+            Some(s) => sum = add(sources, files, folder, &s.text, &s.includes, sum, Some(&Open { name, by })),
             None => files.is_missing(name),
         }
     }
-    Some(sum)
+    sum
 }
 
 #[derive(Default)]
@@ -66,9 +69,8 @@ pub struct Checksums {
 }
 
 impl Checksums {
-    /// `None` if the files include each other without an end
-    pub fn of(&mut self, files: &mut dyn Files, folder: &[u8], text: &[u8]) -> Option<u32> {
-        let sum = add(&mut self.sources, files, folder, text, &includes(text), 0, 0);
+    pub fn of(&mut self, files: &mut dyn Files, folder: &[u8], text: &[u8]) -> u32 {
+        let sum = add(&mut self.sources, files, folder, text, &includes(text), 0, None);
         if self.keeps == 0 {
             self.sources = HashMap::new();
         }
@@ -129,7 +131,7 @@ mod tests {
         let mut disk = Disk { common: "c", ..Default::default() };
         let mut sums = Checksums::default();
         let expected = [SHADER, b"c", b"#include \"common.h\"\nb", b"c"].iter().fold(0, |sum, text| checksum(text, sum));
-        assert_eq!(sums.of(&mut disk, b"r3\\", SHADER), Some(expected));
+        assert_eq!(sums.of(&mut disk, b"r3\\", SHADER), expected);
         assert_eq!(disk.reads, ["common.h", "b.h", "no.h"]);
         assert_eq!(disk.missing, 2);
     }
@@ -155,7 +157,12 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_includes_itself() {
-        assert_eq!(Checksums::default().of(&mut Disk::default(), b"", b"#include \"loop.h\""), None);
+    fn files_that_include_each_other() {
+        const START: &[u8] = b"#include \"loop.h\"";
+        let mut disk = Disk { common: "#include \"b.h\"\nc", ..Default::default() };
+        let of = |parts: &[&[u8]]| parts.iter().fold(0, |sum, text| checksum(text, sum));
+        assert_eq!(Checksums::default().of(&mut disk, b"", START), of(&[START, START]));
+        let b = b"#include \"b.h\"";
+        assert_eq!(Checksums::default().of(&mut disk, b"", b), of(&[b, b"#include \"common.h\"\nb", b"#include \"b.h\"\nc"]));
     }
 }

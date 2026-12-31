@@ -198,6 +198,17 @@ impl Painter<'_> {
     /// Those of a priority, first or second
     unsafe fn queues(&self, level: bool, priority: usize, keep: bool) {
         (self.pen.with.place)(null());
+        let drawn = if level && priority == 0 { (*self.own()).level.drawn.take() } else { None };
+        if let Some(drawn) = drawn {
+            drawn.replay();
+            for (i, rest) in drawn.rest.iter().enumerate() {
+                queue(&self.pen, rest, true, None);
+                if !keep {
+                    (*self.own()).level.frame.queues[i].clear();
+                }
+            }
+            return;
+        }
         for i in [priority * 2, priority * 2 + 1] {
             let (packets, is_sorted) = {
                 let own = &mut *self.own();
@@ -557,6 +568,14 @@ unsafe fn painter<'a>(s: *mut Scene, drawing: &'a Drawing) -> Painter<'a> {
     let f = Scene::finder(s);
     let pen = Pen { with: &*(*(*s).own).drawer, drawing, size_all: r_ssaGLOD_start.get(), size_least: r_ssaGLOD_end.get(), size: (*f.width as f32, *f.height as f32) };
     Painter { s, pen }
+}
+/// Some of the solid packets of the level, sorted, on any thread that has a [`Drawing`] of its own
+pub(super) unsafe fn packets<'a>(s: *mut Scene, drawing: &Drawing, all: impl Iterator<Item = &'a [Packet]>) {
+    let pen = painter(s, drawing).pen;
+    (pen.with.place)(null());
+    for some in all {
+        queue(&pen, some, true, None);
+    }
 }
 /// `mask`: the hands also into the mask of mods
 ///

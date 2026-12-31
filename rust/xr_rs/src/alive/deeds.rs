@@ -32,7 +32,7 @@ use crate::rules::relations::{people, xr_rs_people_goodwill, By};
 use crate::scripts::calls::Function;
 use crate::stalkers::face::Stalker;
 use crate::scripts::bind::offer::Pointer;
-use crate::scripts::owners::{given, Carrier};
+use crate::scripts::owners::Carrier;
 use crate::scripts::records::Hit as Told;
 use crate::weather_config::Section;
 use crate::whole::{config, everybody, Struck};
@@ -290,7 +290,9 @@ impl Body {
             self.it.feels(&blow);
         }
         if self.being().has_to_die(self.it.is_local(), self.is_alive(), true) {
-            self.is_killed((*hit).who_id, false);
+            // Nobody: who did it is gone, and his number may be 0, which is the player.
+            let Blow { who, who_id, .. } = *hit;
+            self.is_killed(if who.is_some() { who_id } else { self.it.id() }, false);
         }
         thing::is_hit(self.it, hit);
     }
@@ -391,10 +393,7 @@ impl Life for Suffering {
             told.set_power(power * part);
             script.call((Pointer(&raw mut told), self.who.it.for_scripts(), f64::from((*self.blow).bone)));
             told.set_power(told.power() / part);
-            told.give_back(&mut *self.blow);
-            let who = given(told.draftsman).ok().and_then(|who| Object::new(who.cast()));
-            (*self.blow).who = who;
-            (*self.blow).who_id = who.map_or(NOBODY, Object::id);
+            told.apply(&mut *self.blow);
             (told.power(), (*self.blow).kind)
         }
     }

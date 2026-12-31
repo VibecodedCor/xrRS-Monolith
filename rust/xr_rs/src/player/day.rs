@@ -207,9 +207,7 @@ impl Player {
                 return false;
             }
         }
-        told.give_back(blow);
-        blow.who = crate::scripts::owners::given(told.draftsman).ok().and_then(|who| Object::new(who.cast()));
-        blow.who_id = blow.who.map_or(u16::MAX, Object::id);
+        told.apply(blow);
         blow.power = self.soften(blow.power, blow.kind);
         blow.add_wound = true;
         self.me().tell_hit(blow);

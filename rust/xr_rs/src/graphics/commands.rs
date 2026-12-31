@@ -228,7 +228,7 @@ pub static COMMANDS: &[Command] = &[
         // Direct3D 11 has no pools: all of it stands where the managed one was.
         let used = [Kind::Vertices, Kind::Indices, Kind::Targets].map(|kind| [0.0, xr_rs_card_memory_used(kind) as f32, 0.0]);
         let textures = xr_rs_textures_memory();
-        for line in memory_text(used, textures.base.wrapping_add(textures.maps) as f32) {
+        for line in memory_text(used, textures.all() as f32) {
             say(line);
         }
     }),

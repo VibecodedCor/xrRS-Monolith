@@ -213,11 +213,13 @@ pub mod windows {
         unsafe { RemoveDirectoryA(name.as_ptr()) };
     }
 
-    /// `rename`: not if there is a file with the new name.
-    pub fn rename(from: &CStr, to: &CStr) {
+    /// Whether it worked. If not, both files are as they were.
+    pub fn rename(from: &CStr, to: &CStr, overwrite: bool) -> bool {
+        const REPLACE_EXISTING: u32 = 1;
         const COPY_ALLOWED: u32 = 2;
+        let flags = COPY_ALLOWED | if overwrite { REPLACE_EXISTING } else { 0 };
         // SAFETY: the names are C strings
-        unsafe { MoveFileExA(from.as_ptr(), to.as_ptr(), COPY_ALLOWED) };
+        unsafe { MoveFileExA(from.as_ptr(), to.as_ptr(), flags) != 0 }
     }
 
     /// `XrRsMapped` in C++.

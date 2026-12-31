@@ -174,9 +174,9 @@ impl Object {
         let bones = self.bones();
         if !bones.is_null() {
             self.is_not_watched();
-            #[cfg(windows)] // where the renderer of the game is
-            crate::graphics::game::forget_marks_of(bones);
         }
+        #[cfg(windows)] // where the renderer of the game is
+        crate::graphics::game::forget_marks_at(self.place_pointer());
         let shown_by = (*self.life()).shown_by;
         if !shown_by.is_null() {
             crate::attached::show::stop_standing(shown_by);

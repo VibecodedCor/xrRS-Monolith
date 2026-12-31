@@ -126,7 +126,7 @@ impl Page {
     unsafe fn set_item(&self, item: Item, can_upgrade: bool) {
         self.item.set(item);
         let parts = self.parts();
-        let place = things::picture(item, parts.item);
+        let place = if item.is_null() { None } else { things::picture(item, parts.item) };
         if let Some(place) = place {
             let (part, size) = upgrade_picture(place, is_wide());
             parts.item.picture_part(part);

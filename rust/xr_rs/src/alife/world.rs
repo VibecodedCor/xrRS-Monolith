@@ -4,18 +4,16 @@
 use super::host::{Host, Need, Result};
 use super::life::{Face, Life};
 use super::orders;
+use super::save_file::{self, Problem, Written};
 use super::saving::{self, Clock, Failed};
 use super::spawns;
 use crate::configs::Config;
 use crate::core_code::stream::Reader;
-#[cfg(windows)]
-use crate::engine_core::files::write_whole;
 use crate::entities::calls::tell;
 use crate::entities::fields::{ALifeCreatureAbstractFields, ALifeCreatureActorFields, ALifeObjectFields, AbstractFields, Entity};
 use crate::file_system::game::files;
 use crate::game_commands::xr_rs_last_save_set;
 use crate::game_logic::date_time::{generate_time, DateTime};
-#[cfg(windows)]
 use crate::lzo1x_pack::pack;
 use crate::math::Vec3;
 use crate::navigation::here;
@@ -24,11 +22,15 @@ use crate::save_game::{self as sg, Guid, ALIFE_VERSION};
 use crate::scripts::bind::offer::Pointer;
 use crate::{crash, game_server, loading_screen, lzo1x, num, the_level};
 use core::ffi::{c_char, CStr};
+#[cfg(windows)]
+use std::ffi::CString;
 use core::ptr;
 
 /// `SAVE_EXTENSION`
 const EXTENSION: &[u8] = b".scop";
 const SAVES: &CStr = c"$game_saves$";
+/// What the scripts keep of a save
+const SCRIPTS_EXTENSION: &[u8] = b".scoc";
 /// `string_path`
 const PATH: usize = 520;
 /// The section of the settings
@@ -58,6 +60,8 @@ pub struct World {
     pub is_loading: bool,
     start: Start,
     changes_level: bool,
+    /// `m_last_save_ok`: the last save is on the disk.
+    pub(crate) is_saved: bool,
     spawn_name: Vec<u8>,
     guid: Guid,
 }
@@ -277,10 +281,42 @@ unsafe fn remember(name: &[u8]) {
     xr_rs_last_save_set(c_text(&[name]).as_ptr().cast());
 }
 
+/// A path as the disk knows it
+#[cfg(windows)]
+use crate::engine_core::files::disk_path;
+#[cfg(not(windows))]
+fn disk_path(path: &[u8]) -> std::path::PathBuf {
+    String::from_utf8_lossy(path).into_owned().into()
+}
+
+#[cfg(windows)]
+use crate::engine_core::files::free_space;
+#[cfg(not(windows))]
+fn free_space(_: &[u8]) -> Option<u64> {
+    None
+}
+
+/// `can_save`: whether the files of this save can be written. Tells the log why not.
+fn can_save(name: &[u8], host: Host) -> Result<bool> {
+    let folder = files().path_in(SAVES, b"");
+    let paths = [EXTENSION, SCRIPTS_EXTENSION].map(|extension| files().path_in(SAVES, &[name, extension].concat()));
+    let on_disk = [0, 1].map(|i| disk_path(&paths[i]));
+    match save_file::check(&[&on_disk[0], &on_disk[1]], free_space(&folder)) {
+        Ok(()) => return Ok(true),
+        Err(Problem::CannotWrite(i)) => host.say(&[b"! Save failed: cannot write file '", &paths[i], b"'"])?,
+        Err(Problem::NoRoom) => host.say(&[b"! Save failed: not enough disk space in '", &folder, b"'"])?,
+    }
+    Ok(false)
+}
+
 /// `CALifeStorageManager::save`. `packet` is where C++ puts the packet of an object.
 pub unsafe fn save(life: *mut Life, packet: *const u8, name: &[u8], host: Host) -> Result<()> {
     let name = cut_name(name);
-    remember(name);
+    (*life).world.is_saved = false;
+    // The scripts write their part of the save when they are told.
+    if !can_save(name, host)? {
+        return Ok(());
+    }
     let file = [name, EXTENSION].concat();
     host.tell_scripts(c"alife_storage_manager.CALifeStorageManager_before_save", &file)?;
 
@@ -288,7 +324,10 @@ pub unsafe fn save(life: *mut Life, packet: *const u8, name: &[u8], host: Host) 
     let now = host.now()?;
     let world = &raw mut (*life).world;
     (*world).clock.stop_by(now);
-    let level = here::level(|_, id| id).and_then(|id| here::map()?.level_of_id(id)).map(|level| (level.id, level.name.to_bytes().to_vec()));
+    // Where the player is, or goes: the level that is played now is the old one while he changes it.
+    let place = (*life).actor.map(|actor| (*life).object(actor).place());
+    let level = place.and_then(|place| host.graph().vertices().get(usize::from(place)).map(|place| place.level_id()));
+    let level = level.and_then(|id| here::map()?.level_of_id(id.into())).map(|level| (level.id, level.name.to_bytes().to_vec()));
     let info = sg::SpawnInfo { spawn_name: (*world).spawn_name.clone(), guid: (*world).guid, level };
     let (mut data, count) = match saving::write((*world).clock, &info, life, packet, host) {
         Ok((w, count)) => (w.data().to_vec(), count),
@@ -298,12 +337,26 @@ pub unsafe fn save(life: *mut Life, packet: *const u8, name: &[u8], host: Host) 
     host.say(&[b"* ", count.to_string().as_bytes(), b" objects are successfully saved"])?;
     host.with(Need::SaveRegistries, &mut Bytes { data: ptr::null(), size: 0, to: &mut data, add: add_bytes })?;
 
-    let path = files().path_in(SAVES, &file);
-    #[cfg(windows)]
-    write_whole(&path, false, &[&sg::write_container(data.len() as u32)[..], &pack(&data)].concat());
+    let path = files().path_in(SAVES, &file).to_ascii_lowercase();
+    let written = save_file::replace(&disk_path(&path), &[&sg::write_container(data.len() as u32)[..], &pack(&data)].concat());
     drop(data);
+    // A save that a script made meanwhile does not count here.
+    let is_saved = written == Written::Yes;
+    (*life).world.is_saved = is_saved;
+    if !is_saved {
+        host.say(&[b"! Save failed: cannot write file '", &path, b"'"])?;
+        if let Written::Beside(new) = written {
+            host.say(&[b"! The new save is in '", new.to_string_lossy().as_bytes(), b"'"])?;
+        }
+        return Ok(());
+    }
+    #[cfg(windows)]
+    crate::engine_core::files::list(CString::new(&path[..]).unwrap_or_default());
+    remember(name);
     host.say(&[b"* Game ", &file, b" is successfully saved to file '", &path, b"'"])?;
-    host.tell_scripts(c"alife_storage_manager.CALifeStorageManager_save", &file)
+    host.tell_scripts(c"alife_storage_manager.CALifeStorageManager_save", &file)?;
+    (*life).world.is_saved = is_saved;
+    Ok(())
 }
 
 /// `CALifeUpdateManager::load`: a save, or a new game. `may_be_missing`: then it is a new game too.
@@ -441,6 +494,13 @@ pub unsafe fn change_level(life: *mut Life, data: *const u8, packet: *mut NetPac
     if (*life).world.changes_level {
         return Ok(false);
     }
+    let name = [user(), b" - autosave"].concat();
+    (*life).world.is_saved = false;
+    // The scripts prepare the world for the next level when they are told.
+    if !can_save(cut_name(&name), host)? {
+        tell_save_failed();
+        return Ok(false);
+    }
     tell(b"_G.CALifeUpdateManager__on_before_change_level", Pointer(packet));
     // The server gets to know how things are here, then the player's object is changed for the save, which the client writes once more
     the_level::tell_states();
@@ -470,8 +530,6 @@ pub unsafe fn change_level(life: *mut Life, data: *const u8, packet: *mut NetPac
     if let Some((holder, _)) = &holder {
         there.give(*holder);
     }
-    let name = [user(), b" - autosave"].concat();
-    host.with_text(Need::NameGame, &[&name])?;
     save(life, data, &name, host)?;
 
     before.give(actor);
@@ -479,7 +537,19 @@ pub unsafe fn change_level(life: *mut Life, data: *const u8, packet: *mut NetPac
     if let Some((holder, before)) = holder {
         before.give(holder);
     }
+    // The next level loads this save, so without it the player stays here.
+    if !(*life).world.is_saved {
+        (*life).world.changes_level = false;
+        tell_save_failed();
+        return Ok(false);
+    }
+    host.with_text(Need::NameGame, &[&name])?;
     Ok(true)
+}
+
+fn tell_save_failed() {
+    #[cfg(windows)]
+    crate::game_commands::show_saved(crate::text_and_console::string_table::translated(c"st_save_failed").to_bytes());
 }
 
 /// `CALifeUpdateManager::load_game`: the game that starts next is this save. No if there is none.

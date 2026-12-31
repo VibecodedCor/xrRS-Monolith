@@ -115,6 +115,7 @@ pub unsafe extern "C-unwind" fn xr_rs_scripts_offer_offline(l: *mut State) {
     offer::<Simulator>(
         l,
         vec![
+            (c"last_save_ok", vec![overload(|world: World| unsafe { (*life(world)).world.is_saved })]),
             (c"valid_object_id", vec![overload(|_: World, id: u16| id != NOBODY)]),
             (
                 c"object",

@@ -67,7 +67,6 @@ struct Settings {
     vendor: u32,
     sm_4_1: u32,
     feature_level: u32,
-    minmax_shadow_map: u32,
     rain: f32,
     grass: f32,
     ssr: i32,
@@ -124,7 +123,6 @@ impl Settings {
             vendor,
             sm_4_1: o.dx10_sm4_1.into(),
             feature_level,
-            minmax_shadow_map: o.dx10_minmax_sm,
             rain: settings::ps_ssfx_rain_1.get()[3],
             grass: settings::ps_ssfx_grass_interactive.get()[1],
             ssr: settings::ps_ssfx_ssr_quality.get(),
@@ -262,7 +260,7 @@ impl Plan {
         }
         p.switch(c"SM_4_1", s.sm_4_1);
         p.switch(c"SM_5", (s.feature_level >= LEVELS_11[0]) as u32);
-        p.switch(c"USE_MINMAX_SM", (s.minmax_shadow_map != 0) as u32);
+        p.digit(0); // USE_MINMAX_SM: the shaders that need it say it themselves
         p.quality(c"SSFX_RAIN_QUALITY", s.rain);
         p.quality(c"SSFX_INT_GRASS", s.grass);
         p.number(c"SSFX_SSR_QUALITY", s.ssr.clamp(0, 5));

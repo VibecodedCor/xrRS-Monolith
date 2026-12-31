@@ -23,6 +23,9 @@ const NEAR: f32 = 0.005;
 const DRAWING_BEGINS: u32 = 2;
 const DRAWING_ENDS: u32 = 3;
 
+/// Nothing is drawn in this frame.
+static IS_SKIPPED: AtomicBool = AtomicBool::new(false);
+
 /// One frame. It can start another one inside, as the loading screen does.
 pub(super) unsafe fn go() {
     let list = |job| the().list(if job == frame_order::Job::CallRender { List::Render } else { List::Frame });
@@ -55,6 +58,7 @@ unsafe fn take(step: Step, records: &mut bool) -> bool {
         }
         Step::DeferredModels => card::delete_models(),
         Step::BeforeRender => during(During::BeforePicture, || {
+            crate::attached::life::delete_going();
             crate::object_lists::before_picture();
             card::before_picture()
         }),
@@ -100,9 +104,18 @@ unsafe fn take(step: Step, records: &mut bool) -> bool {
             }
             card::latency_mark(DRAWING_BEGINS);
             stats::render().start();
+            IS_SKIPPED.store(true, Relaxed);
             return (*d).is_active != 0;
         }
-        Step::BeginPicture => return begin(),
+        Step::BeginPicture => {
+            if is_hidden() {
+                std::thread::sleep(Duration::from_millis(33));
+                return false;
+            }
+            let draws = begin();
+            IS_SKIPPED.store(!draws, Relaxed);
+            return draws;
+        }
         // Only the tasks or the objects of its list
         Step::StartPreRender | Step::StartBones | Step::Bones | Step::StartGame | Step::Draw => {}
         Step::Drawn => return psDeviceFlags.get() & (flags::rsCameraPos | flags::rsStatistic) != 0,
@@ -121,6 +134,10 @@ unsafe fn take(step: Step, records: &mut bool) -> bool {
             }
         }
         Step::AfterWait => {
+            // `OnFrameSkipped`: the game wrote texts meanwhile, which only a picture takes away.
+            if IS_SKIPPED.load(Relaxed) {
+                crate::interface::screen::forget_texts();
+            }
             if *records {
                 (*record).join[1] = now();
                 (*record).frame = (*d).frame;
@@ -179,9 +196,9 @@ unsafe fn matrices() {
     card::camera(&(*n).view, &(*n).project, false);
     card::camera(&(*n).view_prev, &(*n).project_prev, true);
 
-    // Where the grass is bent now is for the next picture where it was. Place 0 is the camera's.
+    // Where the grass was bent in the last picture. Place 0 is the camera's.
     let bent = crate::grass::game();
-    let (grass, places, directions) = (&(*bent).now, &mut (*bent).places_before, &mut (*bent).directions_before);
+    let (grass, places, directions) = (&(*bent).drawn, &mut (*bent).places_before, &mut (*bent).directions_before);
     let eye = (*n).position;
     places[0] = Vec4::new(eye.x, eye.y, eye.z, -1.0);
     directions[0] = Vec4::new(0.0, -99.0, 0.0, 1.0);
@@ -191,6 +208,8 @@ unsafe fn matrices() {
         places[i] = Vec4::new(at.x, at.y, at.z, grass.radius_now[i]);
         directions[i] = Vec4::new(to.x, to.y, to.z, grass.strength[i]);
     }
+    // `CaptureGrassBenders`: before the game goes on beside the drawing
+    (*bent).drawn = (*bent).now;
     crate::math::matrix::xr_rs_matrix_inverse(&mut *h.seen_to_world, &(*n).full);
 }
 
@@ -253,4 +272,6 @@ pub(super) unsafe fn run() {
 
     tell(List::End);
     frame_calls::wait();
+    // Before the places of all lamps go
+    light(false);
 }

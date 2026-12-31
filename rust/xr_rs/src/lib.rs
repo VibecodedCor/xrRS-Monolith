@@ -1,4 +1,4 @@
-//! The X-Ray Monolith engine in Rust: a translation of the C++ of upstream release 2026.12.21.
+//! The X-Ray Monolith engine in Rust: a translation of the C++ of upstream release 2026.12.31.
 //!
 //! `rust/engine` and `src/xrEngine/xrEngine.vcxproj` make the program out of it. Names of C++ files in comments are those of
 //! that release. `extern "C"` functions are for the foreign libraries, and for the programs in `oracle` that compared the two.

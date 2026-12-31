@@ -2,12 +2,13 @@
 
 use super::view::{self, Camera};
 use super::{card, numbers, options, parts, weather, Mine};
+use crate::graphics::backend::recorder::trees_now;
 use crate::graphics::backend::{QuickName, Renderer, State, Transform};
 use crate::graphics::draw_list::VisualPtr;
 use crate::graphics::drawing::{Drawing, DrawingNow};
 use crate::graphics::geometry::Geometry;
 use crate::graphics::model::{kind, Visual};
-use crate::graphics::model_file::{xr_rs_tree_wind, WindInput};
+use crate::graphics::model_file::{xr_rs_tree_wind, Wind, WindInput};
 use crate::graphics::painter::Range;
 use crate::graphics::particle_model::ParticleModel;
 use crate::graphics::settings::*;
@@ -27,12 +28,13 @@ static SHARED_CAMERA: Mine<Vec3> = Mine::new(Vec3::ZERO);
 /// The graphics card, and what is the same for all models that are drawn now
 pub(super) unsafe fn drawing() -> Drawing {
     let p = parts();
+    let (shadows, shared_camera) = trees_now().map_or_else(|| (*p.phase == SHADOWS, SHARED_CAMERA.at()), |(shadows, camera, _)| (shadows, camera));
     card().drawing(&DrawingNow {
         camera: &raw const (*p.numbers).position,
-        shared_camera: SHARED_CAMERA.at(),
+        shared_camera,
         share,
         frame: *p.frame,
-        shadows: *p.phase == SHADOWS,
+        shadows,
         tree_light: ps_r__Tree_SBC.get(),
     })
 }
@@ -40,10 +42,8 @@ pub(super) unsafe fn drawing() -> Drawing {
 pub(super) const PICTURE: u32 = 0;
 pub(super) const SHADOWS: u32 = 1;
 
-/// Tells the shaders what all trees share.
-unsafe fn share() {
-    static WAVE_BEFORE: QuickName = QuickName::new(c"prev_wave");
-    static WIND_BEFORE: QuickName = QuickName::new(c"prev_wind");
+/// The wind of this picture. Only the thread that draws may ask.
+pub(super) unsafe fn wind_now() -> Wind {
     let p = parts();
     let [x, y, z] = ps_r__Tree_Wave.get();
     let input = WindInput {
@@ -56,8 +56,15 @@ unsafe fn share() {
     };
     let mut wind = MaybeUninit::uninit();
     xr_rs_tree_wind(&input, *p.frame, &mut *wind.as_mut_ptr());
-    let wind = wind.assume_init();
-    *SHARED_CAMERA.at() = (*p.numbers).position;
+    wind.assume_init()
+}
+/// Tells the shaders what all trees share.
+unsafe fn share() {
+    static WAVE_BEFORE: QuickName = QuickName::new(c"prev_wave");
+    static WIND_BEFORE: QuickName = QuickName::new(c"prev_wind");
+    let p = parts();
+    let (shared_camera, wind) = trees_now().map_or_else(|| (SHARED_CAMERA.at(), wind_now()), |(_, camera, wind)| (camera, wind));
+    *shared_camera = (*p.numbers).position;
 
     let r = card();
     let [scale, wave, blows] = r.trees_share(*p.frame);
@@ -79,7 +86,7 @@ pub(super) unsafe extern "C-unwind" fn draw(visual: VisualPtr, detail: f32) {
     }
     if !v.whole.is_null() {
         let in_picture = *parts().phase == PICTURE;
-        let skins = card().skins(options().ssfx.motionvectors, in_picture, v);
+        let skins = card().skins(options().ssfx.motionvectors, in_picture, *parts().phase == SHADOWS, v);
         return skin_draw::part(&drawing(), &skins, v, detail);
     }
     drawing().any_model(visual, detail);

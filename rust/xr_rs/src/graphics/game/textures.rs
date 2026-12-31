@@ -25,6 +25,7 @@ use crate::graphics::target;
 use crate::graphics::texture_files::xr_rs_texture_skipped;
 use crate::graphics::texture_upkeep::xr_rs_textures_stalled;
 use crate::graphics::textures::{
+    file_changed,
     xr_rs_texture_drop, xr_rs_texture_get, xr_rs_texture_load_now, xr_rs_texture_load_queued, xr_rs_texture_prefetch, xr_rs_texture_show, xr_rs_textures_count,
     xr_rs_textures_load_all, Host, Texture,
 };
@@ -33,7 +34,9 @@ use crate::{engine_core, workers};
 use core::ffi::{c_char, c_void, CStr};
 use core::mem::MaybeUninit;
 use core::ptr::null_mut;
-use std::sync::OnceLock;
+use std::ffi::CString;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::ThreadId;
 use std::time::Instant;
 
 /// `D3DX11_IMAGE_LOAD_INFO`
@@ -143,7 +146,7 @@ extern "C-unwind" fn all_at_once(textures: *const *mut Texture, count: u32) {
     if count == 0 {
         return;
     }
-    // SAFETY: none of them goes meanwhile.
+    // SAFETY: whoever asks for this holds them.
     let all = unsafe { core::slice::from_raw_parts(textures.cast::<usize>(), count as usize) };
     workers::each(all, |&texture| unsafe { xr_rs_texture_load_now(host(), texture as *mut Texture) });
 }
@@ -259,6 +262,7 @@ unsafe extern "C-unwind" fn write(for_screenshots: bool, name: *const c_char, da
     let name = CStr::from_ptr(name).to_bytes();
     let path = if for_screenshots { files().path_in(c"$screenshots$", name) } else { name.to_vec() };
     write_whole(&path, false, core::slice::from_raw_parts(data, size as usize));
+    file_changed(&path);
 }
 static KEEPER: screenshot::Host = screenshot::Host {
     remake: D3DX11LoadTextureFromTexture,
@@ -279,14 +283,63 @@ unsafe fn wish(time: *const c_char) -> screenshot::Wish {
         brightest: ps_r4_hdr10_whitepoint_nits.get(),
     }
 }
+
+/// `delayed_texture_shot`: a picture that a script wants
+struct Shot {
+    path: CString,
+    size: [f32; 2],
+    encoding: i32,
+}
+/// Pictures that are taken when the next one is about to be shown: the game asks for them beside the thread that draws, or after a
+/// picture that was only for a scope.
+struct Waiting {
+    of_player: bool,
+    for_scripts: Vec<Shot>,
+    /// Who draws
+    thread: Option<ThreadId>,
+}
+static WAITING: Mutex<Waiting> = Mutex::new(Waiting { of_player: false, for_scripts: Vec::new(), thread: None });
+fn waiting() -> MutexGuard<'static, Waiting> {
+    WAITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+/// `ScreenshotPending`: so the next picture has to be drawn, also if nobody sees the window.
+pub(crate) fn wants_picture() -> bool {
+    let waiting = waiting();
+    waiting.of_player || !waiting.for_scripts.is_empty() || crate::engine_device::was_for_scope() || crate::interface::main_menu::takes_picture()
+}
+/// `DoAsyncScreenshot`: a picture is drawn, and not shown yet.
+pub(in crate::graphics) unsafe fn take_waiting() {
+    let (of_player, for_scripts) = {
+        let mut all = waiting();
+        all.thread = Some(std::thread::current().id());
+        if crate::engine_device::was_for_scope() {
+            return;
+        }
+        (core::mem::take(&mut all.of_player), core::mem::take(&mut all.for_scripts))
+    };
+    if of_player {
+        screenshot(0, core::ptr::null());
+    }
+    for shot in for_scripts {
+        xr_rs_screenshot_texture(&*screen(), &KEEPER, &wish(c"".as_ptr()), shot.path.as_ptr(), &shot.size, shot.encoding);
+    }
+}
+
 /// `ScreenshotMode`: 0 as it is, 1 and 3 square ones, 2 for a saved game
 pub(in crate::graphics) unsafe fn screenshot(mode: u32, name: *const c_char) {
+    if mode == 0 {
+        let mut all = waiting();
+        if all.thread != Some(std::thread::current().id()) || crate::engine_device::was_for_scope() {
+            all.of_player = true;
+            return;
+        }
+    }
     let mut time = [0; 64];
     let time = engine_core::texts::timestamp(time.as_mut_ptr());
     xr_rs_screenshot(&*screen(), &KEEPER, &wish(time), mode, name);
 }
 
-/// For scripts: a file for the folder of textures, of any size. `encoding` is `DxEncoding`.
+/// For scripts: a file for the folder of textures, of any size, from the next picture that is shown. `encoding` is `DxEncoding`.
 pub(crate) unsafe fn screenshot_for_script(path: &CStr, size: [f32; 2], encoding: i32) {
     if (*data()).is_ready == 0 {
         return;
@@ -295,8 +348,8 @@ pub(crate) unsafe fn screenshot_for_script(path: &CStr, size: [f32; 2], encoding
     if !name.rsplit(|&c| c == b'\\' || c == b'/').next().unwrap_or_default().contains(&b'.') {
         name.extend(b".dds");
     }
-    let path = std::ffi::CString::new(files().path_in(c"$game_textures$", &name)).unwrap_or_default();
-    xr_rs_screenshot_texture(&*screen(), &KEEPER, &wish(c"".as_ptr()), path.as_ptr(), &size, encoding);
+    let path = CString::new(files().path_in(c"$game_textures$", &name)).unwrap_or_default();
+    waiting().for_scripts.push(Shot { path, size, encoding });
 }
 
 for_cpp! {

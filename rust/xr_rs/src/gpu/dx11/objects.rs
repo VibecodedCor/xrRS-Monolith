@@ -127,6 +127,7 @@ objects! {
         22 CreateRasterizerState(desc: *const Rasterizer, to: *mut Object);
         23 CreateSamplerState(desc: *const Sampler, to: *mut Object);
         24 CreateQuery(desc: *const QueryDesc, to: *mut Object);
+        27 CreateDeferredContext(flags: u32, to: *mut Object);
     }
     /// `ID3D11RasterizerState`. The answer of `GetDesc` means nothing here and below.
     RasterizerState {

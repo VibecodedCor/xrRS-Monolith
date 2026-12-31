@@ -17,7 +17,8 @@ pub(super) mod screen;
 mod shaders;
 pub(crate) mod textures;
 pub(crate) use screen::sizes_of_the_monitor;
-pub(crate) use textures::screenshot_for_script;
+pub(crate) use textures::{screenshot_for_script, wants_picture};
+pub(in crate::graphics) use textures::take_waiting;
 pub(crate) mod windows;
 pub(crate) use level::{mark_level, mark_object, xr_rs_mark_wall};
 
@@ -29,7 +30,12 @@ pub(crate) use models::{export_particles, import_particles};
 pub(super) use scenes::{all as scenes, find_hands};
 pub(super) use textures::{forget_old, give_targets, make_levels};
 
-pub(crate) use level::forget_marks_of;
+pub(crate) use level::{forget_marks_at, take_marks};
+/// The graphics card that draws, or none yet
+pub(in crate::graphics) fn adapter() -> crate::gpu::dx11::objects::Adapter1 {
+    // SAFETY: it stays, and only changes when the renderer starts.
+    unsafe { (*screen::screen()).adapter() }
+}
 use super::device::{exports::xr_rs_device_open, xr_rs_device_parts, Act, Parts};
 use super::fog::game::{xr_rs_fog_begin, xr_rs_fog_end, xr_rs_fog_new_screen};
 use super::lamp::game::xr_rs_lamps_free_left;
@@ -267,6 +273,12 @@ static FRAME: Told<OnIt> = Told::new(&(on_frame as OnIt));
 const FIRST: i32 = 0x3333_3333 + 0x1234_5678;
 
 unsafe fn start() {
+    if super::texture_budget::is_on() {
+        crate::engine_core::say::say(super::texture_budget::report(0));
+    }
+    if crate::core_math::start::is_given("r4_stream_sky") {
+        crate::engine_core::say::say("* [R4] Sky streaming enabled");
+    }
     tell_too(List::Frame, FRAME.object() as _, FIRST);
     let (d, s) = (data(), &*screen::screen());
     let o = &mut *options();

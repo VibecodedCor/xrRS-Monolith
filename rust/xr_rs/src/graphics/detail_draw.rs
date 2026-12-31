@@ -10,7 +10,7 @@ use super::painter::{self, Format, ShaderRef};
 use super::passes::canvas::{CULL_CCW, CULL_NONE};
 use super::settings::{
     dm_current_fade, dm_current_size, dm_fade, dm_size, flags, ps_current_detail_density, ps_current_detail_height, ps_r__Detail_density, ps_r__Detail_height, ps_r__Detail_l_ambient,
-    ps_r__Detail_l_aniso, ps_ssfx_grass_shadows, ps_ssfx_terrain_grass_align, psDeviceFlags2,
+    ps_r__Detail_l_aniso, ps_ssfx_grass_shadows, ps_ssfx_terrain_grass_align, psDeviceFlags2, r2_detail_instancing_buffer_size,
 };
 use crate::core_code::stream::Reader;
 use crate::gpu::dx11::binding::{self, Draw};
@@ -100,8 +100,13 @@ mod real {
         r.matrix(r.named(CStr::from_ptr(name)), m);
     }
     unsafe extern "C-unwind" fn array(rows: &mut u32, bytes: &mut u32) -> bool {
-        let Some(is) = constants::array(Renderer::game().named(c"array"), binding::VERTEX) else { return false };
+        let r = Renderer::game();
+        let Some(is) = constants::array(r.named(c"array"), binding::VERTEX) else { return false };
         (*rows, *bytes) = is;
+        // The array for the ground's normals may have room for fewer blades.
+        if let Some((_, normals)) = constants::array(r.named(c"exdata"), binding::VERTEX) {
+            *bytes = (*bytes).min(normals.saturating_mul(*rows));
+        }
         true
     }
     unsafe extern "C-unwind" fn memory(name: *const c_char, bytes: u32) -> *mut Vec4 {
@@ -340,6 +345,7 @@ impl Meadow {
                 let count = fill_rows(&self.grass, &d.what, number, kind, &mut at, blades, rows, normals, all.blades);
                 if count != 0 {
                     (to.draw)(count * vertices, count * triangles, 0);
+                    note(count * vertices, d);
                 }
                 if count < all.blades {
                     break;
@@ -349,11 +355,19 @@ impl Meadow {
     }
 }
 
+/// For `rs_stats`
+unsafe fn note(vertices: u32, d: &Drawing) {
+    if watched().is_none() {
+        Renderer::game().count_grass(vertices, d.what.shadow != 0);
+    }
+}
+
 /// All blades of one kind that are in the picture
 unsafe fn draw_blades(buffers: &[Buffer], grass: &Grass, plant: &Plant, d: &Drawing, wave: u32, kind: u32) {
     let most = count(grass, wave, kind);
-    let Some(largest) = buffers.last().filter(|_| most != 0) else { return };
-    let buffer = buffers.iter().find(|b| b.room >= most).unwrap_or(largest);
+    let wanted = r2_detail_instancing_buffer_size.get() as u32;
+    let Some(largest) = buffers.iter().find(|b| b.room >= wanted).or(buffers.last()).filter(|_| most != 0) else { return };
+    let buffer = buffers.iter().find(|b| b.room >= most.min(largest.room)).unwrap_or(largest);
     let to = drawer();
     (to.blades)(buffer.view.0);
     (to.mesh)(&WHOLE, plant.mesh.vertices.0, plant.mesh.indices.0);
@@ -368,6 +382,7 @@ unsafe fn draw_blades(buffers: &[Buffer], grass: &Grass, plant: &Plant, d: &Draw
         let functions = &**d.context.cast::<*const Functions>();
         (functions.Unmap)(d.context, buffer.buffer.0, 0);
         (to.draw)(plant.model.vertices.len() as u32, plant.model.indices.len() as u32 / 3, count);
+        note(plant.model.vertices.len() as u32 * count, d);
         if count < buffer.room {
             return;
         }

@@ -16,7 +16,7 @@ use crate::math::scalar::i_floor;
 use crate::math::Vec3;
 use core::arch::x86_64::*;
 use core::ffi::{c_char, CStr};
-use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use core::sync::atomic::{AtomicPtr, AtomicU16, AtomicU32, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 use std::collections::HashMap;
 use std::ffi::CString;
@@ -246,7 +246,8 @@ pub struct Definition {
     power: u16,
     accrue: u16,
     falloff: u16,
-    flags: u16,
+    /// Scripts may change them while the motion plays.
+    flags: AtomicU16,
     marks: List<Marks>,
 }
 
@@ -274,15 +275,15 @@ impl Definition {
     }
     /// `esmSyncPart`
     pub(crate) fn keeps_step(&self) -> bool {
-        self.flags & 1 << 3 != 0
+        self.is(1 << 3)
     }
     /// `esmRootMover`
     pub(crate) fn leads(&self) -> bool {
-        self.flags & 1 << 5 != 0
+        self.is(1 << 5)
     }
     /// `esmIdle`
     pub(crate) fn stands(&self) -> bool {
-        self.flags & 1 << 6 != 0
+        self.is(1 << 6)
     }
     pub(crate) fn marked_feet(&self) -> u32 {
         self.marks.count
@@ -300,9 +301,27 @@ impl Definition {
         // SAFETY: the names of marks are texts, as long as the motion.
         marks.flat_map(|mark| mark.intervals.all().iter().map(|&times| (unsafe { CStr::from_ptr(mark.name) }, times)))
     }
+    /// `esmSkipFirstFrame`
+    pub(crate) fn skips_first(&self) -> bool {
+        self.is(1 << 8)
+    }
+    fn is(&self, flag: u16) -> bool {
+        self.flags() & flag != 0
+    }
+    pub(crate) fn flags(&self) -> u16 {
+        self.flags.load(Relaxed)
+    }
+    /// Instead of those it has, or besides them. For all models that have the motion
+    pub(crate) fn set_flags(&self, flags: u16, instead: bool) {
+        if instead {
+            self.flags.store(flags, Relaxed);
+        } else {
+            self.flags.fetch_or(flags, Relaxed);
+        }
+    }
     /// `esmStopAtEnd`
     pub(crate) fn stops(&self) -> bool {
-        self.flags & 1 << 1 != 0
+        self.is(1 << 1)
     }
 }
 
@@ -372,7 +391,7 @@ impl MotionSet {
                 power: d.power,
                 accrue: d.accrue,
                 falloff: d.falloff,
-                flags: d.flags,
+                flags: AtomicU16::new(d.flags),
                 marks: List::of(&marks[d.first_mark as usize..][..d.marks as usize]),
             })
             .collect();
@@ -625,7 +644,7 @@ pub(super) static NO_MOTION: StoredMotion = StoredMotion::NOTHING;
 // SAFETY: it never changes.
 unsafe impl Sync for StoredMotion {}
 /// The same for how it is played
-pub(super) static NO_DEFINITION: Definition = Definition { bone_or_part: 0, motion: 0, speed: 655, power: 655, accrue: 0, falloff: 0, flags: 0, marks: List::NOTHING };
+pub(super) static NO_DEFINITION: Definition = Definition { bone_or_part: 0, motion: 0, speed: 655, power: 655, accrue: 0, falloff: 0, flags: AtomicU16::new(0), marks: List::NOTHING };
 // SAFETY: this one never changes, and others belong to a [`MotionSet`].
 unsafe impl Sync for Definition {}
 

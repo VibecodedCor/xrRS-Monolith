@@ -240,6 +240,7 @@ pub(crate) mod exports {
         };
         act(Act::Count);
         end_drawing();
+        super::super::game::take_waiting();
         measured(false);
         act(Act::PresentStart);
         if (parts().is_shown)() {

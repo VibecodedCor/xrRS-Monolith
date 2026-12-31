@@ -646,7 +646,8 @@ impl Mind {
             self.how = How::Same;
             return;
         }
-        let slot = game.number(Ask::WeaponSlot); // 1 to 3
+        // 1 to 3. The weapon may be gone since: then it is as with a pistol.
+        let slot = Some(game.number(Ask::WeaponSlot)).filter(|slot| (1..=3).contains(slot)).unwrap_or(1);
         let what = game.number(Ask::WoundType).wrapping_add(slot.wrapping_sub(1).wrapping_mul(6));
         self.any(How::AnyByWeight, List::Whole(STAND, what));
     }

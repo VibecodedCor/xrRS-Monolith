@@ -94,6 +94,32 @@ pub fn strike(s: &Settings, r: &Shared, ray: impl FnOnce(Vec3, Vec3, f32) -> Opt
     }
 }
 
+/// A bolt that a script wants: `RequestBolt`
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wanted {
+    /// Where it ends
+    pub point: Vec3,
+    pub height: f32,
+    /// How much it lights up the sky, and how bright the light around it is, 0 to 1
+    pub flash: f32,
+    pub glow: f32,
+    /// Seconds
+    pub duration: f32,
+    pub is_heard: bool,
+}
+
+impl Wanted {
+    /// Can there be such a bolt, seen from `eye` as far as `far_plane`?
+    pub fn is_possible(&self, eye: Vec3, far_plane: f32) -> bool {
+        let numbers = [self.height, self.flash, self.glow, self.duration];
+        self.point.is_valid()
+            && numbers.iter().all(|x| x.is_finite())
+            && self.height > 0.0
+            && self.duration > 0.0
+            && !(eye.distance_to(self.point) > far_plane * 0.95)
+    }
+}
+
 /// `XrRsBoltTimer`: when lightning strikes and how far the present bolt has come.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -160,6 +186,9 @@ pub struct Lightning {
     pub written: Colors,
     /// Whether the last frame had a flash
     pub applied: i32,
+    /// How much of the flash and of the light around the bolt there is, 0 to 1. Less than 1 only if a script wants it
+    pub flash_power: f32,
+    pub glow_power: f32,
 }
 
 impl Lightning {
@@ -174,6 +203,8 @@ impl Lightning {
             before: dark,
             written: dark,
             applied: 0,
+            flash_power: 1.0,
+            glow_power: 1.0,
         }
     }
 
@@ -191,6 +222,7 @@ impl Lightning {
     pub fn strike(&mut self, s: &Settings, r: &Shared, ray: impl FnOnce(Vec3, Vec3, f32) -> Option<f32>) -> Bolt {
         self.timer.working = 1;
         self.timer.time = 0.0;
+        (self.flash_power, self.glow_power) = (1.0, 1.0);
         let bolt = strike(s, r, ray);
         self.timer.life_time = bolt.life_time;
         self.timer.next = bolt.next;
@@ -201,11 +233,40 @@ impl Lightning {
         bolt
     }
 
+    /// `ScriptBolt`: strikes where a script wants it, of one of `kinds`, which it returns.
+    pub fn strike_at(&mut self, w: &Wanted, eye: Vec3, tilt: f32, kinds: u32, r: &Shared) -> u32 {
+        let kind = r.draw(|r| r.rand_i_max(kinds as i32)) as u32;
+        self.timer.working = 1;
+        self.timer.time = 0.0;
+        self.timer.life_time = w.duration;
+        (self.flash_power, self.glow_power) = (clamp(w.flash, 0.0, 1.0), clamp(w.glow, 0.0, 1.0));
+
+        let x = r.rand_f_range(-tilt, tilt);
+        let y = r.rand_f_range(0.0, PI_MUL_2);
+        let z = r.rand_f_range(-tilt, tilt);
+        let mut turn = Matrix::from_xyzi(Vec3::new(x, y, z));
+        let down = turn.transform_dir(DOWN);
+        // Though it leans, it ends at the point.
+        let top = w.point.mad(down, -w.height);
+        turn.c = top;
+        self.xform = turn.mul_43(&Matrix::scale(Vec3::splat(w.height)));
+        self.size = w.height;
+        self.center = top.mad(down, w.height * 0.5);
+        // The light never comes from below the horizon.
+        let mut to = top.sub(eye);
+        to.y = to.y.max(to.magnitude() * 0.1);
+        self.direction = to.normalize().mul(-1.0);
+        kind
+    }
+
     /// Lights up the weather. `turn` lets the sun shine from the bolt.
     pub fn flash(&mut self, c: &mut Colors, color: u32, [sky, sun, fog]: [f32; 3], turn: bool) {
         self.before = *c;
-        *c = flash(c, color, sky, sun, fog);
-        if turn {
+        // One that is not whole leaves the sun and the fog as they are.
+        let is_whole = self.flash_power >= 1.0;
+        let [sun, fog] = if is_whole { [sun, fog] } else { [0.0; 2] };
+        *c = flash(c, color, sky * self.flash_power, sun, fog);
+        if turn && is_whole {
             c.sun_dir = self.direction;
         }
         self.written = *c;
@@ -251,7 +312,7 @@ mod tests {
 
     #[test]
     fn layouts_match_the_engine() {
-        assert_eq!([size_of::<Settings>(), size_of::<Bolt>(), size_of::<Colors>(), size_of::<Timer>(), size_of::<Lightning>()], [64, 124, 48, 24, 216]);
+        assert_eq!([size_of::<Settings>(), size_of::<Bolt>(), size_of::<Colors>(), size_of::<Timer>(), size_of::<Lightning>()], [64, 124, 48, 24, 224]);
     }
 
     #[test]
@@ -262,6 +323,22 @@ mod tests {
         let mut now = Colors { fog: Vec3::ZERO, ..written };
         undo(&mut now, &written, &before);
         assert_eq!(now, before);
+    }
+
+    #[test]
+    fn a_wanted_bolt_ends_at_the_point() {
+        let wanted = Wanted { point: Vec3::new(10.0, 2.0, 30.0), height: 50.0, flash: 0.5, glow: 2.0, duration: 1.5, is_heard: true };
+        assert!(wanted.is_possible(Vec3::ZERO, 100.0) && !wanted.is_possible(Vec3::ZERO, 20.0));
+        assert!(!Wanted { height: 0.0, ..wanted }.is_possible(Vec3::ZERO, 100.0));
+        assert!(!Wanted { flash: f32::NAN, ..wanted }.is_possible(Vec3::ZERO, 100.0));
+        let mut l = Lightning::new();
+        assert!(l.strike_at(&wanted, Vec3::ZERO, 0.3, 4, &Shared::new(5)) < 4);
+        let end = l.xform.transform_tiny(DOWN);
+        assert!(end.distance_to(wanted.point) < 0.001, "{end:?}");
+        assert_eq!((l.timer.working, l.timer.life_time, l.glow_power), (1, 1.5, 1.0));
+        let mut c = Colors { sun: Vec3::splat(0.5), sun_dir: DOWN, ..Colors::default() };
+        l.flash(&mut c, 0xffffffff, [1.0; 3], true);
+        assert_eq!((c.sky, c.sun, c.sun_dir), (Vec3::splat(0.5), Vec3::splat(0.5), DOWN));
     }
 
     #[test]

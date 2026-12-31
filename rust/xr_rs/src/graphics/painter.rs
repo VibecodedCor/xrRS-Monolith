@@ -322,6 +322,11 @@ impl TextureRef {
     pub fn make(name: &CStr, stays: bool) -> Option<Self> {
         NonNull::new(unsafe { (painter().make_texture)(name.as_ptr(), stays) }).map(Self)
     }
+    /// It is loaded when this comes back, and stays.
+    pub(super) fn make_now(name: &CStr) -> Option<Self> {
+        // SAFETY: the engine is there, and the count goes to this.
+        unsafe { Self::taken(super::textures::acquire((super::engine::engine().textures)(), name).give()) }
+    }
     pub fn address(&self) -> *mut Texture {
         self.0.as_ptr()
     }

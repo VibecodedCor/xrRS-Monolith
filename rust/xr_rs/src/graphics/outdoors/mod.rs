@@ -47,8 +47,8 @@ pub struct Game {
     /// Never null. `for_minds`: those who hear it know what kind of sound it is.
     pub(crate) sound: unsafe extern "C" fn(name: *const c_char, for_minds: bool) -> Sound,
     pub(crate) sound_delete: unsafe extern "C" fn(Sound),
-    /// So far away, from there. Scripts may have a word in it.
-    pub(crate) thunder: unsafe extern "C" fn(*mut c_void, Sound, distance: f32, from: &Vec3) -> i32,
+    /// So far away, after so many seconds, from there. Scripts may have a word in it.
+    pub(crate) thunder: unsafe extern "C" fn(*mut c_void, Sound, distance: f32, delay: f32, from: &Vec3) -> i32,
     /// Plays until it ends. How loud, as scripts want it; it is silent if they want nothing
     pub(crate) rain_begins: unsafe extern "C" fn(*mut c_void, Sound) -> f32,
     pub(crate) rain_volume: unsafe extern "C" fn(Sound, f32),
@@ -245,7 +245,7 @@ fn flat(center: Vec3, x: Vec3, y: Vec3, color: u32) -> Flat {
 
 /// A color with parts from 0 to 1
 fn packed(c: Vec4) -> u32 {
-    let byte = |x: f32| i_floor(x * 255.0) as u32;
+    let byte = |x: f32| i_floor(x * 255.0).clamp(0, 255) as u32; // brighter than 1 would change the other colours
     rgba(byte(c.x), byte(c.y), byte(c.z), byte(c.w))
 }
 
@@ -337,6 +337,12 @@ pub unsafe fn xr_rs_outdoors_sun_kind(o: *mut Outdoors, name: *const c_char) {
 /// See above. There are weathers.
 pub unsafe fn xr_rs_outdoors_storm_kind(o: *mut Outdoors, name: *const c_char) {
     (*(*o).effects).storm.kind(CStr::from_ptr(name));
+}
+/// A script wants a bolt of this collection. False if there is none, or another one is wanted already
+/// # Safety
+/// See above. There are weathers.
+pub unsafe fn xr_rs_outdoors_want_bolt(o: *mut Outdoors, name: *const c_char, wanted: &crate::thunderbolt::Wanted) -> bool {
+    (*(*o).effects).storm.want(CStr::from_ptr(name), wanted)
 }
 /// `OnFrame` of all three. Leaves early if the game threw.
 /// # Safety

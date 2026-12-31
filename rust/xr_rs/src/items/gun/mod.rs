@@ -469,6 +469,7 @@ impl Arm {
             } else {
                 let (n, place, to) = (self.numbers(), self.object().place(), &mut self.gun().points);
                 let mut points = [n.fire_point, n.second_fire_point, n.shell_point, n.silencer_fire_point].map(Vec3::from);
+                points = points.map(|point| unsafe { crate::solids::scaled_point(self.object(), point) });
                 gunplay::points(&place, &mut points, &mut to.dir);
                 [to.muzzle, to.muzzle_2, to.shells, to.silencer] = points;
                 to.particles = place;
@@ -540,6 +541,11 @@ impl Arm {
         let saved = record.of::<ALifeItemWeaponFields>();
         self.ammo().head.loaded = saved.ammo_elapsed.into();
         self.addons().now.on = saved.addon_flags;
+        if let Some(gone) = self.addons().lose_scope(&self.fit()) {
+            let (name, count) = (self.object().name(), self.addons().scope_count());
+            let text = format!("]: its attached scope ({gone}) isn't among its {count} scopes any more, removing it");
+            crate::configs::log(&[b"! [", name.text(), text.as_bytes()].concat());
+        }
         if self.addons().choose_scope(&self.fit(), crate::whole::everybody().random()) && self.is(kind::MAGAZINED) {
             self.read_scope_factors();
             self.make_scope();
@@ -717,7 +723,7 @@ impl Arm {
         if self.is(kind::MAGAZINED) {
             self.states().queue = number();
             self.states().shots = number();
-            self.states().mode = number();
+            self.states().mode = crate::weapon::there_is_mode(number(), self.gun().modes.len());
         }
         if self.is(kind::LAUNCHER) {
             let launcher = byte() != 0;

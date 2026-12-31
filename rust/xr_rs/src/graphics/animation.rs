@@ -223,17 +223,19 @@ impl Motion<'_> {
     /// `Dequantize`: the key at `time` seconds. `None` if there are not as many keys as `count`
     /// says, where C++ would read past the end.
     pub fn at(&self, time: f32) -> Option<Key> {
-        self.pose(time).map(Pose::key)
+        self.pose(time, false).map(Pose::key)
     }
 
     #[inline(always)]
-    fn pose(&self, time: f32) -> Option<Pose> {
+    fn pose(&self, time: f32, skips_first: bool) -> Option<Pose> {
         let time = time * SAMPLE_FPS;
         let frame = i_floor(time) as u32;
         let delta = time - frame as f32;
         // `frame % count` and `(frame + 1) % count`, mostly without dividing.
         let count = self.count;
         let i1 = if frame < count { frame } else { frame.checked_rem(count)? };
+        // The first key of such a motion is only what the others are changes of.
+        let i1 = if skips_first && i1 == 0 && count > 1 { 1 } else { i1 };
         let i2 = if i1 + 1 == count || frame == u32::MAX { 0 } else { i1 + 1 };
         let (i1, i2) = (i1 as usize, i2 as usize);
         let q = if self.turn_fixed {
@@ -253,7 +255,7 @@ impl Motion<'_> {
 // ---- mixing ------------------------------------------------------------------------------
 
 /// `channels::rules`: whether a channel is added to the ones before, instead of mixed with them.
-/// Inside a channel motions are always mixed.
+/// The motions of a channel that is added are added together, too.
 const ADDED: [bool; CHANNELS] = [false, false, true, true];
 
 /// `MixInterlerp`: one key out of the motions of one channel, by how much each counts.
@@ -357,7 +359,7 @@ impl KeyTable {
         }
         let count = addr_of_mut!((*this).counts[channel]);
         let Some(at) = usize::try_from(*count).ok().filter(|&n| n < MAX_BLENDED) else { return false };
-        let Some(mut pose) = motion.pose((*blend).time_current) else { return false };
+        let Some(mut pose) = motion.pose((*blend).time_current, (*blend).skips_first) else { return false };
         if ADDED[channel] {
             let Some(change) = pose.without_first(motion) else { return false };
             pose = change;
@@ -386,9 +388,25 @@ impl KeyTable {
             }
             // The first `keys.len()` have just been written.
             let amounts = core::slice::from_raw_parts(amounts.as_ptr().cast(), keys.len());
-            (!keys.is_empty()).then(|| mix_channel(|i| Pose::load(&keys[i]), amounts))
+            (!keys.is_empty()).then(|| channel_pose(c, |i| Pose::load(&keys[i]), amounts))
         })
     }
+}
+
+/// The motions of one channel together
+#[inline(always)]
+fn channel_pose(channel: usize, key: impl Fn(usize) -> Pose, amounts: &[f32]) -> Pose {
+    if ADDED[channel] { add_together(key, amounts.len()) } else { mix_channel(key, amounts) }
+}
+
+/// The same for a channel that is added: each motion on top of those before it, no matter how much they count. There is at least one.
+#[inline(always)]
+fn add_together(key: impl Fn(usize) -> Pose, count: usize) -> Pose {
+    let first = key(0);
+    (1..count).fold(first, |all, i| {
+        let (all, next) = (all.key(), key(i).key());
+        Pose::load(&Key { q: next.q.mul(all.q), t: next.t.add(all.t) })
+    })
 }
 
 /// `MixChannels`. `channel` gives what the motions of a channel make together, if there are any.
@@ -541,6 +559,10 @@ pub struct Blend {
     pub callback: Option<PlayCallback>,
     pub callback_param: *mut c_void,
     pub frame: u32,
+    /// `Add_ID`: by which a script knows a motion of the channel that is added, among those of its part. From 1 on, 0 for others
+    pub add_id: u16,
+    /// `SkipFirstFrame`
+    pub skips_first: bool,
 }
 
 /// Another thread may let a motion fade out while this one moves it on, as in C++. So these take
@@ -714,6 +736,22 @@ mod tests {
         assert_eq!(size_of::<Key>(), 28);
         assert_eq!((size_of::<Blend>(), offset_of!(Blend, state), offset_of!(Blend, frame)), (80, 20, 72));
         assert_eq!(size_of::<KeyTable>(), 4 * 16 * (28 + 8) + 16);
+    }
+
+    #[test]
+    fn a_first_key_can_be_left_out() {
+        let places = [[9, 9, 9], [2, 0, 0], [4, 0, 0]];
+        let m = Motion { turns: &[[0, 0, 0, 32767]], turn_fixed: true, places: Places::Packed8(&places), count: 3, init_t: Vec3::ZERO, size_t: Vec3::splat(1.0) };
+        let x = |frame: f32| m.pose(frame / 30.0, true).unwrap().key().t.x;
+        assert_eq!([x(0.0), x(1.0), x(3.0)].map(f32::round), [2.0; 3]);
+    }
+
+    #[test]
+    fn a_channel_on_top_adds_its_motions() {
+        let keys = [1.0, 2.0, 4.0].map(|x| Pose::load(&Key { q: Quat::IDENTITY, t: Vec3::new(x, 0.0, 0.0) }));
+        let x = |channel| channel_pose(channel, |i| keys[i], &[1.0, 0.5, 0.0]).key().t.x;
+        assert_eq!(x(2), 7.0);
+        assert!(x(0) < 2.0);
     }
 
     #[test]

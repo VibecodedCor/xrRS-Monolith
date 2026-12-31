@@ -261,6 +261,7 @@ pub(crate) unsafe fn usual(it: Object, kind: Kind, deed: Deed) -> bool {
                 it.show(false);
                 if level.is_carried() {
                     body::item_is_shown(it, false);
+                    solids::scale_held(it.solid(), true);
                 }
             }
         }
@@ -570,6 +571,9 @@ unsafe fn looks_else(it: Object, level: Level) {
         (*it.solid()).set_shell(null_mut());
     }
     body::looks_else(it);
+    if level.is_carried() && it.parent().is_some() {
+        solids::scale_held(it.solid(), true);
+    }
     if level.can_die() {
         crate::alive::ffi::xr_rs_mortal_looks_else(it);
     }
@@ -593,6 +597,7 @@ pub(crate) unsafe fn is_drawn_as_item(it: Object, scene: *mut Scene) {
 unsafe fn is_let_go(it: Object, kind: Kind, level: Level, as_it_goes: bool) {
     if level.is_carried() {
         item_does(it, item::Deed::BeforeFree, null_mut());
+        solids::scale_held(it.solid(), false);
     }
     life::xr_rs_object_is_let_go(it);
     if level.is_carried() && !(*it.life()).may_go {

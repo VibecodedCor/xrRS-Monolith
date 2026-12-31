@@ -11,7 +11,7 @@ use crate::engine_device::{self, data};
 use crate::file_system::game;
 use crate::math::boxes::Box3;
 use crate::math::crt::{acosf, asinf};
-use crate::math::scalar::i_floor;
+use crate::math::scalar::{clamp, i_floor};
 use crate::math::{Matrix, Vec3};
 use crate::motion::{chunk_of_motion, Clock, Motion};
 use crate::text_and_console::console_ffi::execute;
@@ -272,7 +272,9 @@ impl FreeCamera {
     pub fn new(view: &Matrix, behind: bool) -> Self {
         let mut camera = view.invert();
         let yaw = Vec3::new(camera.k.x, 0.0, camera.k.z).normalize_safe();
-        let heading = if yaw.x < 0.0 { acosf(yaw.z) } else { 2.0 * PI - acosf(yaw.z) };
+        // Rounding can leave a part of a direction a little over 1.
+        let one = |part: f32| clamp(part, -1.0, 1.0);
+        let heading = if yaw.x < 0.0 { acosf(one(yaw.z)) } else { 2.0 * PI - acosf(one(yaw.z)) };
         camera.k = camera.k.normalize_safe();
         let actor = camera.c;
         if behind {
@@ -280,7 +282,7 @@ impl FreeCamera {
         }
         FreeCamera {
             camera,
-            angles: Vec3::new(heading, asinf(camera.k.y), 0.0),
+            angles: Vec3::new(heading, asinf(one(camera.k.y)), 0.0),
             at: camera.c,
             actor,
             ground: actor.y - 1.0,

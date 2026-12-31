@@ -31,7 +31,7 @@ use crate::graphics::painter::xr_rs_painter_drop_shader;
 use crate::graphics::shaders::Shader;
 use crate::graphics::skeleton::body::Body;
 use crate::graphics::skin::{xr_rs_skin_mark, New};
-use crate::graphics::wallmark::{xr_rs_wm_add, xr_rs_wm_forget, Shot};
+use crate::graphics::wallmark::{xr_rs_wm_add, Shot};
 use crate::interface::main_menu::xr_rs_main_menu_is_active;
 use crate::level_space::xr_rs_level_solid;
 use crate::math::{Box3, Matrix, Vec3};
@@ -254,13 +254,19 @@ unsafe fn mark_wall(picture: *mut Shader, at: &Vec3, size: f32, on: *const Tri, 
     }
 }
 
-/// What was shot at this body leaves its marks no longer.
+/// The marks on an object go with it, also those on models that it had before. `place` is where it stands.
+pub(crate) fn forget_marks_at(place: *const Matrix) {
+    if let Some(marks) = marks::game() {
+        marks.forget(place);
+    }
+}
+/// An object changes its model.
 ///
 /// # Safety
-/// It is a model that is there.
-pub(crate) unsafe fn forget_marks_of(body: *const Body) {
+/// Both models are there.
+pub(crate) unsafe fn take_marks(new: &Body, old: &Body, place: *const Matrix) {
     if let Some(marks) = marks::game() {
-        xr_rs_wm_forget(marks, body);
+        crate::graphics::skin::take_marks(new, old, place, marks);
     }
 }
 

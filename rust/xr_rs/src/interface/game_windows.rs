@@ -99,6 +99,8 @@ pub struct GameWindows {
     pda: Cell<Face>,
     display: Cell<Face>,
     messages: Cell<Face>,
+    /// An empty window where the display was and will be again: scripts keep its address.
+    empty: Cell<Face>,
     talk: Cell<Face>,
     question: Cell<Face>,
     /// Whether what the player always sees is shown
@@ -168,7 +170,8 @@ impl GameWindows {
         self.pda.set(pda_window::make());
         assert!(self.window.get().is_none(), "the windows of the game are there already");
         self.window.set(Owned::new(Kind::Window).to_owner().face());
-        self.display.set(hud_page::make());
+        let place = self.empty.replace(Face::NONE);
+        self.display.set(hud_page::make_at((!place.is_none()).then_some(place)));
         self.messages.set(messages::make());
     }
     unsafe fn unload(&self) {
@@ -183,7 +186,10 @@ impl GameWindows {
         drop_it(&self.menu);
         drop_it(&self.pda);
         drop_it(&self.window);
-        drop_it(&self.display);
+        if !self.display.get().is_none() {
+            native::begin_anew(self.display.get(), Kind::Window, null_mut());
+            self.empty.set(self.display.replace(Face::NONE));
+        }
         drop_it(&self.messages);
     }
     unsafe fn connected(&self) {
@@ -460,6 +466,7 @@ unsafe fn new() -> *mut GameWindows {
         menu: none(),
         pda: none(),
         display: none(),
+        empty: none(),
         messages: none(),
         talk: Cell::new(talk),
         question: Cell::new(edge.0.face()),
@@ -487,6 +494,9 @@ pub unsafe fn open() {
 pub unsafe fn close() {
     let Some(w) = now() else { return };
     w.unload();
+    if !w.empty.get().is_none() {
+        drop(Owned(control(&w.empty)));
+    }
     drop(Owned(control(&w.talk)));
     w.talk.set(Face::NONE);
     drop(Box::from_raw(NOW.load(Relaxed)));

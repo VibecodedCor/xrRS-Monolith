@@ -130,6 +130,16 @@ pub(crate) unsafe fn begin() -> bool {
     can
 }
 
+/// `isFrameHidden`: the last picture that was drawn was for a scope, and not shown.
+static WAS_FOR_SCOPE: AtomicBool = AtomicBool::new(false);
+pub(crate) fn was_for_scope() -> bool {
+    WAS_FOR_SCOPE.load(Relaxed)
+}
+/// Nobody sees a minimised window, so nothing is drawn into it. Pictures while a level loads, pictures for files and an open editor are.
+pub(crate) unsafe fn is_hidden() -> bool {
+    (*data()).hidden_left == 0 && api::IsIconic(window()) != 0 && !crate::editor::is_shown() && !card::wants_picture()
+}
+
 /// Shows it.
 pub(crate) unsafe fn end() {
     during(During::End, || {
@@ -146,6 +156,7 @@ pub(crate) unsafe fn end() {
             }
         }
         (*the().is_rendering).store(false, Relaxed);
+        WAS_FOR_SCOPE.store(draws_second_picture() || (*device::device()).second.knows_camera, Relaxed);
         card::end();
     });
 }
@@ -230,9 +241,22 @@ pub(crate) unsafe fn destroy() {
 pub(crate) unsafe fn show_colors() {
     card::show_colors();
 }
-/// As the player has set it now
+/// As the player has set it now. Another thread leaves it to the main one, which may be drawing.
 pub(crate) unsafe fn reset() {
-    picture::reset(true);
+    if is_main_thread() {
+        picture::reset(true);
+    } else {
+        for_main_thread(b"vid_restart");
+    }
+}
+/// The main thread carries out this line of the console at the begin of its next frame.
+pub(crate) fn for_main_thread(line: &[u8]) {
+    crate::events::defer(c"KERNEL:console", crate::engine_core::memory::text(line) as u64, 0);
+}
+static MAIN: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+/// Before the first frame there is no other.
+pub(crate) fn is_main_thread() -> bool {
+    MAIN.get().is_none_or(|main| *main == std::thread::current().id())
 }
 /// To another monitor. False: it cannot go there now.
 pub(crate) unsafe fn switch(monitor: Handle) -> bool {
@@ -240,6 +264,7 @@ pub(crate) unsafe fn switch(monitor: Handle) -> bool {
 }
 /// From the start of the game to its end
 pub(crate) unsafe fn run() {
+    MAIN.get_or_init(|| std::thread::current().id());
     frame::run();
 }
 /// One frame, whenever Windows has no message

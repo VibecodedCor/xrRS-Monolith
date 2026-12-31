@@ -10,6 +10,7 @@ use crate::num;
 use crate::player_hud::SwayParams;
 use crate::weather_config::Section;
 use core::ffi::{c_char, CStr};
+use core::ops::RangeInclusive;
 use std::ffi::CString;
 
 /// Set on a wide screen: many lines have a second form for it.
@@ -361,7 +362,7 @@ impl Motions {
     }
 
     /// One line of the section. `find` finds a motion of the hands by name.
-    pub fn line(&mut self, alias: &CStr, line: &CStr, mut find: impl FnMut(&CStr) -> Option<u32>) {
+    pub fn line(&mut self, alias: &CStr, line: &CStr, find: impl FnMut(&CStr) -> Option<u32>) {
         if !alias.to_bytes().starts_with(b"anm_") {
             return;
         }
@@ -372,9 +373,22 @@ impl Motions {
         let speed = if count == 1 || count == 2 { 1.0 } else { num::atof(part(2)) as f32 };
         let end = if count >= 4 { num::atof(part(3)) as f32 } else { 0.0 };
 
+        self.take(alias, [base, of_item], 0..=MOST_VARIANTS, [speed, end], find);
+    }
+
+    /// `load_single_motion`: one that a script gives: of the hands and of the item. False if the name is taken
+    pub fn add(&mut self, alias: &CStr, [base, of_item]: [&CStr; 2], find: impl FnMut(&CStr) -> Option<u32>) -> bool {
+        let is_new = self.find(alias).is_none();
+        if is_new {
+            self.take(alias, [base.to_bytes(), of_item.to_bytes()], 0..=0, [1.0, 0.0], find);
+        }
+        is_new
+    }
+
+    fn take(&mut self, alias: &CStr, [base, of_item]: [&[u8]; 2], numbers: RangeInclusive<u32>, [speed, end]: [f32; 2], mut find: impl FnMut(&CStr) -> Option<u32>) {
         let mut names = Vec::new();
         let mut variants = Vec::new();
-        for i in 0..=MOST_VARIANTS {
+        for i in numbers {
             let mut name = base.to_vec();
             if i > 0 {
                 name.extend(i.to_string().bytes());
@@ -473,5 +487,21 @@ impl Layer {
             name[..part(0).len()].copy_from_slice(part(0));
             Layer { name, speed: number(1), power: number(2) }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_script_adds_a_motion_once() {
+        let mut motions = Motions::default();
+        let find = |name: &CStr| (name == c"hand_idle_doun").then_some(7);
+        assert!(motions.add(c"anm_mine", [c"hand_mine", c"item_mine"], find));
+        assert!(!motions.add(c"anm_mine", [c"other", c"other"], find));
+        let motion = motions.find(c"anm_mine").unwrap();
+        assert_eq!((motion.speed, motion.variants().len(), motion.variants()[0].id), (1.0, 1, 7));
+        assert_eq!(motion.for_item(c"hand_mine"), c"item_mine");
     }
 }

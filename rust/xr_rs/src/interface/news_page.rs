@@ -114,8 +114,8 @@ impl Row {
 }
 
 impl Page {
-    unsafe fn build(self: &Rc<Page>) -> Control {
-        let l = Layout::open(c"pda_logs.xml");
+    unsafe fn build(self: &Rc<Page>, layout: &CStr) -> Control {
+        let l = Layout::open(layout);
         let w = own::window(Kind::Window, self.clone()).to_owner();
         w.read(&l, c"main_wnd");
         Control::from(&l, c"background", Kind::Frame, w);
@@ -255,7 +255,7 @@ impl Own for Page {
 // ---- for C++, declared in src/xrGame/xr_rs_news_page.h ----
 
 /// Makes the page. Its window is the caller's, and the result lives as long as that window.
-pub(super) unsafe fn new(window: &mut Face) -> *const Page {
+pub(super) unsafe fn new(layout: &CStr, window: &mut Face) -> *const Page {
     let page = Rc::new(Page {
         news: RefCell::default(),
         parts: OnceCell::new(),
@@ -263,7 +263,7 @@ pub(super) unsafe fn new(window: &mut Face) -> *const Page {
         ready: RefCell::default(),
         spare: RefCell::default(),
     });
-    *window = page.build().face();
+    *window = page.build(layout).face();
     Rc::as_ptr(&page)
 }
 /// The player's news have changed.

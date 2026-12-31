@@ -150,7 +150,8 @@ impl Parts {
             let weapon = Section::new(&config, name.c_str().unwrap_or_default());
             aimer.position = weapon.vec3(c"position");
             aimer.orientation = weapon.vec3(c"orientation");
-            aimer.fire_point = weapon.vec3(c"fire_point");
+            let held = self.look_at(self.best_weapon()).object.expect("a thing is an object");
+            aimer.fire_point = crate::solids::scaled_point(held, weapon.vec3(c"fire_point"));
         }
         xr_rs_aimer_turn(&aimer, aim);
     }

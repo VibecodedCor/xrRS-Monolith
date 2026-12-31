@@ -6,7 +6,9 @@
 
 use super::both_hands::{WholeHands, LEFT, RIGHT};
 use super::hand_models::{Model, Models, NO_MOTION};
+use crate::graphics::animation::plays::MAX_PARTS;
 use crate::graphics::animation::Blend;
+use crate::graphics::hands as models;
 use crate::player_hud as rules;
 use core::ffi::CStr;
 use std::iter::from_fn;
@@ -118,6 +120,29 @@ pub unsafe fn play(hands: *mut WholeHands, who: u32, motion: u32, mix: bool, spe
             unsafe { (now.game.changed)(now.models[hand]) };
         }
     }
+}
+
+/// Which motion a part of a hand's model plays on top of the others, by the number that it has there. 0 for none
+pub type OnTop = [u16; MAX_PARTS];
+
+/// `play_add_blend`: the same on top of what they play. What each hand has got, [`None`] if it does not take part
+pub unsafe fn add(hands: *mut WholeHands, who: u32, motion: u32, mix: bool, speed: f32) -> [Option<OnTop>; 2] {
+    let now = unsafe { Playing::of(hands) };
+    let parts = rules::parts(who, false, unsafe { (*hands).seen.script_part }.into(), now.holds());
+    let mut numbers = [None; 2];
+    for (hand, parts) in [(LEFT, parts & 0xff), (RIGHT, parts >> 8)] {
+        if parts == 0 {
+            continue;
+        }
+        let model = now.models[hand];
+        let mut own: OnTop = [0; MAX_PARTS];
+        for part in (0..MAX_PARTS).filter(|part| parts & 1 << part != 0) {
+            own[part] = unsafe { models::play_on_top(model.cast(), part as u16, motion, mix, speed) };
+        }
+        unsafe { (now.game.changed)(model) };
+        numbers[hand] = Some(own);
+    }
+    numbers
 }
 
 /// `set_hand_pose`: the fingers keep a motion, whatever the arms do. 0 the right hand, 1 the left one, 2 both

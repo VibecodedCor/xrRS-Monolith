@@ -80,6 +80,12 @@ impl Restrictor {
                 if !me.usual(deed) {
                     return false;
                 }
+                if (*r).keeps > NOBODY {
+                    let name = me.object.name();
+                    let name = String::from_utf8_lossy(name.text());
+                    log(format!("! Unsupported restrictor type {} on '{name}', using non-default restriction", (*r).keeps).as_bytes());
+                    (*r).keeps = 0;
+                }
                 let is_anomaly = !matches!(me.kind, Kind::Restrictor | Kind::ScriptZone | Kind::SmartZone);
                 // NPCs notice what harms them, whatever is set for the damage.
                 if !is_anomaly || matches!(me.kind, Kind::Radioactive | Kind::Campfire) {

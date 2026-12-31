@@ -252,9 +252,11 @@ impl Engine {
         if lua_busy_hands_debug.get() == 0 {
             return;
         }
-        self.script_log(Kind::Error, b"[BusyHandsDebug] Runtime Error");
         let l = self.vm.get();
         let line = self.script_line(l);
+        // Not `script_log`, which says nothing without -dbg: the window sends players to this line.
+        self.log(&[b"! [BusyHandsDebug] Runtime Error: ", &line]);
+        self.print_stack();
         if self.function(b"_G.COnLuaBindFatalError", 0) {
             self.lua.push(l, &line);
             call_script(l, 1, 0);

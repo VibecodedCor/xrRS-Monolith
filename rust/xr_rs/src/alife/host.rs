@@ -130,6 +130,10 @@ pub enum Need {
     IsInside,
     /// (vertex to begin with) The vertex for this point.
     FindVertex,
+    /// The vertex below this point. None of the level if it was not built together with the table of its places
+    VertexAt,
+    /// (vertex) The level does not have that.
+    NoSuchVertex,
     // ---- not about an object ----
     /// The functions that rate things are asked about the offline world from now on.
     RateOffline,

@@ -16,6 +16,7 @@ use super::{hints, screens};
 use crate::configs::Config;
 use crate::engine_device::{self as device, List};
 use crate::file_system::game::files;
+use crate::game_settings::ui_cursor_scale;
 use crate::graphics::fill::Align;
 use crate::graphics::picture_list::{self as list, Points};
 use crate::graphics::shaders::Shader;
@@ -310,6 +311,12 @@ unsafe fn open_fonts(settings: &Config) {
         }
     }
 }
+/// What the game wrote with the pen of the numbers on things is not drawn.
+pub(crate) unsafe fn forget_texts() {
+    if let Some(font) = FONTS[Which::Shaded as usize].load(Relaxed).as_mut() {
+        font.clear();
+    }
+}
 /// Draws what was written with any of them.
 #[no_mangle]
 pub unsafe extern "C-unwind" fn xr_rs_screen_draw_texts() {
@@ -385,6 +392,15 @@ static FOLLOWS_WINDOWS: AtomicBool = AtomicBool::new(false);
 /// Its picture
 static ARROW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static DRAWN_IN: AtomicU32 = AtomicU32::new(0);
+/// Units of the interface
+const ARROW_SIZE: f32 = 40.0;
+/// Which part of its picture it shows is known. That takes the size of the picture, which only one who draws can ask for.
+static KNOWS_PICTURE: AtomicBool = AtomicBool::new(false);
+
+/// How much of a picture of this size the cursor is. The game's own has 64 x 64 texels, of which the cursor takes 40 x 40.
+fn cursor_part(size: Vec2) -> Vec2 {
+    if (size.x, size.y) == (64.0, 64.0) { Vec2::new(40.0, 40.0) } else { size }
+}
 
 pub fn cursor() -> Vec2 {
     PLACE.get()
@@ -439,10 +455,9 @@ unsafe fn make_arrow() {
     drop_arrow();
     let it = Control::alone(Kind::Static);
     native::load_picture(it.face(), c"ui\\ui_ani_cursor", c"hud\\cursor");
-    let size = Vec2::new(40.0, 40.0);
-    it.picture_part(Rect::new(0.0, 0.0, size.x, size.y));
-    it.resize(Vec2::new(size.x * narrow(), size.y));
+    it.picture_part(Rect::new(0.0, 0.0, ARROW_SIZE, ARROW_SIZE));
     it.stretch_picture(true);
+    KNOWS_PICTURE.store(false, Relaxed);
     ARROW.store(it.face().as_ptr(), Relaxed);
     const WIDTH: i32 = 0;
     const HEIGHT: i32 = 1;
@@ -459,6 +474,17 @@ pub unsafe extern "C-unwind" fn xr_rs_cursor_draw() {
         return;
     }
     if let Some(it) = arrow() {
+        if !KNOWS_PICTURE.load(Relaxed) {
+            let mut size = Vec2::ZERO;
+            draw_with(native::shader_of(it.face()).cast(), |on| size = on.texture_size);
+            if size.x > 0.0 && size.y > 0.0 {
+                let shown = cursor_part(size);
+                it.picture_part(Rect::new(0.0, 0.0, shown.x, shown.y));
+                KNOWS_PICTURE.store(true, Relaxed);
+            }
+        }
+        let size = ARROW_SIZE * ui_cursor_scale.get();
+        it.resize(Vec2::new(size * narrow(), size));
         it.place(PLACE.get());
         it.update();
         it.draw();

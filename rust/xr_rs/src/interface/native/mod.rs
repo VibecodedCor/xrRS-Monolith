@@ -199,6 +199,12 @@ struct Memory {
     body: *mut Body,
 }
 
+impl Memory {
+    fn new() -> Memory {
+        Memory { _spare: 0, node: tree::Node::new(), body: null_mut() }
+    }
+}
+
 const BODY_AT: usize = core::mem::offset_of!(Memory, body);
 const _: () = assert!(core::mem::offset_of!(Memory, node) == 8 && BODY_AT == 160);
 
@@ -862,8 +868,7 @@ pub fn game_time() -> u64 {
 
 /// A new one. `own`: answers for it, or null. `height`: of a row
 pub unsafe fn make_with(kind: Kind, own: *mut Held, height: f32) -> Face {
-    let at = Box::into_raw(Box::new(Memory { _spare: 0, node: tree::Node::new(), body: null_mut() }));
-    let w = Face::at(at.cast());
+    let w = Face::at(Box::into_raw(Box::new(Memory::new())).cast());
     begin(w, kind, own, height);
     w
 }
@@ -874,6 +879,12 @@ pub unsafe fn make(kind: Kind) -> Face {
 pub unsafe extern "C-unwind" fn delete(w: Face) {
     end(w);
     drop(Box::from_raw(w.as_ptr().cast::<Memory>()));
+}
+/// The window is as if it were deleted and another one made, but at the same place, as scripts keep that.
+pub unsafe fn begin_anew(w: Face, kind: Kind, own: *mut Held) {
+    end(w);
+    w.as_ptr().cast::<Memory>().write(Memory::new());
+    begin(w, kind, own, 0.0);
 }
 /// A script has made it, and may put functions in place of those of the window.
 pub unsafe fn belongs_to_script(w: Face, me: *mut Weak) {

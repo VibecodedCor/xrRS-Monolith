@@ -75,7 +75,7 @@ pub(crate) fn change_model(o: Object, name: SharedStr) {
         if has_name {
             o.set_visual_name(name);
             o.set_visual(xr_rs_pool_create(name.c_text(), false).cast());
-            watch_as(old.cast(), o.visual().cast());
+            watch_as(o, old.cast(), o.visual().cast());
         } else {
             o.set_visual(core::ptr::null_mut());
             o.set_visual_name(SharedStr::NULL);
@@ -85,14 +85,17 @@ pub(crate) fn change_model(o: Object, name: SharedStr) {
         crate::engine_device::card::give_back(old.cast(), false);
     }
 }
-/// Whoever listens to the old bones listens to the new ones, if both models have some.
-unsafe fn watch_as(old: models::Look, new: models::Look) {
+/// Whoever listens to the old bones listens to the new ones, if both models have some. Marks go on too.
+#[cfg_attr(not(windows), allow(unused_variables))]
+unsafe fn watch_as(o: Object, old: models::Look, new: models::Look) {
     if old.is_null() || new.is_null() {
         return;
     }
     let (from, to) = (models::bones(old), models::bones(new));
     if !from.is_null() && !to.is_null() {
         models::watch_as(to, from);
+        #[cfg(windows)] // where the renderer of the game is
+        crate::graphics::game::take_marks(&*to, &*from, o.place_pointer());
     }
 }
 

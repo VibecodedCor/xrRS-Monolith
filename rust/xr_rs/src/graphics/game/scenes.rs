@@ -48,6 +48,15 @@ unsafe extern "C-unwind" fn on_layer(place: *mut u8, layer: u32) -> bool {
     let thing = face::drawn(place);
     !thing.is_null() && ((*form(thing)).bus_mask & layer != 0 || layer_root(thing))
 }
+/// `eIgnoreOptimization`
+unsafe extern "C-unwind" fn always(place: *mut u8) -> bool {
+    let drawn = face::drawn(place);
+    if drawn.is_null() {
+        return false;
+    }
+    let look: *const crate::graphics::model::Visual = (*form(drawn)).visual.cast();
+    !look.is_null() && (*look).is_always_drawn()
+}
 /// Of a thing that may be drawn soon. It learns in which room it is, for who draws it.
 pub(crate) unsafe fn bones_of(thing: &spatial::Shared) -> Option<hands::Bones> {
     const SHOWN: u32 = 1 | 1 << 9; // or only its shadow
@@ -146,6 +155,7 @@ fn finder() -> &'static Finder {
                 spatials: in_view,
                 update_sector,
                 on_layer,
+                always,
                 track,
                 show,
                 holders,

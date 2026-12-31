@@ -28,9 +28,9 @@ use std::ptr::{addr_of_mut, null, null_mut};
 #[derive(Clone, Copy)]
 pub(super) struct Contacts {
     /// They push it, else they only tell.
-    push: bool,
+    pub(super) push: bool,
     /// It is in something.
-    found: bool,
+    pub(super) found: bool,
 }
 
 impl Contacts {

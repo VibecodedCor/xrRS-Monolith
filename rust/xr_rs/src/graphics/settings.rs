@@ -45,6 +45,7 @@ pub(super) mod flags {
     pub const R2FLAGEXT_WIREFRAME: u32 = 1 << 6;
     pub const R2FLAGEXT_SUN_ZCULLING: u32 = 1 << 8;
     pub const R2FLAGEXT_SUN_OLD: u32 = 1 << 9;
+    pub const R2FLAGEXT_FAST_DETAILS_UPDATE: u32 = 1 << 10;
     pub const R2_AN_FLAG_WATER_REFLECTIONS: u32 = 1 << 0;
     pub const R2_AN_FLAG_MBLUR: u32 = 1 << 1;
     pub const R2_AN_FLAG_FLARES: u32 = 1 << 2;
@@ -154,11 +155,11 @@ settings! {
         => c"r2_soft_water" switch(R2FLAG_SOFT_WATER)
         => c"r2_soft_particles" switch(R2FLAG_SOFT_PARTICLES)
         => c"r3_use_dx10_1" switch(R3FLAG_USE_DX10_1)
-        => c"r__fast_details_update" switch(0)
         => c"r3_dynamic_wet_surfaces" switch(R3FLAG_DYN_WET_SURF)
         => c"r3_volumetric_smoke" switch(R3FLAG_VOLUMETRIC_SMOKE);
     ps_r2_ls_flags_ext: u32 = R2FLAGEXT_SSAO_HALF_DATA | R2FLAGEXT_ENABLE_TESSELLATION
         => c"r2_shadow_cascede_old" switch(R2FLAGEXT_SUN_OLD)
+        => c"r__fast_details_update" switch(R2FLAGEXT_FAST_DETAILS_UPDATE)
         => c"r2_ssao_blur" switch(R2FLAGEXT_SSAO_BLUR)
         => c"r2_ssao_opt_data" switch(R2FLAGEXT_SSAO_OPT_DATA)
         => c"r2_ssao_half_data" switch(R2FLAGEXT_SSAO_HALF_DATA)
@@ -425,6 +426,9 @@ settings! {
     dm_current_size: u32 = 24;
     dm_current_fade: f32 = 47.5; // float(2*dm_current_size)-.5f;
     ps_current_detail_density: f32 = 0.6 => c"r__detail_density" float(0.04, 1.0);
+    ps_r__detail_hom_groups: i32 = 1 => c"r__detail_hom_groups" int(0, 1);
+    // Blades of grass that are drawn at once at most
+    r2_detail_instancing_buffer_size: i32 = 8192 => c"r2_detail_instancing_buffer_size" int(64, 8192);
     ps_current_detail_height: f32 = 1.0 => c"r__detail_height" float(0.5, 2.0);
     details_reload_pending: bool = false;
     ps_r2_gloss_factor: f32 = 4.0 => c"r2_gloss_factor" float(0.001, 10.0);
@@ -434,6 +438,12 @@ settings! {
     opt_static: i32 = 2 => c"r__optimize_static_geom" int(0, 4);
     opt_dynamic: i32 = 2 => c"r__optimize_dynamic_geom" int(0, 4);
     ps_pfx_volumetric_mode: i32 = 0 => c"pfx_volumetric_mode" int(0, 1);
+    // Other threads write down what is drawn: see `renderer/recording.rs`
+    ps_r2_mt_render: i32 = 0 => c"r2_mt_render" int(0, 1); // all of it
+    ps_r2_mt_render_static: i32 = 1 => c"r2_mt_render_static" int(0, 1); // the level in the picture
+    ps_r2_mt_render_static_workers: i32 = 3 => c"r2_mt_render_static_workers" int(2, 5);
+    ps_r2_mt_render_sun_task: i32 = 1 => c"r2_mt_render_sun_task" int(0, 1); // the level in the shadow maps of the sun
+    ps_r2_mt_render_lights: i32 = 0 => c"r2_mt_render_lights" int(0, 1); // and in those of lamps, which was no faster
     ps_r__portal_traverse_stats: i32 = 0 => c"r__portal_traverse_stats" int(0, 1);
     ps_r__gpu_timeline: i32 = 0;
     // Rays: see `renderer/rays.rs`

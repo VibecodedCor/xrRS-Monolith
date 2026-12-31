@@ -9,7 +9,7 @@ mod levels;
 use crate::callback_lists::{xr_rs_callbacks_add, xr_rs_callbacks_remove};
 use crate::configs;
 use crate::core_math::start::is_given;
-use crate::engine_core::memory::in_use;
+use crate::engine_core::memory::in_use_text;
 use crate::engine_device::reshade;
 use crate::text_and_console::settings::execute;
 use crate::engine_cpp::{self as cpp, during, say, the, During, List, OnIt, Told};
@@ -154,7 +154,7 @@ pub(crate) unsafe fn end() {
     log_time(since);
     // What developers want to see in the log when everybody has loaded
     if ["dbg", "dbgdev", "dbgact", "dbgbullet"].into_iter().any(is_given) {
-        say(format!("* phase cmem: {} K", in_use(true) / 1024));
+        say(format!("* phase cmem: {}", in_use_text(true)));
         execute(b"stat_memory");
     }
     *the().is_loaded = 1;

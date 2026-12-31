@@ -11,9 +11,7 @@ use core::slice;
 pub unsafe fn shader_checksum(source: *const u8, size: u32, folder: *const c_char) -> u32 {
     let source = if size == 0 { &[] } else { slice::from_raw_parts(source, size as usize) };
     let folder = if folder.is_null() { b"" } else { CStr::from_ptr(folder).to_bytes() };
-    shader_source::with(|c| c.of(&mut ShaderFiles(game::files()), folder, source)).unwrap_or_else(|| {
-        crash::fatal([b"Shader files in '", folder, b"' include each other without an end"].concat())
-    })
+    shader_source::with(|c| c.of(&mut ShaderFiles(game::files()), folder, source))
 }
 
 /// The files that shaders include are kept from the call with true to that with false. Calls may lie inside each other.

@@ -127,6 +127,9 @@ pub(super) fn is_in(channels: u8, channel: u8) -> bool {
     u32::from(channels) & 1u32.checked_shl(channel.into()).unwrap_or(0) != 0
 }
 
+/// The channel for what scripts play on top of all else
+pub(crate) const ON_TOP: u8 = 2;
+
 /// `XrRsStart`: how to play a motion.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -396,13 +399,30 @@ impl Plays {
 
     /// `LL_CloseCycle`: stops the motions of these channels at once.
     unsafe fn close(this: *mut Plays, part: u16, channels: u8) {
+        Self::close_those(this, part, |blend| is_in(channels, (*blend).channel));
+    }
+
+    /// `CloseAddCycles`: the motion on top of the others that has this number, or all of them for 0
+    pub(crate) unsafe fn close_added(this: *mut Plays, part: u16, id: u16) {
+        let _held = (*(*this).body).hold();
+        Self::close_those(this, part, |blend| (*blend).channel == ON_TOP && (id == 0 || (*blend).add_id == id));
+    }
+
+    /// The number for one more motion on top of the others: the first that none of them has
+    unsafe fn free_id(this: *const Plays, part: u16) -> u16 {
+        let list = &raw const (*this).parts[part as usize];
+        let is_taken = |id: u16| (*list).as_slice().iter().any(|&blend| (*blend).channel == ON_TOP && (*blend).add_id == id);
+        (1..).find(|&id| !is_taken(id)).unwrap_or(u16::MAX)
+    }
+
+    unsafe fn close_those(this: *mut Plays, part: u16, goes: impl Fn(*mut Blend) -> bool) {
         if part as usize >= MAX_PARTS {
             return;
         }
         let list = &raw mut (*this).parts[part as usize];
         let mut i = 0;
         while let Some(&blend) = (*list).as_slice().get(i) {
-            if !is_in(channels, (*blend).channel) {
+            if !goes(blend) {
                 i += 1;
                 continue;
             }
@@ -468,6 +488,9 @@ impl Plays {
         (*blend).callback_param = start.callback_param;
         (*blend).channel = start.channel;
         (*blend).fall_at_end = (start.stop_at_end != 0 && start.channel > 1) as i32;
+        let is_on_top = start.channel == ON_TOP;
+        (*blend).add_id = if is_on_top { Self::free_id(this, part) } else { 0 };
+        (*blend).skips_first = is_on_top && (*super::moves::xr_rs_moves_definition(Self::known(this), start.motion_id)).skips_first();
 
         Self::give(this, bones.iter().map(|&b| b as usize), blend);
         (*list).push(blend);
@@ -506,6 +529,7 @@ impl Plays {
         (*blend).callback_param = core::ptr::null_mut();
         (*blend).channel = 0;
         (*blend).fall_at_end = 0;
+        ((*blend).add_id, (*blend).skips_first) = (0, false);
 
         Self::give(this, Self::branch(this, bone).iter().map(|&b| b as usize), blend);
         (*this).effects.push(blend);

@@ -325,14 +325,25 @@ pub extern "C" fn xr_rs_input_below(receiver: Receiver) -> Receiver {
     the_input().and_then(|input| receiver_below(&input.receivers(), receiver as usize)).unwrap_or(0) as Receiver
 }
 
-/// `get_dik_name`. False if the key has no name.
+/// `get_dik_name`. False if the key has no name. The keyboard gives it in the language of its layout. If the page of the computer does
+/// not have the letters of that, it is what the key is called in the United States.
 ///
 /// # Safety
 /// `to` must have room for `size` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_input_key_name(key: i32, to: *mut u8, size: i32) -> bool {
     let keyboard = the_input().and_then(|input| input.keyboard.get());
-    keyboard.and_then(|k| k.key_name(key as u32, |name| devices::to_page(name, to, size))).is_some()
+    match keyboard.and_then(|k| k.key_name(key as u32, |name| devices::to_page(name, to, size))).flatten() {
+        Some(true) => true,
+        Some(false) => match devices::letter_of(key as u32) {
+            Some(letter) if size > 1 => {
+                to.cast::<[u8; 2]>().write([letter, 0]);
+                true
+            }
+            _ => false,
+        },
+        None => false,
+    }
 }
 
 /// `dik_to_text`: false if it types nothing. `held`: 1 Shift, 2 Caps Lock, 4 Ctrl, 8 Alt, 16 the right Alt

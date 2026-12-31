@@ -1,7 +1,7 @@
 //! For scripts: the player's menu, the PDA, what is always on the screen, and the main menu.
 
 use super::bind::call::call_script;
-use super::bind::offer::{self, free, known, marked, offer_in, offer_to_all, only_read, overload, property, Answer, LuaFunction, Nothing, Pointer, Text, With};
+use super::bind::offer::{self, free, known, marked, offer_in, offer_to_all, only_read, overload, property, Answer, Any, Argument, LuaFunction, Nothing, Pointer, Text, With};
 use super::bind::whole::Whole;
 use super::controls::{Bar, Tabs};
 use super::lua::{lua, State};
@@ -199,7 +199,16 @@ unsafe fn pda(l: *mut State) {
             (c"SetActiveDialog", vec![overload(|p: P, page: Pointer<Plain>| done(pda_window::xr_rs_pda_window_set_page(face(p), face(page.0))))]),
             (c"GetActiveDialog", vec![overload(|p: P| window::<Plain>(pda_window::xr_rs_pda_window_page(face(p))))]),
             (c"GetActiveSection", vec![overload(|p: P| Text(pda_window::xr_rs_pda_window_name(face(p))))]),
-            (c"SetPdaXml", vec![overload(|p: P, file: Text| done(pda_window::xr_rs_pda_window_set_layout(face(p), file.0)))]),
+            // The window's, and those of the pages of tasks, ranking and news. Without the last three, or with nil, those stay as they are.
+            (c"SetPdaXml", vec![
+                overload(|p: P, file: Text| done(pda_window::set_layouts(face(p), [Some(file.c_str().to_owned()), None, None, None]))),
+                overload(|p: P, file: Any, tasks: Any, ranking: Any, news: Any| {
+                    done(pda_window::set_layouts(face(p), [file, tasks, ranking, news].map(|name| {
+                        let name = <Text as Argument>::get(name.l, name.at);
+                        (!name.0.is_null()).then(|| name.c_str().to_owned())
+                    })))
+                }),
+            ]),
             (c"GetPdaXml", vec![overload(|p: P| Text(pda_window::xr_rs_pda_window_layout(face(p))))]),
             (c"GetTabControl", vec![overload(|p: P| window::<Tabs>(pda_window::xr_rs_pda_window_tabs(face(p))))]),
             (c"RebuildTabs", vec![overload(|p: P| done(pda_window::xr_rs_pda_window_refill_tabs(face(p))))]),

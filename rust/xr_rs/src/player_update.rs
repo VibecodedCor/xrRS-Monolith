@@ -507,8 +507,6 @@ pub struct Sees {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Prompt {
     Nothing,
-    /// The one from before stays
-    Same,
     Tip,
     Talk,
     LeaveAlone,
@@ -528,8 +526,8 @@ fn prompt(s: &Sees) -> Prompt {
             (true, ..) => Prompt::LeaveAlone,
             (_, true, _) => Prompt::SearchOrDrag,
             (.., true) => Prompt::Search,
-            // A dead creature without pockets leaves the old text.
-            _ => Prompt::Same,
+            // One can do nothing with a dead creature without pockets.
+            _ => Prompt::Nothing,
         }
     } else if s.vehicle {
         Prompt::Vehicle
@@ -717,7 +715,6 @@ pub unsafe extern "C" fn xr_rs_player_sees(update: &mut Update, sees: Option<&Se
     let Some(sees) = sees else { return update.set_prompt(None) };
     let given = (!text.is_null()).then(|| unsafe { CStr::from_ptr(text) });
     update.set_prompt(match prompt(sees) {
-        Prompt::Same => return,
         Prompt::Nothing => None,
         Prompt::Tip => given.map(translated),
         Prompt::Talk => Some(c"character_use"),
@@ -828,7 +825,7 @@ mod tests {
         assert_eq!(prompt(&Sees { closed: true, pockets: true, ..dead }), Prompt::LeaveAlone);
         assert_eq!(prompt(&Sees { drags: true, pockets: true, ..dead }), Prompt::SearchOrDrag);
         assert_eq!(prompt(&Sees { pockets: true, ..dead }), Prompt::Search);
-        assert_eq!(prompt(&dead), Prompt::Same);
+        assert_eq!(prompt(&dead), Prompt::Nothing);
         assert_eq!(prompt(&Sees { vehicle: true, takes: true, ..Default::default() }), Prompt::Vehicle);
         assert_eq!(prompt(&Sees { takes: true, ..Default::default() }), Prompt::Take);
     }

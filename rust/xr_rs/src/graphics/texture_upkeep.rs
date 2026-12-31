@@ -4,6 +4,7 @@
 
 use super::resources::Entry;
 use super::shared::Held;
+use super::texture_budget as budget;
 use super::textures::{with_all, Texture};
 
 /// What the choice depends on, of a texture that another thread may be loading
@@ -50,15 +51,18 @@ fn is_necessary(name: &[u8]) -> bool {
 #[repr(C)]
 #[derive(Default, Debug, PartialEq)]
 pub struct Memory {
-    pub base: u32,
+    pub base: u64,
     pub(super) base_count: u32,
-    pub maps: u32,
+    pub maps: u64,
     pub(super) maps_count: u32,
 }
 impl Memory {
+    pub fn all(&self) -> u64 {
+        self.base + self.maps
+    }
     fn add(&mut self, name: &[u8], memory: u32) {
         let (sum, count) = if has(name, b"lmap") { (&mut self.maps, &mut self.maps_count) } else { (&mut self.base, &mut self.base_count) };
-        *sum = sum.wrapping_add(memory);
+        *sum += u64::from(memory);
         *count += 1;
     }
 }
@@ -69,7 +73,7 @@ fn state(texture: &Texture) -> State<'_> {
         loaded: texture.is_loaded(),
         of_someone: texture.is_of_someone(),
         kept: texture.is_kept(),
-        references: texture.references(),
+        references: texture.holders(),
         last_used: texture.last_used(),
     }
 }
@@ -105,6 +109,9 @@ pub unsafe extern "C-unwind" fn xr_rs_textures_of_level() {
             let texture = texture(entry);
             if state(&*texture).is_of_level() {
                 (*texture).unload();
+                let used = (*texture).last_used();
+                let was = (*texture).used_before.replace(used);
+                (*texture).cold.set(budget::is_on() && was == used && (*texture).can_wait() && budget::is_material(entry.name()));
             }
         }
     });

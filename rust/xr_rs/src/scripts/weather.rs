@@ -122,7 +122,7 @@ pub fn set_boost(boost: &mut Boost, name: &[u8], value: f32) -> bool {
     true
 }
 
-/// `boost_weather_reset`, which has always left the clouds as they are
+/// `boost_weather_reset`
 pub fn no_boost(boost: &mut Boost) {
-    *boost = Boost { clouds_color: boost.clouds_color, ..Boost::default() };
+    *boost = Boost::default();
 }

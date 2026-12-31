@@ -584,9 +584,7 @@ impl Moves {
         }
         if is_moving() {
             let velocities = steering::velocities(self.now.mental.get(), self.now.body.get(), self.now.movement.get());
-            if velocities.hurry != 0 {
-                game.smooth().wish(Wish::LeastTime, 1);
-            }
+            game.smooth().wish(Wish::LeastTime, velocities.hurry);
             game.smooth().wish(Wish::DesirableVelocities, velocities.desirable);
             game.smooth().wish(Wish::Velocities, velocities.allowed);
         }

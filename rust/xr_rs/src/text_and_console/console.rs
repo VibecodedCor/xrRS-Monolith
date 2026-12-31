@@ -41,7 +41,8 @@ pub fn split_line(line: &[u8]) -> (&[u8], &[u8]) {
 
 /// The file that `cfg_load` means: with the ending `.ltx`, whatever ending was given.
 pub fn config_name(args: &[u8]) -> Vec<u8> {
-    let end = args.iter().rposition(|&c| c == b'.').unwrap_or(args.len());
+    // A dot in the name of a folder is not an end.
+    let end = args.iter().rposition(|c| b".\\/".contains(c)).filter(|&at| args[at] == b'.').unwrap_or(args.len());
     [&args[..end], b".ltx"].concat()
 }
 
