@@ -69,7 +69,6 @@ The aim is the same game. These are the differences:
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
 - **Drawing on several threads (DX11):** designed anew for this engine, and on by default. If the picture flickers or looks wrong, turn it off with
   `r2_mt_render 0` in the console, or in the Modded Exes options under Optimizations.
-- **Off:** a first version of ray tracing is in the program. It is switched off, has no place in the menu, and is not supported.
 
 Everything else that the Modded Exes offer (DLTX, DXML, the shader bus, script functions, console commands) is described in
 [upstream's readme](docs/UPSTREAM-README.md), kept as it was for 2026.12.31, and in [docs](docs). What was taken over from the last update is in
