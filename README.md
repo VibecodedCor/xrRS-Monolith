@@ -12,16 +12,53 @@ It is a program for the game, not the game. **You need your own copy of [Anomaly
 
 ## Install
 
-1. Make a copy of your Anomaly 1.5.3 folder. This matters: the download overwrites files, and the copy is your way back.
-2. Get the zip from [Releases](https://github.com/VibecodedCor/xrRS-Monolith/releases).
-3. Unpack it into the copied folder, so that its `bin` and `gamedata` land on the ones that are there. Overwrite when asked.
-4. In Anomaly's launcher, delete the shader cache once.
-5. Start the game with **DX11**, and with **AVX** if that is the exe you got. The first start takes longer, because the shaders are compiled again.
-
-You need 64-bit Windows 10 (1903) or newer, a DirectX 11 graphics card, and the latest
+**You need:** Anomaly 1.5.3, 64-bit Windows 10 (1903) or newer, a DirectX 11 graphics card, a processor with AVX, and the latest
 [Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
-To go back, use your original folder.
+Get the newest `xrRS-Monolith-….zip` from [Releases](https://github.com/VibecodedCor/xrRS-Monolith/releases), not one of the "Source code" files, and
+unpack it somewhere. Inside are:
+
+| Folder | What it is |
+|---|---|
+| `bin` | the engine |
+| `gamedata` | the scripts, configs and shaders that the engine needs |
+| `xrRS-Monolith` | readme and licences, not needed to play |
+
+Then follow **one** of the two guides:
+
+- [Normal install](#normal-install), if you play Anomaly without a mod manager
+- [Install with Mod Organizer 2](#install-with-mod-organizer-2), if your mods or your modpack are in MO2
+
+### Normal install
+
+1. **Copy your whole Anomaly folder.** Install into the copy and keep the original. It is your way back.
+2. **Copy `bin` and `gamedata`** from the zip into the copied Anomaly folder, next to the launcher. Say yes when Windows asks to replace files.
+3. **Open Anomaly's launcher** in that folder and delete the shader cache once.
+4. **Choose DX11, tick AVX, and play.** The first start takes longer, because the shaders are compiled again.
+
+**To go back,** play from your original folder.
+
+### Install with Mod Organizer 2
+
+> **Modpacks are not tested with this release, and GAMMA and Anguish are not known to work with it.** They bring their own shaders and scripts, which may
+> not fit. Expect problems, for example with grass under Screen Space Shaders, or a crash while loading. Back up first.
+
+The engine goes in by hand, because it belongs into the game's folder. Only `gamedata` becomes a mod.
+
+1. **Close the game and MO2. Back up** the `bin` folder of the Anomaly that MO2 starts, and your saves (`appdata\savedgames`).
+2. **Copy `bin`** from the zip into that Anomaly folder. Say yes when Windows asks to replace files.
+3. **Open MO2 and copy your profile** (the profiles button above the mod list), so that your old mod list stays as it is. Use the copy from here on.
+4. **Make an empty mod:** right-click in the mod list on the left, choose *Create empty mod* (it may be under *All Mods*), and call it `xrRS-Monolith`.
+5. **Copy `gamedata` into it:** right-click the new mod, choose *Open in Explorer*, and copy the folder `gamedata` from the zip there. The mod then holds one
+   folder named `gamedata`, not the files of it alone.
+6. **Give it the lowest priority:** sort the mod list by *Priority*, move `xrRS-Monolith` to the very top, and tick it. In MO2 the mods further down win, so your
+   other mods, such as Screen Space Shaders, keep their own files.
+7. **Delete the shader cache:** the button in Anomaly's launcher, or the folder `appdata\shaders_cache`.
+8. **Start DX11 with AVX from MO2.** The first start takes longer, because the shaders are compiled again.
+
+Do not put `xrRS-Monolith` at the bottom of the list: its plain shaders would replace those of your shader mods.
+
+**To go back,** choose your old profile in MO2, put your backup of `bin` back, and delete the shader cache again.
 
 ## What is different from upstream 2026.12.31
 
