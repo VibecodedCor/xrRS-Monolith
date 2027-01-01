@@ -40,8 +40,8 @@ Then follow **one** of the two guides:
 
 ### Install with Mod Organizer 2
 
-> **Modpacks are not tested with this release, and GAMMA and Anguish are not known to work with it.** They bring their own shaders and scripts, which may
-> not fit. Expect problems, for example with grass under Screen Space Shaders, or a crash while loading. Back up first.
+> **Do not use release 2026.12.31 in GAMMA yet:** it crashed there while loading. The cause is being looked into. Anguish and other modpacks are not tested
+> with it. They bring their own shaders and scripts, which may not fit, for example the grass under Screen Space Shaders. Back up first.
 
 The engine goes in by hand, because it belongs into the game's folder. Only `gamedata` becomes a mod.
 
