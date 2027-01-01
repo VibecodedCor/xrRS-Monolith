@@ -98,6 +98,14 @@ repository. Hashes of commits in some lines belong to the private repository in 
 - 2026-12-31, `rust/xr_rs/src/scripts/models.rs`, `items/hand_item.rs`: a mistake of the translation, in the first public release: a script that asked for a bone of what is in the hands got its motions, and the game crashed. The smoke of a gun that got too hot did that.
 - 2026-12-31, `rust/xr_rs/src/interface/upgrade_page.rs`: another mistake of the translation, in the engine's own window for upgrades. A script that opened it with nothing chosen crashed the game. It opens empty now.
 - 2026-12-31, `rust/xr_rs/src/engine_settings.rs`: without a line `renderer` in `user.ltx` the engine started with the settings of a renderer that is gone. A shader then did not compile, and the game could freeze on the way to another level.
+- 2027-01-01, mistakes of the translation, in the releases before:
+  - `rust/xr_rs/src/player/moving.rs`: nobody could climb a ladder; the player hung on it.
+  - `items/gun/fire.rs`, `items/stand/shots.rs`: bullets of guns in the hands, on stands and of vehicles counted as explosions, not as bullets.
+  - `items/gun/mod.rs`: a weapon whose model has no bone for an addon stopped the game.
+  - `anomalies/artefact.rs`: the zone of an activated artefact was of the wrong kind of restrictor.
+  - `game_object/life.rs`: objects did not make room for what hangs on them in the world.
+  - `player/moving.rs`: the field of view for aiming was used although one of the three switches hid the weapon.
+  - `alife/game.rs`: somebody killed far from the player, at a place without points to die at, could stop the game.
 
 ## Known quirks, kept on purpose
 

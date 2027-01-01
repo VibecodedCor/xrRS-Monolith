@@ -12,6 +12,7 @@ use crate::engine_device::data;
 use crate::game_sound::calls::Who;
 use crate::game_sound::ffi as sounds;
 use crate::game_sound::weapon::{Item, Sounds};
+use crate::hit::kind::FIRE_WOUND;
 use crate::items::flash::{at, Flash, MUZZLE};
 use crate::items::boxes;
 use crate::items::magazine::Cartridge;
@@ -25,8 +26,6 @@ use crate::whole::{self, everybody, Me};
 use core::ffi::CStr;
 use core::ptr::null;
 
-/// `ALife::eHitTypeFireWound`
-const FIRE_WOUND: u32 = 8;
 /// `ESoundTypes`
 const SHOOTING: u32 = 0x8000_0000 | 0x0020_0000;
 const EXPLODING: u32 = 0x0000_0100;

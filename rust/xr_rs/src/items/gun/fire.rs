@@ -19,6 +19,7 @@ use crate::items::hand_calls::At;
 use crate::items::launcher::{self, rocket_of, LauncherKept, NO_ROCKET};
 use crate::items::magazine::Cartridge;
 use crate::grass::xr_rs_grass_shot;
+use crate::hit::kind::FIRE_WOUND;
 use crate::graphics::settings::ps_ssfx_int_grass_params_2;
 use crate::scripts::bind::offer::Text;
 use crate::scripts::listeners::Event;
@@ -37,8 +38,6 @@ use core::ptr::null;
 
 /// `CCartridge::cfTracer` and `cfRicochet`
 pub const TRACER: u8 = 1;
-/// `ALife::eHitTypeFireWound`
-const FIRE_WOUND: u32 = 8;
 
 impl Arm {
     // ---- how well it shoots ----

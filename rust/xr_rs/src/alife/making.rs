@@ -12,6 +12,7 @@ use crate::entities::fields::*;
 use crate::entities::kinds::Kind;
 use crate::math::random::{Random, Shared};
 use crate::math::{scalar, Vec3, EPS_S};
+use crate::navigation::game_graph::Vertex;
 use crate::num;
 use crate::server_entity::SPAWN_VERSION;
 use core::ffi::{c_char, c_void, CStr};
@@ -82,6 +83,13 @@ pub(super) struct Point {
     position: Vec3,
     vertex: u32,
     distance: f32,
+}
+
+impl Point {
+    /// Where the vertex itself is, for one that has no points to die at
+    pub(super) fn of(vertex: &Vertex) -> Point {
+        Point { position: vertex.level_point, vertex: vertex.level_vertex_id(), distance: 0.0 }
+    }
 }
 
 const NOBODY: u16 = u16::MAX;
@@ -509,6 +517,15 @@ mod tests {
         assert_eq!(line, Line { count: 3, condition: 0.5, chance: 1.0, ammo: 1, addons: addon::SCOPE, elsewhere: false });
         assert_eq!(Line::read(b"prob=0, level=l02", b"l01"), Line { count: 1, condition: 1.0, chance: 1.0, ammo: 0, addons: 0, elsewhere: true });
         assert_eq!(Line::read(b"", b"").count, 1);
+    }
+
+    #[test]
+    fn a_vertex_is_a_place_to_die_at() {
+        let place = Vec3 { x: 1.0, y: 2.0, z: 3.0 };
+        let mut vertex = Vertex::default();
+        vertex.level_point = place;
+        let point = Point::of(&vertex);
+        assert_eq!((point.position, point.vertex, point.distance), (place, 0, 0.0));
     }
 
     #[test]

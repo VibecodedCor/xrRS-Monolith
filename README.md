@@ -40,8 +40,8 @@ Then follow **one** of the two guides:
 
 ### Install with Mod Organizer 2
 
-> **Do not use release 2026.12.31 in GAMMA yet:** it crashed there while loading. The cause is being looked into. Anguish and other modpacks are not tested
-> with it. They bring their own shaders and scripts, which may not fit, for example the grass under Screen Space Shaders. Back up first.
+> **Do not use it in GAMMA yet:** the engine crashed there while loading, and that is not repaired. Anguish and other modpacks are not tested with it.
+> They bring their own shaders and scripts, which may not fit, for example the grass under Screen Space Shaders. Back up first.
 
 The engine goes in by hand, because it belongs into the game's folder. Only `gamedata` becomes a mod.
 
@@ -67,6 +67,9 @@ The aim is the same game. These are the differences:
 - **Gone:** the DX8, DX9 and DX10 renderers, and the old multiplayer modes (deathmatch, team deathmatch, artefact hunt, capture the artefact).
 - **Repaired:** crashes and mistakes of the old engine that turned up during the translation, listed in [docs/engine-fixes.md](docs/engine-fixes.md).
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
+- **Intro:** a 19 second film of this engine plays before the main menu. Esc skips it, and the launch option `-skiplogo` turns it off. A mod with its own intro
+  keeps that one.
+- **Badge:** the orange crab in the main menu opens this page in your browser.
 - **Drawing on several threads (DX11):** designed anew for this engine, and on by default. If the picture flickers or looks wrong, turn it off with
   `r2_mt_render 0` in the console, or in the Modded Exes options under Optimizations.
 

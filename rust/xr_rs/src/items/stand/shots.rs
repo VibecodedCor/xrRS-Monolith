@@ -16,6 +16,7 @@ use crate::math::crt::rand;
 use crate::engine_device::data;
 use crate::game_sound::calls::Who;
 use crate::game_sound::ffi::{xr_rs_hand_sounds_move, xr_rs_hand_sounds_play, xr_rs_hand_sounds_stop, Heard};
+use crate::hit::kind::FIRE_WOUND;
 use crate::items::flash::{at, MUZZLE};
 use crate::items::bag::BagKept;
 use crate::items::boxes;
@@ -35,9 +36,6 @@ use crate::weapon::{all_ammo, gun_shot, Stock};
 use crate::whole::everybody;
 use core::ffi::{c_char, CStr};
 use core::ptr::{null, null_mut};
-
-/// `ALife::eHitTypeFireWound`
-const FIRE_WOUND: u32 = 8;
 
 impl Gun {
     // ---- its ammunition ----

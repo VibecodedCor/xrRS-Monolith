@@ -162,7 +162,7 @@ impl Player {
         player_update::xr_rs_player_slow_down(self.update(), dt, &mut accel);
         if self.is_alive() {
             let mover = self.mover();
-            if self.movement().goes(CLIMB) && !self.eye().numbers().clamp_yaw != 0 {
+            if self.movement().goes(CLIMB) && !self.eye().numbers().is_turned_to_ladder() {
                 accel = Vec3::ZERO;
             }
             let camera = self.camera().numbers().dir;
@@ -294,7 +294,7 @@ impl Player {
     /// `currentFOV`
     pub(crate) unsafe fn fov(self) -> f32 {
         let fov = g_fov.get();
-        if psHUD_Flags.get() & (HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2) == 0 || !self.has_first_eye() {
+        if !draws_weapon(psHUD_Flags.get()) || !self.has_first_eye() {
             return fov;
         }
         match Arm::in_hands_of(self.me()) {
@@ -845,4 +845,24 @@ pub(crate) unsafe extern "C-unwind" fn xr_rs_camera_creature(which: u32, distanc
     let is_enemy = is_seen && creature.is(Kind::EntityAlive) && crate::crews::is_alive(creature);
     *distance = if is_enemy { creature.position().distance_to_xz(p.me().position()) } else { -1.0 };
     Some(creature)
+}
+
+/// Whether the player sees the weapon in the hands: the game, its console and scripts each have a switch for that, and all have to be on.
+fn draws_weapon(flags: u32) -> bool {
+    const ALL: u32 = HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2;
+    flags & ALL == ALL
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_weapon_that_one_switch_hides_is_not_drawn() {
+        let all = HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2;
+        assert!(draws_weapon(all) && draws_weapon(u32::MAX));
+        for one in [HUD_WEAPON, HUD_WEAPON_RT, HUD_WEAPON_RT2] {
+            assert!(!draws_weapon(all & !one) && !draws_weapon(one));
+        }
+    }
 }

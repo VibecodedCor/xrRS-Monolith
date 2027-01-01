@@ -1,0 +1,17 @@
+-- The orange badge with the crab in the main menu: a click opens the page of this engine in the browser.
+
+local function add_badge(menu)
+	-- Other engines cannot open the page.
+	if not (menu and game.open_project_page) then return end
+
+	local xml = CScriptXmlInit()
+	xml:ParseFile("ui_mm_rust.xml")
+	menu.btn_rust = xml:Init3tButton("badge", menu)
+	menu:Register(menu.btn_rust, "btn_rust")
+	menu:AddCallback("btn_rust", ui_events.BUTTON_CLICKED, function() game.open_project_page() end, menu)
+end
+
+-- on_game_start would be too late: no game has started when the first main menu is made. This runs before it.
+function on_xml_read()
+	RegisterScriptCallback("main_menu_on_init", add_badge)
+end

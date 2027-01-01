@@ -558,7 +558,18 @@ unsafe fn made_by(what: Ask, object: E, with_this: *const c_void) -> *mut c_void
         Ask::DeathPoint => {
             let place = u32::from(*with_this.cast::<u16>());
             let graph = map().graph();
-            let points = graph.death_points(graph.vertex(place));
+            let vertex = graph.vertex(place);
+            let points = graph.death_points(vertex);
+            if points.is_empty() {
+                /// The last one of these. Its reader copies it at once.
+                static ITSELF: AtomicPtr<Point> = AtomicPtr::new(null_mut());
+                let point = Box::into_raw(Box::new(Point::of(vertex)));
+                let last = ITSELF.swap(point, Relaxed);
+                if !last.is_null() {
+                    drop(Box::from_raw(last));
+                }
+                return point.cast();
+            }
             let chance = draw(points.len() as u32) as usize;
             return points[chance].as_ptr().cast_mut().cast::<Point>().cast();
         }

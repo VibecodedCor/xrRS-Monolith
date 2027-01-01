@@ -1,0 +1,6 @@
+<w>
+	<!-- To the right of the three badges of Mod of the Year, which ui_mm_main_16.xml has at y 666, 64 high, up to x 180 -->
+	<badge x="178" y="666" width="48" height="64" stretch="1">
+		<texture>ui_mm_rust</texture>
+	</badge>
+</w>

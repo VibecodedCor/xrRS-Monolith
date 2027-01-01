@@ -254,6 +254,11 @@ impl Cam {
         }
     }
 
+    /// `bClampYaw`: until then somebody on a ladder does not move.
+    pub(crate) fn is_turned_to_ladder(&self) -> bool {
+        self.clamp_yaw != 0
+    }
+
     /// `camUpdateLadder`: turns to the ladder, and looks down when climbing down.
     fn climb(&mut self, body: Vec3, limit: f32, dt: f32, down: bool) {
         if self.clamp_yaw != 0 {
@@ -1403,6 +1408,27 @@ mod tests {
         }
         assert_eq!((f.state, c.lim_pitch.y, c.clamp_yaw), (DISABLED, USUAL_PITCH, 0));
         assert!(c.yaw.abs() < 0.05 && c.pitch.abs() < 0.05);
+    }
+
+    #[test]
+    fn who_has_turned_to_a_ladder_can_climb() {
+        let ahead = Vec3::new(0.0, 0.0, 1.0);
+        // Looks at it already
+        let mut c = cam();
+        c.yaw = 0.5;
+        c.on_ladder(ahead, 1.0);
+        assert!(c.is_turned_to_ladder());
+        // Looks away, and is turned to it first
+        let mut c = cam();
+        c.yaw = 2.0;
+        c.on_ladder(ahead, 1.0);
+        assert!(!c.is_turned_to_ladder());
+        for _ in 0..100 {
+            c.climb(ahead, 1.0, 0.02, false);
+        }
+        assert!(c.is_turned_to_ladder() && c.yaw.abs() < 0.05);
+        xr_rs_cams_ladder(&mut c, None, 1.0);
+        assert!(!c.is_turned_to_ladder());
     }
 
     #[test]

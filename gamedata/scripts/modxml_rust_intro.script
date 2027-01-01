@@ -1,0 +1,44 @@
+-- Plays the engine's own intro at game start, before the main menu. Esc skips it, the launch option -skiplogo turns it off.
+-- The film is textures\intro\xray_monolith_rust.ogm, its sound sounds\intro\xray_monolith_rust.ogg.
+-- Without this file the sequence "intro_logo" is empty, as in plain Anomaly. A mod that has its own film or pictures there keeps them.
+
+local FILM = [[intro\xray_monolith_rust]]
+local SHAPE = 16 / 9
+
+-- Plain Anomaly has one step in the sequence, which lasts no time and shows nothing. Any of these in it is a mod's own intro.
+local CONTENT = { "video_wnd", "auto_static", "texture" }
+
+-- The interface is 1024 by 768 on every screen. The film keeps its shape, with bars where the screen has another one.
+local function place()
+	local screen = device().width / device().height
+	local w = screen > SHAPE and 1024 * SHAPE / screen or 1024
+	local h = screen < SHAPE and 768 * screen / SHAPE or 768
+	return (1024 - w) / 2, (768 - h) / 2, w, h
+end
+
+function on_xml_read()
+	RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+		if xml_file_name ~= [[ui\game_tutorials.xml]] then return end
+		if not getFS():exist("$game_textures$", FILM .. ".ogm") then return end
+
+		local logo = xml_obj:query("intro_logo")[1]
+		if not logo then return end
+		for _, name in ipairs(CONTENT) do
+			if is_not_empty(xml_obj:query(name, logo)) then return end
+		end
+
+		local x, y, w, h = place()
+		logo.kids = {}
+		xml_obj:insertFromXMLString(string.format([[
+<global_wnd x="0" y="0" width="1024" height="768"/>
+<item type="video">
+	<sound>%s</sound>
+	<delay>0</delay>
+	<can_be_stopped>on</can_be_stopped>
+	<video_wnd x="%.2f" y="%.2f" width="%.2f" height="%.2f" stretch="1" fullscreen="1">
+		<texture x="0" y="0" width="1920" height="1080">%s</texture>
+	</video_wnd>
+</item>
+]], FILM, x, y, w, h, FILM), logo)
+	end)
+end

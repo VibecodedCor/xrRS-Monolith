@@ -55,13 +55,24 @@ unsafe fn now() -> Try<u64> {
     if !xr_rs_alife().is_null() || the_level::is_there() { Ok(time_or_that_of_the_level()) } else { Err("no game runs now") }
 }
 
-/// Where one can still buy the original games
-fn open_originals() {
-    let page = ["/C", "start", "https://www.stalker-game.com/en/available-on"];
-    if let Err(why) = std::process::Command::new("cmd.exe").args(page).spawn() {
-        crate::engine_cpp::say(format!("! cannot open the page of the original games: {why}"));
+/// Opens a page in the player's browser, without a console window of its own.
+fn open_page(address: &str) {
+    let mut start = std::process::Command::new("cmd.exe");
+    start.args(["/C", "start", address]);
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::os::windows::process::CommandExt::creation_flags(&mut start, CREATE_NO_WINDOW);
+    }
+    if let Err(why) = start.spawn() {
+        crate::engine_cpp::say(format!("! cannot open {address}: {why}"));
     }
 }
+
+/// Where one can still buy the original games
+const ORIGINALS: &str = "https://www.stalker-game.com/en/available-on";
+/// This engine. Scripts cannot choose the address, so that no mod can open any page it likes this way.
+const PROJECT: &str = "https://github.com/VibecodedCor/xrRS-Monolith";
 
 /// `GetVisualUserdata`: what a file of a model has to say besides, null for nothing. The script gets it for good.
 unsafe fn model_config(model: Text) -> *mut Config {
@@ -193,7 +204,14 @@ pub(crate) unsafe fn offer_stage(l: *mut State) {
             (
                 c"open_originals_link",
                 free(|| {
-                    open_originals();
+                    open_page(ORIGINALS);
+                    Nothing
+                }),
+            ),
+            (
+                c"open_project_page",
+                free(|| {
+                    open_page(PROJECT);
                     Nothing
                 }),
             ),

@@ -15,8 +15,8 @@ use core::ffi::c_char;
 use core::mem::take;
 use std::ffi::CString;
 
-/// `ALife::eHitTypeFireWound`: only such bullets whine.
-pub(crate) const FIRE_WOUND: u32 = 6;
+/// Only such bullets whine.
+pub(crate) use crate::hit::kind::FIRE_WOUND;
 /// A list of names in a config takes this much of each.
 const LONGEST_NAME: usize = 4096;
 

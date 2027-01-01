@@ -93,8 +93,6 @@ pub enum Bone {
     Stays,
     Shown,
     Hidden,
-    /// If the model has it at all
-    HiddenIfThere,
 }
 
 /// `XrRsHandsBone`: a bone of the weapon in the hands
@@ -353,8 +351,7 @@ impl Kept {
             match fit.status(kind) {
                 _ if !fit.by_engine => Bone::Stays,
                 ATTACHABLE if is_shown => Bone::Shown,
-                ATTACHABLE => Bone::Hidden,
-                DISABLED => Bone::HiddenIfThere,
+                ATTACHABLE | DISABLED => Bone::Hidden,
                 _ => Bone::Stays,
             }
         })

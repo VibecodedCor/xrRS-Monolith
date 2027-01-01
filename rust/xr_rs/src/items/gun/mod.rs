@@ -423,8 +423,8 @@ impl Arm {
             models::forget(model);
             for (name, wanted) in [c"wpn_scope", c"wpn_silencer", c"wpn_launcher"].into_iter().zip(self.addons().bones(&self.fit())) {
                 let bone = models::find(model, name.as_ptr());
+                // The models of some weapons of mods have no bone for what can be on them.
                 if wanted == Bone::Stays || bone == u16::MAX {
-                    assert!(wanted == Bone::Stays || wanted == Bone::HiddenIfThere, "no bone {name:?} for what is on [{:?}]", self.section());
                     continue;
                 }
                 let shown = wanted == Bone::Shown;

@@ -35,6 +35,7 @@ use crate::physics::hands::{self as bodies, Contact, Toucher};
 use crate::physics::objects::{Own as Listener, Updated};
 use crate::senses::{Touch, Touching};
 use crate::whole::{everybody, is, Deed, Kind, Me, What, Whole};
+use crate::zones::restrictor::NOBODY;
 use core::ffi::{c_void, CStr};
 use core::ptr::null;
 use std::ffi::CString;
@@ -412,7 +413,7 @@ impl Artefact {
         (all.id_parent, all.position) = (u16::MAX, object.bounds_now().p);
         record.of::<ShapeFields>().shapes.resize(1)[0] = Shape { kind: 0, data: [[0.0, 0.0, 0.0, radius], [0.0; 4], [0.0; 4], [0.0; 4]] };
         record.of::<ALifeCustomZoneFields>().owner_id = (*it).turning.as_ref().map_or(u32::MAX, |turning| turning.owner.into());
-        record.of::<ALifeSpaceRestrictorFields>().restrictor_type = NO_RESTRICTOR;
+        record.of::<ALifeSpaceRestrictorFields>().restrictor_type = NOBODY;
         for_game::send(record.address());
         let name = object.name();
         crate::configs::log(
@@ -420,9 +421,6 @@ impl Artefact {
         );
     }
 }
-
-/// `eRestrictorTypeNone`
-const NO_RESTRICTOR: u8 = 0;
 
 // ---- the rest ------------------------------------------------------------------------------
 

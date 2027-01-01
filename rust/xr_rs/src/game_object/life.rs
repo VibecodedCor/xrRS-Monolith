@@ -9,7 +9,7 @@ use crate::common_npc::Npc;
 use crate::debug_shapes;
 use crate::engine_settings::flags::rsDBGDrawVisBoxes;
 use crate::graphics::settings::psDeviceFlags2;
-use crate::attached::owner::{self, Named};
+use crate::attached::{owner::{self, Named}, WORLD};
 use crate::configs::{log, SharedStr};
 use crate::engine_core::memory;
 use crate::engine_device::data;
@@ -197,15 +197,12 @@ unsafe extern "C-unwind" fn watched(bones: *const Body) {
     }
 }
 
-/// `eSA_World`
-const IN_WORLD: u16 = 0;
-
 /// Makes the box and the ball of its model large enough for what hangs on it.
 unsafe extern "C-unwind" fn make_room(bones: *const Body) {
     let bones = bones.cast_mut();
     const GREEN: u32 = 0xff00_ff00;
     let Some(it) = Object::new(models::watcher(bones)) else { return };
-    owner::grow(attached(it), bones, IN_WORLD);
+    owner::grow(attached(it), bones, WORLD);
     if psDeviceFlags2.get() & rsDBGDrawVisBoxes != 0 {
         let look = models::look(bones);
         let mut place = Matrix::IDENTITY;
