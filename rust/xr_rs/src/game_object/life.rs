@@ -265,7 +265,6 @@ pub(crate) unsafe fn is_deleted(it: Object) {
     (*life).ground = null_mut();
     xr_rs_listeners_free((*life).listeners.cast());
     drop(Box::from_raw((*life).watchers));
-    (&raw mut (*life).attachments).drop_in_place();
 }
 /// `Load`
 pub(crate) unsafe fn reads(it: Object, section: &CStr) {
