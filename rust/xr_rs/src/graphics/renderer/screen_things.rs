@@ -2,9 +2,9 @@
 //! calculates itself, and what of all this others ask for. Ported from `CRenderTarget` (`r4_rendertarget.cpp`).
 
 use super::*;
-use crate::gpu::dx11::card::Owned;
-use crate::gpu::dx11::card_pictures::{xr_rs_card_materials, xr_rs_card_picture, Kind};
-use crate::gpu::dx11::objects::Answer;
+use crate::gpu::api::{making, Owned};
+use crate::gpu::api::pictures::{xr_rs_card_materials, xr_rs_card_picture, Kind};
+use crate::gpu::api::Answer;
 use crate::graphics::color_maps::xr_rs_color_maps_free;
 use crate::graphics::engine::for_model;
 use crate::graphics::library::{xr_rs_shader_effect, xr_rs_shader_get};
@@ -178,7 +178,7 @@ pub(super) unsafe fn upscale(which: i32) {
 pub(crate) unsafe fn keep_shown(for_scope: bool) {
     let which = if for_scope { MoreTarget::SecondView } else { MoreTarget::Page };
     let screen = &*card().screen();
-    let shown = Owned::make(|to| screen.swap_chain.GetBuffer(0, &crate::gpu::dx11::objects::id::TEXTURE_2D, to));
+    let shown = making::shown_next(screen.swap_chain);
     if let (Some(shown), Some(to)) = (shown, more_target(which)) {
         card().orders().copy(to.is.surface, shown.0);
     }

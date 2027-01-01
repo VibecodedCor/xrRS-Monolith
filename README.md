@@ -3,24 +3,38 @@
 The X-Ray Monolith engine of S.T.A.L.K.E.R. Anomaly, translated from C++ to Rust.
 
 This is a fork of [themrdemonized/xray-monolith](https://github.com/themrdemonized/xray-monolith), the "Modded Exes" for Anomaly 1.5.3.
-It is a translation of its release **2026.12.31**. None of the engine's own C++ is left: about 438,000 lines of Rust do its work. Libraries
+It is a translation of its release **2026.12.31**. None of the engine's own C++ is left: about 453,000 lines of Rust do its work. Libraries
 by others, such as LuaJIT, OpenAL Soft and the upscalers, are still C and C++.
 
 It is a program for the game, not the game. **You need your own copy of [Anomaly 1.5.3](https://www.moddb.com/mods/stalker-anomaly).**
 
-> **This is an early test version.** It was tried in base Anomaly only. Install it into a copy of your game, and keep a copy of your saves.
+> **This is an early test version.** It was tried in base Anomaly and, only briefly, in GAMMA, on one PC. Install it into a copy of your game, and keep a copy of your saves.
+
+## Three renderers
+
+| Program | Draws with | State |
+|---|---|---|
+| `AnomalyDX11AVX.exe` | DirectX 11 | **recommended**, with DLSS and FSR |
+| `AnomalyDX12.exe` | DirectX 12 | test version, no DLSS or FSR yet |
+| `AnomalyVulkan.exe` | Vulkan | test version, no DLSS or FSR yet |
+
+It is the same engine with the same saves. If DirectX 12 or Vulkan gives you trouble, go back to DirectX 11. Both can hitch the first
+time something is seen, and in our tests they were slower than DirectX 11. Vulkan has no tessellation yet. Neither was tried on AMD or Intel cards, in long
+sessions or in HDR. If something goes wrong, the log in `appdata\logs` usually names it.
 
 ## Install
 
 **You need:** Anomaly 1.5.3, 64-bit Windows 10 (1903) or newer, a DirectX 11 graphics card, a processor with AVX, and the latest
-[Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+[Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). DirectX 12 needs a graphics card that
+supports it, and Vulkan a driver with Vulkan 1.3.
 
 Get the newest `xrRS-Monolith-….zip` from [Releases](https://github.com/VibecodedCor/xrRS-Monolith/releases), not one of the "Source code" files, and
 unpack it somewhere. Inside are:
 
-| Folder | What it is |
+| In the zip | What it is |
 |---|---|
-| `bin` | the engine |
+| `xrRS-Launcher.exe` | our launcher, starts any of the three renderers. You can put it anywhere |
+| `bin` | the engine, once for each renderer |
 | `gamedata` | the scripts, configs and shaders that the engine needs |
 | `xrRS-Monolith` | readme and licences, not needed to play |
 
@@ -33,14 +47,18 @@ Then follow **one** of the two guides:
 
 1. **Copy your whole Anomaly folder.** Install into the copy and keep the original. It is your way back.
 2. **Copy `bin` and `gamedata`** from the zip into the copied Anomaly folder, next to the launcher. Say yes when Windows asks to replace files.
-3. **Open Anomaly's launcher** in that folder and delete the shader cache once.
-4. **Choose DX11, tick AVX, and play.** The first start takes longer, because the shaders are compiled again.
+3. **Start `xrRS-Launcher.exe`** and choose the copied folder. If it isn't in the list, add it.
+4. **Clear the compiled shaders** once, under Options.
+5. **Choose a renderer and play.** The first start of each one takes longer, because the shaders are compiled again.
+
+Anomaly's own launcher still works for DirectX 11: delete the shader cache there, choose DX11 and tick AVX.
 
 **To go back,** play from your original folder.
 
 ### Install with Mod Organizer 2
 
-> **Do not use it in GAMMA yet:** the engine crashed there while loading, and that is not repaired. Anguish and other modpacks are not tested with it.
+> **GAMMA got one short check:** with each renderer a level loaded, a scoped gun fired, and a save was written and loaded again. Long sessions, real fights
+> and other levels were not tried there. Keep a copy of your saves. Anguish and other modpacks are not tested with it.
 > They bring their own shaders and scripts, which may not fit, for example the grass under Screen Space Shaders. Back up first.
 
 The engine goes in by hand, because it belongs into the game's folder. Only `gamedata` becomes a mod.
@@ -54,7 +72,8 @@ The engine goes in by hand, because it belongs into the game's folder. Only `gam
 6. **Give it the lowest priority:** sort the mod list by *Priority*, move `xrRS-Monolith` to the very top, and tick it. In MO2 the mods further down win, so your
    other mods, such as Screen Space Shaders, keep their own files.
 7. **Delete the shader cache:** the button in Anomaly's launcher, or the folder `appdata\shaders_cache`.
-8. **Start DX11 with AVX from MO2.** The first start takes longer, because the shaders are compiled again.
+8. **Start it.** Either run DX11 with AVX from MO2 as usual, or start `xrRS-Launcher.exe` on its own, not from inside MO2, and choose your modpack, the
+   copied profile and a renderer. It starts the game through MO2. The first start takes longer, because the shaders are compiled again.
 
 Do not put `xrRS-Monolith` at the bottom of the list: its plain shaders would replace those of your shader mods.
 
@@ -64,11 +83,14 @@ Do not put `xrRS-Monolith` at the bottom of the list: its plain shaders would re
 
 The aim is the same game. These are the differences:
 
+- **New:** DirectX 12 and Vulkan, as test versions, and a launcher.
 - **Gone:** the DX8, DX9 and DX10 renderers, and the old multiplayer modes (deathmatch, team deathmatch, artefact hunt, capture the artefact).
 - **Repaired:** crashes and mistakes of the old engine that turned up during the translation, listed in [docs/engine-fixes.md](docs/engine-fixes.md).
 - **Menu:** the basic video page has rows for DLSS and FSR. The upscalers are upstream's, and need the Screen Space Shaders mod.
 - **Intro:** a 19 second film of this engine plays before the main menu. Esc skips it, and the launch option `-skiplogo` turns it off. A mod with its own intro
   keeps that one.
+- **Launcher:** lists your Anomaly folders and MO2 modpacks, and starts one with the profile, renderer and settings that you choose. It doesn't go online. It
+  keeps its list in `%LOCALAPPDATA%\xrRS-Launcher`, and the settings in the game's own `commandline.txt`. Windows may warn about it, because it isn't signed.
 - **Badge:** the orange crab in the main menu opens this page in your browser.
 - **Drawing on several threads (DX11):** designed anew for this engine, and on by default. If the picture flickers or looks wrong, turn it off with
   `r2_mt_render 0` in the console, or in the Modded Exes options under Optimizations.
@@ -97,9 +119,19 @@ msbuild src\engine-vs2026.sln /m /p:Configuration=DX11-AVX /p:Platform=x64 /p:Po
 `DX11` instead of `DX11-AVX` makes the exe for processors without AVX. The solution calls `cargo` by itself. The program lands in `_build\_game\bin_dbg`.
 Beside it belong the DLLs of `src\lib` and `sdk\binaries`; `gamedata` goes into the game's folder.
 
-The exe in the releases was built with Visual Studio 2026 18.13.2 (MSVC 14.52.37025), Windows SDK 10.0.26100.0 and Rust 1.100.1, with
-`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256`, `CARGO_PROFILE_RELEASE_LTO=off` and `CARGO_PROFILE_RELEASE_INCREMENTAL=true`. Without these three the
-compiler takes longer and optimises more, but such an exe has not been played yet.
+DirectX 12 and Vulkan come after that, because they use the foreign libraries that it built. In PowerShell, in the same folder:
+
+```powershell
+$env:XR_FOREIGN = "$pwd\_build\_game\bin_dbg\x64\Release-AVX"
+cd rust\engine
+cargo build --release --locked --target x86_64-pc-windows-msvc --no-default-features --features dx12
+cargo build --release --locked --target x86_64-pc-windows-msvc --no-default-features --features vulkan
+```
+
+They land in `rust\engine\target\x86_64-pc-windows-msvc\release`. The launcher needs neither of them: `cargo build --release` in `rust\launcher`.
+
+The programs in the releases were built with Visual Studio 2026 (MSVC 14.52.37025), Windows SDK 10.0.26100.0 and Rust 1.100.1, with the settings that are in
+the `Cargo.toml` files. The launcher was built on Linux with `rust/launcher/release.py`.
 
 The unit tests need neither Windows nor the game:
 
@@ -113,7 +145,8 @@ cargo test --lib
 | Folder | What |
 |---|---|
 | `rust/xr_rs/src` | the engine |
-| `rust/engine` | the program, built with cargo alone; not the usual way yet |
+| `rust/engine` | the programs for the three renderers, built with cargo alone |
+| `rust/launcher` | the launcher |
 | `rust/xr_rs/oracle` | programs that compared the Rust with the old C++. Most need C++ that is only in the history, or in a private repository, and no longer build as they are |
 | `gamedata` | scripts, configs and shaders that belong to the engine, mostly upstream's |
 | `src` | the Visual Studio solution, the icon and version of the program, and the foreign libraries |

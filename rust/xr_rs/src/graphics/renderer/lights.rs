@@ -3,9 +3,10 @@
 
 use super::pass::{self, To};
 use super::{card, kept, made, numbers, options, parts, is, Ask};
-use crate::gpu::dx11::buffers::{xr_rs_buffers_make, Kind as Buffer};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Any, Device1};
+use crate::gpu::api::making::release;
+use crate::gpu::api::buffers::{xr_rs_buffers_make, Kind as Buffer};
+use crate::gpu::api::Object;
+use crate::gpu::api::Device;
 use crate::graphics::engine::engine;
 use crate::graphics::light_draw::Gloss;
 use crate::graphics::lighting::bodies::{BALL, CONE, SIDE};
@@ -31,7 +32,7 @@ struct Body {
     counts: [u32; 2],
 }
 impl Body {
-    unsafe fn new(device: Device1, corners: &[[f32; 3]], faces: &[[u16; 3]]) -> Self {
+    unsafe fn new(device: Device, corners: &[[f32; 3]], faces: &[[u16; 3]]) -> Self {
         let make = |kind, size: usize, data: *const u8| {
             let mut buffer = null_mut();
             if xr_rs_buffers_make(device, kind, size as u32, data, &mut buffer) < 0 {
@@ -55,8 +56,8 @@ impl Drop for Body {
     fn drop(&mut self) {
         // SAFETY: they are this one's, and nothing is drawn now.
         unsafe {
-            Any(self.faces).Release();
-            Any(self.corners).Release();
+            release(self.faces);
+            release(self.corners);
         }
     }
 }
@@ -68,7 +69,7 @@ pub(super) struct Bodies {
     slices: Body,
 }
 impl Bodies {
-    pub unsafe fn new(device: Device1) -> Self {
+    pub unsafe fn new(device: Device) -> Self {
         let body = |body: &crate::graphics::lighting::bodies::Body| Body::new(device, body.corners, body.faces);
         let mut corners = [[Vec3::ZERO; 4]; SLICES];
         let mut faces = [[0; 6]; SLICES];

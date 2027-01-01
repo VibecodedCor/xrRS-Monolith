@@ -8,22 +8,21 @@ use crate::engine_core::{memory, program, say::say};
 use crate::engine_cpp::{now, the, List, OnIt, Told};
 use crate::engine_device::{data, is_paused, tell_no_more, tell_too, window};
 use crate::engine_settings::{flags, ps_framelimiter, psCurrentVidMode, psDeviceFlags};
-use crate::gpu::dx11::bound::Bound;
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Answer, Any, Id};
-use crate::gpu::dx11::record::{xr_rs_gpu_forget, xr_rs_gpu_report, xr_rs_gpu_watch};
-use crate::gpu::dx11::screen::calls::xr_rs_screen_activate;
-use crate::gpu::dx11::screen::{Host, Screen};
+use crate::gpu::api::binding::Bound;
+use crate::gpu::api::{Answer, Any};
+use crate::gpu::api::record::{xr_rs_gpu_forget, xr_rs_gpu_report, xr_rs_gpu_watch};
+use crate::gpu::api::screen::calls::xr_rs_screen_activate;
+use crate::gpu::api::screen::{create_device, create_factory, Host, Screen};
 use crate::gpu::renderdoc::xr_rs_renderdoc_window;
 use crate::gpu::timeline::{self, xr_rs_timeline_draw, xr_rs_timeline_engine, Editor, Look, Monitor, Record};
 use crate::graphics::backend::Renderer;
 use crate::graphics::settings::ps_r__gpu_timeline;
 use crate::interface::main_menu::xr_rs_main_menu_is_active;
 use crate::text_and_console::settings::Choice;
-use crate::windows_api::{EnumDisplaySettingsA, GetMonitorInfoA, GetProcAddress, LoadLibraryA, MonitorFromWindow, DisplayMode, NamedMonitorInfo, Rect};
+use crate::windows_api::{EnumDisplaySettingsA, GetMonitorInfoA, MonitorFromWindow, DisplayMode, NamedMonitorInfo, Rect};
 use crate::{editor, game_window};
 use core::ffi::{c_char, c_void, CStr};
-use core::mem::{transmute, zeroed};
+use core::mem::zeroed;
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering::Relaxed};
 use std::sync::OnceLock;
@@ -98,33 +97,6 @@ unsafe extern "C" fn known_size() {
     if let Some(first) = modes.first() {
         crate::text_and_console::console_ffi::execute([b"vid_mode ", CStr::from_ptr(first.name).to_bytes()].concat());
     }
-}
-
-/// A function that makes the device or its factory. Streamline has both under the same names, and the game takes them from there, for DLSS
-/// only works with objects that Streamline knows. The system's own library is asked where Streamline does not have the name.
-unsafe fn of_library(library: &CStr, name: &CStr) -> *mut c_void {
-    for library in [c"sl.interposer.dll", library] {
-        let module = LoadLibraryA(library.as_ptr().cast());
-        let found = if module.is_null() { null_mut() } else { GetProcAddress(module, name.as_ptr().cast()) };
-        if !found.is_null() {
-            return found;
-        }
-    }
-    crash::fatal([b"This computer has no ", name.to_bytes(), b" in ", library.to_bytes()].concat());
-}
-unsafe extern "system" fn create_factory(flags: u32, id: *const Id, to: *mut Object) -> Answer {
-    type Create = unsafe extern "system" fn(u32, *const Id, *mut Object) -> Answer;
-    static IT: OnceLock<Create> = OnceLock::new();
-    IT.get_or_init(|| transmute::<*mut c_void, Create>(of_library(c"dxgi.dll", c"CreateDXGIFactory2")))(flags, id, to)
-}
-#[allow(clippy::too_many_arguments)]
-unsafe extern "system" fn create_device(
-    adapter: Object, kind: u32, software: *mut c_void, flags: u32, levels: *const u32, count: u32, version: u32, device: *mut Any, level: *mut u32, context: *mut Any,
-) -> Answer {
-    type Create = unsafe extern "system" fn(Object, u32, *mut c_void, u32, *const u32, u32, u32, *mut Any, *mut u32, *mut Any) -> Answer;
-    static IT: OnceLock<Create> = OnceLock::new();
-    let create = IT.get_or_init(|| transmute::<*mut c_void, Create>(of_library(c"d3d11.dll", c"D3D11CreateDevice")));
-    create(adapter, kind, software, flags, levels, count, version, device, level, context)
 }
 
 pub(super) unsafe extern "C" fn log(text: *const c_char) {

@@ -3,6 +3,7 @@
 
 use super::context::{Functions, Object};
 use super::objects::{Any, TargetView};
+use crate::math::Vec4;
 use core::ptr::{null, null_mut};
 
 /// `ID3D11DeviceContext`
@@ -55,6 +56,10 @@ impl Orders {
     pub unsafe fn copy_first(self, to: Object, from: Object) {
         (self.call().CopySubresourceRegion)(self.0, to, 0, 0, 0, 0, from, 0, null());
     }
+    /// Left, top, front, right, bottom, back, to the begin of the other
+    pub unsafe fn copy_part(self, to: Object, from: Object, part: &[u32; 6]) {
+        (self.call().CopySubresourceRegion)(self.0, to, 0, 0, 0, 0, from, 0, part);
+    }
     /// From the picture that a view shows
     pub unsafe fn copy_seen(self, to: Object, from: Object) {
         let mut picture = null_mut();
@@ -69,6 +74,25 @@ impl Orders {
     /// `seen`: the picture as shaders see it
     pub unsafe fn make_mips(self, seen: Object) {
         (self.call().GenerateMips)(self.0, seen);
+    }
+    /// Zeros in what compute shaders write to
+    pub unsafe fn clear_written(self, unordered: Object) {
+        (self.call().ClearUnorderedAccessViewUint)(self.0, unordered, &[0; 4]);
+    }
+    /// Writes the first rows of a buffer.
+    pub unsafe fn write_first(self, buffer: Object, rows: &[Vec4]) {
+        let part = [0, 0, 0, size_of_val(rows) as u32, 1, 1];
+        (self.call().UpdateSubresource)(self.0, buffer, 0, &part, rows.as_ptr().cast(), 0, 0);
+    }
+    /// Where a compute shader writes to. What it counts there stays.
+    pub unsafe fn set_written(self, place: u32, unordered: Object) {
+        (self.call().CSSetUnorderedAccessViews)(self.0, place, 1, &unordered, null());
+    }
+    /// Left, top, width, height, and the range of depths. None at all if nothing was set
+    pub unsafe fn viewport(self) -> (u32, [f32; 6]) {
+        let (mut count, mut v) = (1u32, [0.0f32; 6]);
+        (self.call().RSGetViewports)(self.0, (&raw mut count).cast(), (&raw mut v).cast());
+        (count, v)
     }
     /// Draws only to this part
     pub unsafe fn part(self, [x, y, w, h]: [f32; 4]) {

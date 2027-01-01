@@ -204,6 +204,7 @@ impl Element9 {
         let [offset, kind, method, usage, index]: [u64; 5] = [self.offset.into(), self.kind.into(), self.method.into(), self.usage.into(), self.usage_index.into()];
         u64::from(self.stream) | offset << 16 | kind << 32 | method << 40 | usage << 48 | index << 56
     }
+    #[cfg(test)]
     pub(crate) fn parts(&self) -> (u16, u8, u8, u8) {
         (self.offset, self.kind, self.usage, self.usage_index)
     }

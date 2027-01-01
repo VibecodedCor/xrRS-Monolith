@@ -4,7 +4,7 @@
 //! `dx10StateManager`.
 //!
 //! [`Renderer`] is for everything that draws, also from Rust. It tells the graphics card nothing itself: that is all in
-//! [`gpu::dx11`](crate::gpu::dx11).
+//! [`gpu::api`](crate::gpu::api).
 //!
 //! Textures that are not loaded yet or that are films, and constants when a shader comes into use, call back into the engine, which
 //! sets something here again. So nothing here keeps a reference to the state across such a call.
@@ -23,15 +23,17 @@ use super::shaders::{Element, Pass, TextureList};
 use super::model::Visual;
 use super::skin_draw::Skins;
 use super::textures;
-use crate::gpu::dx11::binding::{self, Binding, Card, Draw, Layouts, TextureRecord};
-use crate::gpu::dx11::bound::Bound;
-use crate::gpu::dx11::buffers::{self, functions, Kind, Stream};
-use crate::gpu::dx11::card_orders::Orders;
-use crate::gpu::dx11::card_memory::{self, xr_rs_card_memory_add, xr_rs_card_memory_remove};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::drawing_states::{self as states, Now, ShaderStates};
-use crate::gpu::dx11::objects::{Answer, Any, QueryDesc};
-use crate::gpu::dx11::screen::Screen;
+use crate::gpu::api::making::release;
+use crate::gpu::api::binding::{self, Binding, Card, Draw, Layouts, TextureRecord};
+use crate::gpu::api::binding::Bound;
+use crate::gpu::api::buffers::{self, Kind, Stream};
+use crate::gpu::api::orders::Orders;
+use crate::gpu::api::memory::{self as card_memory, xr_rs_card_memory_add, xr_rs_card_memory_remove};
+use crate::gpu::api::Object;
+use crate::gpu::api::states::{self, Now, ShaderStates};
+use crate::gpu::api::questions::{self, Question};
+use crate::gpu::api::Answer;
+use crate::gpu::api::screen::Screen;
 use crate::math::matrix::WideRows;
 use crate::math::Matrix;
 use crate::shader_bus_lanes::{Lane, ObjectValue, ObjectValues};
@@ -285,10 +287,6 @@ impl Stencil {
 /// `XrRsBoundStates::Pixel`
 const PIXEL_SAMPLERS: usize = 1;
 
-/// `D3D11_QUERY_OCCLUSION`
-const OCCLUSION: u32 = 1;
-/// `D3D11_ASYNC_GETDATA_DONOTFLUSH`
-const DO_NOT_FLUSH: u32 = 1;
 
 /// The state of the graphics card, for all who draw. Only for the thread that draws.
 #[derive(Clone, Copy)]
@@ -810,30 +808,26 @@ impl Renderer {
         let mut question = null_mut();
         if !(*self.0).host.is_null() {
             let device = (*self.host().screen).device;
-            device.CreateQuery(&QueryDesc { kind: OCCLUSION, misc: 0 }, &mut question);
+            questions::make(device, Question::Seen, &mut question);
         }
         question
     }
     pub unsafe fn release_question(question: Object) {
         if !question.is_null() {
-            Any(question).Release();
+            release(question);
         }
     }
     /// About all that is drawn until [`Renderer::end_question`]
     pub unsafe fn begin_question(self, question: Object) {
-        (functions(self.context()).Begin)(self.context(), question);
+        questions::begin(self.context(), question);
     }
     pub unsafe fn end_question(self, question: Object) {
-        (functions(self.context()).End)(self.context(), question);
+        questions::end(self.context(), question);
     }
     /// How many samples were seen. `Ok(None)`: not known yet. It does not hurry the card.
     pub unsafe fn answer(self, question: Object) -> Result<Option<u64>, Answer> {
         let mut pixels = 0u64;
-        match (functions(self.context()).GetData)(self.context(), question, (&raw mut pixels).cast(), 8, DO_NOT_FLUSH) {
-            0 => Ok(Some(pixels)),
-            1 => Ok(None),
-            error => Err(error),
-        }
+        questions::answer(self.context(), question, &mut pixels).map(|is_known| is_known.then_some(pixels))
     }
 
     // ---- for who tells the shaders their numbers ----
@@ -930,7 +924,7 @@ impl Renderer {
             let object = core::mem::replace(&mut *buffer, null_mut());
             if !object.is_null() {
                 xr_rs_card_memory_remove(kind, object);
-                Any(object).Release();
+                release(object);
             }
         }
         (b.vertices.now.size, b.indices.now.size) = (0, 0);

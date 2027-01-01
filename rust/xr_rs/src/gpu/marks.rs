@@ -1,8 +1,7 @@
 //! Names for parts of a frame (`PIX_EVENT`), which tools such as RenderDoc show, and which `timeline` measures.
 //! X-Ray Monolith had this in `dx10EventWrapper.cpp`.
 
-use super::dx11::context::Object;
-use super::dx11::objects::Annotation;
+use super::api::{events, Object};
 use super::{renderdoc, timeline};
 use crate::graphics::settings::ps_r__gpu_timeline;
 use crate::windows_api::*;
@@ -73,7 +72,7 @@ impl Listener {
             return listener;
         }
         // RenderDoc says that nobody listens until a capture begins.
-        let listener = if !renderdoc::xr_rs_renderdoc_is_there() && Annotation(annotation).GetStatus() == 0 {
+        let listener = if !renderdoc::xr_rs_renderdoc_is_there() && !events::is_heard(annotation) {
             Listener::Nobody
         } else if Colored::all().is_some_and(|c| (c.status)() != 0) {
             Listener::Colored
@@ -111,7 +110,7 @@ pub unsafe extern "C" fn xr_rs_mark_begin(annotation: Object, frame: u32, name: 
     }
     if color != 0 && listener == Listener::Colored && Colored::all().is_some_and(|c| (c.begin)(color, name) >= 0) {
         to.is_colored = 1;
-    } else if Annotation(annotation).BeginEvent(name) >= 0 {
+    } else if events::begin(annotation, name) {
         to.annotation = annotation;
     }
 }
@@ -124,7 +123,7 @@ pub unsafe extern "C" fn xr_rs_mark_end(mark: &Mark) {
             (colored.end)();
         }
     } else if !mark.annotation.is_null() {
-        Annotation(mark.annotation).EndEvent();
+        events::end(mark.annotation);
     }
     if mark.scope != timeline::NO_SCOPE {
         timeline::xr_rs_timeline_scope_end(mark.scope);

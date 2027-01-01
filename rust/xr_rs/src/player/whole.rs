@@ -267,8 +267,8 @@ impl Player {
     pub(crate) fn touching<'a>(&self) -> &'a Touching {
         unsafe { &(*self.0).touched }
     }
-    /// They hear something, and the display shows how loud it is.
-    pub(crate) fn is_near_noise(&self, power: f32) {
+    /// A sound of their own, and the display shows how loud it is.
+    pub(crate) fn makes_noise(&self, power: f32) {
         let noise = &mut self.update().noise;
         *noise = if *noise > power { *noise } else { power };
     }

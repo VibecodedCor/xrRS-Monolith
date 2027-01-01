@@ -106,9 +106,8 @@ use real::read;
 mod real {
     use super::Sample;
     use crate::graphics::game::adapter;
-    use crate::gpu::dx11::objects::{id, Adapter1, Adapter3, AdapterDesc, MemoryInfo};
+    use crate::gpu::api::Adapter;
     use core::ffi::c_void;
-    use core::ptr::null_mut;
     use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
@@ -166,13 +165,8 @@ mod real {
                 return Sample { used, budget: whole, is_shared: true, ..now };
             }
         }
-        let mut newer = null_mut();
-        if adapter.QueryInterface(&id::ADAPTER3, &mut newer) >= 0 {
-            let mut info: MemoryInfo = core::mem::zeroed();
-            if Adapter3(newer).QueryVideoMemoryInfo(0, 0, &mut info) >= 0 {
-                (now.used, now.budget) = (info.used, info.budget);
-            }
-            Adapter3(newer).Release();
+        if let Some(info) = adapter.memory() {
+            (now.used, now.budget) = (info.used, info.budget);
         }
         now
     }
@@ -189,11 +183,8 @@ mod real {
         text.strip_prefix("0x").map_or_else(|| text.parse().ok(), |hex| u64::from_str_radix(hex, 16).ok())
     }
     /// Used and whole, of a card by AMD
-    unsafe fn shared_on_linux(adapter: Adapter1, known: &mut Option<([u32; 2], Option<u32>)>) -> Option<[u64; 2]> {
-        let mut about: AdapterDesc = core::mem::zeroed();
-        if adapter.GetDesc(&mut about) < 0 {
-            return None;
-        }
+    unsafe fn shared_on_linux(adapter: Adapter, known: &mut Option<([u32; 2], Option<u32>)>) -> Option<[u64; 2]> {
+        let about = adapter.about()?;
         if known.is_none_or(|(of, _)| of != about.luid) {
             *known = Some((about.luid, find(about.vendor, about.device)));
         }

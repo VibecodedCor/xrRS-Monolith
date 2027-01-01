@@ -5,8 +5,8 @@
 use super::host::{Host, Mesh, Now, Shader, Texture};
 use super::numbers::{bounds, sides, slices, speed, to_grid};
 use super::volume::{Field, Volume, BLACK, BYTE, HALF, HALVES};
-use crate::gpu::dx11::card::Card;
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::Card;
+use crate::gpu::api::Object;
 use crate::graphics::blenders::effects::Effect;
 use crate::math::{Matrix, Vec3, Vec4};
 

@@ -18,7 +18,6 @@ mod masks;
 mod models;
 mod pass;
 mod picture;
-mod rays;
 pub(in crate::graphics) mod recording;
 mod screen_things;
 mod things;
@@ -50,8 +49,8 @@ use super::wallmark::InView;
 use crate::cdb::LevelModel;
 use crate::frame_numbers::FrameNumbers;
 use crate::frustum::Frustum;
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::Any;
+use crate::gpu::api::making::release;
+use crate::gpu::api::Object;
 use crate::math::{Matrix, Vec3, Vec4};
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_void};
@@ -345,7 +344,6 @@ unsafe fn more_target<'a>(which: MoreTarget) -> Option<&'a target::Target> {
 /// Before a level goes: a picture that was not finished may have left others at work on it. Then nothing of it is in the lists.
 pub(super) unsafe fn level_goes() {
     maps::wait_for_all();
-    rays::level_goes();
     let p = parts();
     for scene in [p.scene, p.rain].into_iter().chain(p.sun) {
         xr_rs_scene_clear(scene);
@@ -392,7 +390,7 @@ unsafe fn with_picture_of(texture: *mut Texture, work: impl FnOnce(Object)) {
     let picture = textures::xr_rs_texture_picture((engine().textures)(), texture);
     work(picture);
     if !picture.is_null() {
-        Any(picture).Release();
+        release(picture);
     }
 }
 
@@ -441,7 +439,7 @@ pub(super) fn bodies_near() -> fog::BodiesNear {
 /// While volumes are made there is no weather and no camera yet.
 pub(super) unsafe fn only_card() -> fog::Now {
     let screen = &*card().screen();
-    let card = crate::gpu::dx11::card::Card { device: screen.device, context: screen.context.0 };
+    let card = crate::gpu::api::Card { device: screen.device, context: screen.context.0 };
     let (view, projection, sky, ambient) = (NO_MATRIX, NO_MATRIX, Vec3::ZERO, Vec3::ZERO);
     fog::Now { card, view, projection, sky, ambient, near: 0.0, far: 0.0, time: 0.0, screen: [0; 2], msaa: 0, kept: null_mut(), screen_depth: null_mut() }
 }
@@ -534,7 +532,6 @@ pub(super) mod ffi {
     }
     #[no_mangle]
     pub(in crate::graphics) unsafe extern "C-unwind" fn xr_rs_renderer_end() {
-        rays::end();
         drop((*MADE.at()).take());
     }
     /// The screen will change. `has_level`: what is drawn of one is loaded

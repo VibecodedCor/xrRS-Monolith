@@ -54,9 +54,7 @@ impl Screen {
     /// # Safety
     /// The card is there.
     pub unsafe fn card(&self) -> Option<AdapterDesc> {
-        // SAFETY: only numbers
-        let mut desc = core::mem::zeroed();
-        (self.adapter.GetDesc(&mut desc) >= 0).then_some(desc)
+        self.adapter.about()
     }
 }
 

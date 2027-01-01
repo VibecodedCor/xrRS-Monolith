@@ -7,10 +7,10 @@ use super::shader_code::Code;
 use super::shader_compile::Macro;
 use super::textures;
 use super::values::{Lane, World};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Answer, Device1};
-use crate::gpu::dx11::reflection::Reflection;
-use crate::gpu::dx11::screen::Screen;
+use crate::gpu::api::Object;
+use crate::gpu::api::{Answer, Device};
+use crate::gpu::api::shaders::Reflection;
+use crate::gpu::api::screen::Screen;
 use crate::scripts::lua::State;
 use core::cell::Cell;
 use core::ffi::{c_char, c_void, CStr};
@@ -116,7 +116,7 @@ impl Engine {
         // SAFETY: it only looks.
         MODEL.get().map_or_else(|| unsafe { (self.hands)() }, |model| model.1)
     }
-    pub(super) fn device(&self) -> Device1 {
+    pub(super) fn device(&self) -> Device {
         // SAFETY: shaders are made only while there is a graphics card.
         unsafe { (*self.screen).device }
     }

@@ -15,14 +15,15 @@ use super::texture_budget as budget;
 use super::texture_files::{self as files, Kind};
 use crate::file_system::game::{self, GameFile};
 use crate::films::{avi, Film as Theora};
-use crate::gpu::dx11::binding::{view, Binding};
-use crate::gpu::dx11::buffers::unmap;
-use crate::gpu::dx11::card_pictures::{self as pictures, xr_rs_card_picture, AnimatedTime, Frame};
-use crate::gpu::dx11::card_texture as card;
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Any, Device1};
-use crate::gpu::dx11::texture_load::{self as load, D3dx};
-use crate::gpu::dx11::texture_queue::QUEUE;
+use crate::gpu::api::making::{hold, release};
+use crate::gpu::api::binding::{view, Binding};
+use crate::gpu::api::buffers::unmap;
+use crate::gpu::api::pictures::{self as pictures, xr_rs_card_picture, AnimatedTime, Frame};
+use crate::gpu::api::textures as card;
+use crate::gpu::api::Object;
+use crate::gpu::api::Device;
+use crate::gpu::api::textures::{self as load, D3dx};
+use crate::gpu::api::textures::QUEUE;
 use core::ffi::{c_char, CStr};
 use core::cell::Cell;
 use core::marker::PhantomPinned;
@@ -38,7 +39,7 @@ use std::sync::{Mutex, MutexGuard};
 /// `XrRsTextureHost`: the engine around textures. There is one, and it stays.
 #[repr(C)]
 pub struct Host {
-    pub(crate) device: *const Device1,
+    pub(crate) device: *const Device,
     pub(crate) context: *const Object,
     pub(crate) binding: *mut Binding,
     /// `Device.dwFrame` and `dwTimeContinual`
@@ -68,7 +69,7 @@ pub struct Host {
 unsafe impl Sync for Host {}
 
 impl Host {
-    unsafe fn device(&self) -> Device1 {
+    unsafe fn device(&self) -> Device {
         *self.device
     }
     unsafe fn context(&self) -> Object {
@@ -532,14 +533,14 @@ unsafe fn drop_frames(frames: Vec<Frame>) {
     for frame in frames {
         for object in [frame.surface, frame.seen] {
             if !object.is_null() {
-                Any(object).Release();
+                release(object);
             }
         }
     }
 }
 /// `write` gets room for all pixels, one row after the other.
 unsafe fn write_picture(host: &Host, surface: Object, [width, height]: [u32; 2], write: impl FnOnce(*mut u32)) {
-    let (to, row) = match crate::gpu::dx11::buffers::map_picture(host.context(), surface) {
+    let (to, row) = match crate::gpu::api::buffers::map_picture(host.context(), surface) {
         Ok(mapped) => mapped,
         Err(_) => return host.stop(c"Can't write to the texture of a film", c""),
     };
@@ -815,7 +816,7 @@ pub unsafe extern "C" fn xr_rs_texture_picture(host: &Host, texture: &mut Textur
     texture.touched.store(true, Relaxed);
     texture.settle(host);
     if !texture.card.surface.is_null() {
-        Any(texture.card.surface).AddRef();
+        hold(texture.card.surface);
     }
     texture.card.surface
 }

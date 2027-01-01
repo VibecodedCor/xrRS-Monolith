@@ -609,8 +609,9 @@ pub(crate) unsafe fn touched_by(who: Object) -> Vec<Object> {
 /// `feel_sound_new`: somebody hears a sound of this kind from there, which `whose` makes.
 pub(crate) unsafe fn hears(who: Object, whose: *mut c_void, kind: u32, is_speech: bool, place: Vec3, mut power: f32) {
     if let Some(player) = crate::player::Player::of(who) {
-        if whose != who.address() {
-            player.is_near_noise(power);
+        // The display shows only how loud they are themselves.
+        if whose == who.address() {
+            player.makes_noise(power);
         }
         return;
     }

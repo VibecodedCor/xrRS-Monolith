@@ -32,7 +32,7 @@ pub(super) use textures::{forget_old, give_targets, make_levels};
 
 pub(crate) use level::{forget_marks_at, take_marks};
 /// The graphics card that draws, or none yet
-pub(in crate::graphics) fn adapter() -> crate::gpu::dx11::objects::Adapter1 {
+pub(in crate::graphics) fn adapter() -> crate::gpu::api::Adapter {
     // SAFETY: it stays, and only changes when the renderer starts.
     unsafe { (*screen::screen()).adapter() }
 }
@@ -50,7 +50,7 @@ use crate::engine_cpp::{now, List, OnIt, Told};
 use crate::engine_device::{data, tell_no_more, tell_too};
 use crate::frustum::Frustum;
 use crate::grass::xr_rs_grass_frame;
-use crate::gpu::dx11::screen::calls::xr_rs_screen_supported;
+use crate::gpu::api::screen::calls::xr_rs_screen_supported;
 use crate::gpu::marks::{wide, xr_rs_mark_begin, xr_rs_mark_end, Mark};
 use crate::gpu::renderdoc::{self, xr_rs_renderdoc_describe, xr_rs_renderdoc_is_there};
 use crate::gpu::timeline::{xr_rs_timeline_forget, xr_rs_timeline_scope_begin, xr_rs_timeline_scope_end, NO_SCOPE};

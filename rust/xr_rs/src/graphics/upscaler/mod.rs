@@ -7,14 +7,15 @@ mod fsr;
 
 use super::options::jitter;
 use super::settings::{ps_r3_msaa, ps_r_upscaler_qual_token, ps_r_upscaler_token, ps_ssfx_upscaler, ps_ssfx_upscaler_automipmap};
-use crate::gpu::dx11::drawing_states::xr_rs_states_mip_bias;
-use crate::gpu::dx11::objects::Device1;
-use crate::gpu::dx11::screen::Screen;
+use crate::gpu::api::states::xr_rs_states_mip_bias;
+use crate::gpu::api::Device;
+use crate::gpu::api::screen::Screen;
 use crate::math::scalar::deg2rad;
 use crate::math::{crt, Vec3};
 use std::ffi::{c_char, c_void, CString};
 use std::sync::{Mutex, OnceLock};
 
+pub(crate) use fsr::{Backend as FsrBackend, Kind as FsrKind};
 pub use dlss::{set_reflex, xr_rs_latency_frame, xr_rs_latency_is_on, xr_rs_latency_mark as latency_mark, xr_rs_latency_message, xr_rs_latency_sleep};
 
 /// `CRenderDeviceData::Upscalers`
@@ -105,7 +106,7 @@ fn mip_bias(real_width: u32, target_width: u32) -> f32 {
 /// # Safety
 /// `device` is there.
 #[no_mangle]
-pub unsafe extern "C" fn xr_rs_upscaling_mip_bias(device: Device1, to: &Upscaling, asked: f32) {
+pub unsafe extern "C" fn xr_rs_upscaling_mip_bias(device: Device, to: &Upscaling, asked: f32) {
     let mut bias = asked;
     if ps_ssfx_upscaler.get() != NONE {
         if ps_ssfx_upscaler_automipmap.get() != 0 {
@@ -254,7 +255,7 @@ pub struct Frame {
 /// `host` is as [`Host`] says.
 #[no_mangle]
 pub unsafe extern "C" fn xr_rs_upscalers_start(to: &mut Upscaling, host: &Host, has_shaders: bool, msaa: bool) {
-    let tried = has_shaders && !msaa;
+    let tried = crate::gpu::api::upscaling::ARE_THERE && has_shaders && !msaa;
     if tried {
         let host = HOST.get_or_init(|| *host);
         dlss::start(host);

@@ -13,7 +13,7 @@ mod read_back;
 mod shown;
 mod targets;
 
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::Object;
 use buffers::Buffers;
 pub use host::PassSpec;
 use host::{Host, Lane, Now, TargetSpec};

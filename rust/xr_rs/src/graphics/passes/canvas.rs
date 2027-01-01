@@ -2,8 +2,8 @@
 //! The targets and shaders are in [`Kept`]. [`super::super::backend`] binds and draws, as it knows what is bound already.
 
 use super::View;
-use crate::gpu::dx11::card_orders::Orders;
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::orders::Orders;
+use crate::gpu::api::Object;
 use crate::graphics::shaders::{self, Element};
 use crate::graphics::target;
 pub use crate::graphics::targets::{Kept, MoreTarget};
@@ -105,8 +105,6 @@ pub enum Ask {
     /// A scope in 3D has a gap to close
     ScopeFix,
     AfterUpscaling,
-    /// Rays put what mirrors show over what the shader of Screen Space Shaders has found, or without those over the picture.
-    Mirrors,
 }
 /// The buffer of depth and stencil
 #[repr(u32)]
@@ -173,7 +171,7 @@ pub(in crate::graphics) struct Step {
     pub(in crate::graphics) plain: u32,
     pub(in crate::graphics) form: u32,
 }
-pub(in crate::graphics) const NO_STEP: Step =
+const NO_STEP: Step =
     Step { targets: [null_mut(); 4], depth: null_mut(), vertices: null(), element: null_mut(), set_targets: 0, set_fourth: 0, set_depth: 0, plain: 0, form: 0 };
 
 /// `XrRsPassHost`: the graphics card and what C++ does.

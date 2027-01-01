@@ -2,8 +2,7 @@
 //! `dx103DFluidData.cpp`.
 
 use super::numbers::{to_grid, Draught, Emitter};
-use crate::gpu::dx11::card::{Card, Owned};
-use crate::gpu::dx11::objects::Texture3dDesc;
+use crate::gpu::api::Card;
 use crate::math::{Matrix, Vec3, Vec4};
 use crate::mutants::settings::{if_there, needed};
 use crate::weather_config::{Config, Section};
@@ -15,32 +14,7 @@ pub const BYTE: u32 = 61;
 pub const BLACK: Vec4 = Vec4::new(0.0, 0.0, 0.0, 0.0);
 
 /// A number or some for each cell, on the graphics card
-pub struct Field {
-    // In the order in which they go
-    pub target: Owned,
-    /// How shaders read it
-    pub view: Owned,
-    pub cells: Owned,
-}
-impl Field {
-    /// `format` of `DXGI_FORMAT`. It is empty. None if there is no memory for it.
-    pub fn new(card: &Card, [width, height, depth]: [u32; 3], format: u32) -> Option<Self> {
-        const FOR_SHADERS_AND_TARGET: u32 = 8 | 32;
-        const VOLUME: u32 = 8; // D3D11_RTV_DIMENSION_TEXTURE3D
-        let desc = Texture3dDesc { width, height, depth, mips: 1, format, bind: FOR_SHADERS_AND_TARGET, ..Default::default() };
-        let device = card.device;
-        // Safe: Direct3D is there, and what is made here has these forms.
-        unsafe {
-            let cells = Owned::make(|to| device.CreateTexture3D(&desc, core::ptr::null(), to))?;
-            let view = Owned::make(|to| device.CreateShaderResourceView(cells.0, core::ptr::null(), to))?;
-            // D3D11_RENDER_TARGET_VIEW_DESC: all slices
-            let all = [format, VOLUME, 0, 0, depth];
-            let target = Owned::make(|to| device.CreateRenderTargetView(cells.0, all.as_ptr().cast(), to))?;
-            card.clear(target.0, &BLACK);
-            Some(Self { target, view, cells })
-        }
-    }
-}
+pub use crate::gpu::api::making::Deep as Field;
 
 /// `Settings`
 #[derive(Clone, Copy)]

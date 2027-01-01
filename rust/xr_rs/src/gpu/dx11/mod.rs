@@ -9,12 +9,24 @@ pub mod card_orders;
 pub mod card_pictures;
 pub mod card_texture;
 pub mod context;
+#[cfg(windows)]
+pub mod d3dx;
 pub mod drawing_states;
+pub mod editor_windows;
+pub mod events;
+#[cfg(windows)]
+pub mod libraries;
+pub mod lists;
+pub mod making;
 pub mod objects;
+pub mod questions;
+pub mod read_back;
 pub mod record;
-pub mod reflection;
+pub mod rows;
 pub mod screen;
 pub mod screen_colors;
+pub mod shaders;
 pub mod state;
 pub mod texture_load;
 pub mod texture_queue;
+pub mod upscaling;

@@ -6,10 +6,12 @@
 
 use super::picture_size::resize;
 use super::shader_compile::{Blob, Owned as Saved};
-use crate::gpu::dx11::card::Owned;
-use crate::gpu::dx11::context::{Functions, Object};
-use crate::gpu::dx11::objects::*;
-use crate::gpu::dx11::screen::Screen;
+use crate::gpu::api::Owned;
+use crate::gpu::api::making::{flat, picture_of};
+use crate::gpu::api::orders::Orders;
+use crate::gpu::api::read_back;
+use crate::gpu::objects::{id, Answer, Id, Object, PictureFactory, PictureFile, PictureFrame, Stream};
+use crate::gpu::api::screen::Screen;
 use crate::math::crt::powf;
 use core::ffi::{c_char, c_void, CStr};
 use core::ptr::null_mut;
@@ -167,9 +169,9 @@ pub(crate) enum Kind {
 /// `XrRsPictureHost`: the engine, D3DX and Windows
 #[repr(C)]
 pub struct Host {
-    /// `D3DX11LoadTextureFromTexture`: makes one picture into another, of any size and format
+    /// Makes one picture into another, of any size and format
     pub(crate) remake: unsafe extern "system" fn(Object, Object, *const c_void, Object) -> Answer,
-    /// `D3DX11SaveTextureToMemory`
+    /// Makes a file of a picture
     pub(crate) save: unsafe extern "system" fn(Object, Object, Kind, *mut Blob, u32) -> Answer,
     /// `CoCreateInstance` and `CreateStreamOnHGlobal`
     pub(crate) create: unsafe extern "system" fn(*const Id, Object, u32, *const Id, *mut Object) -> Answer,
@@ -196,10 +198,6 @@ const RGBA8: u32 = 28; // DXGI_FORMAT_R8G8B8A8_UNORM
 const RGB10A2: u32 = 24; // DXGI_FORMAT_R10G10B10A2_UNORM
 const BC1: u32 = 71; // DXGI_FORMAT_BC1_UNORM
 const BC3: u32 = 77; // DXGI_FORMAT_BC3_UNORM
-const FOR_SHADERS: u32 = 8; // D3D11_BIND_SHADER_RESOURCE
-const STAGING: u32 = 3; // D3D11_USAGE_STAGING
-const CPU_READ: u32 = 0x20000; // D3D11_CPU_ACCESS_READ
-const MAP_READ: u32 = 1; // D3D11_MAP_READ
 const SAVED_GAME: u32 = 128;
 
 /// One picture of what is on the screen
@@ -227,12 +225,8 @@ impl Copy<'_> {
 impl Drop for Copy<'_> {
     fn drop(&mut self) {
         // SAFETY: `read` has mapped it
-        unsafe { (functions(self.screen).Unmap)(self.screen.context.0, self.picture.0, 0) }
+        unsafe { read_back::end(self.screen.context.0, self.picture.0) }
     }
-}
-fn functions(screen: &Screen) -> &Functions {
-    // SAFETY: the engine's context
-    unsafe { &**screen.context.0.cast::<*const Functions>() }
 }
 /// If Direct3D or Windows refuses
 fn done(answer: Answer) -> Result<(), Answer> {
@@ -247,9 +241,7 @@ fn made(call: impl FnOnce(*mut Object) -> Answer) -> Result<Owned, Answer> {
 // SAFETY of what follows: `screen` has living objects, and all pictures are flat ones with 4 bytes per pixel.
 impl<'a> Shot<'a> {
     unsafe fn new(screen: &'a Screen, host: &'a Host, wish: &'a Wish) -> Self {
-        let mut picture = null_mut();
-        TargetView(screen.base_rt.0).GetResource(&mut picture);
-        Self { screen, host, wish, picture: Owned(picture) }
+        Self { screen, host, wish, picture: picture_of(screen.base_rt.0) }
     }
     fn is_hdr(&self) -> bool {
         self.screen.chain.format == RGB10A2
@@ -262,15 +254,11 @@ impl<'a> Shot<'a> {
         (self.host.write)(for_screenshots, name.as_ptr(), data.as_ptr(), data.len() as u32)
     }
     unsafe fn read(&self) -> Result<Copy<'a>, Answer> {
-        let mut desc = Texture2dDesc::default();
-        Texture2d(self.picture.0).GetDesc(&mut desc);
-        (desc.usage, desc.bind, desc.cpu_access, desc.misc) = (STAGING, 0, CPU_READ, 0);
-        let picture = made(|to| self.screen.device.CreateTexture2D(&desc, core::ptr::null(), to))?;
-        let functions = functions(self.screen);
-        (functions.CopyResource)(self.screen.context.0, picture.0, self.picture.0);
-        let mut place = Contents { data: core::ptr::null(), row: 0, slice: 0 };
-        done((functions.Map)(self.screen.context.0, picture.0, 0, MAP_READ, 0, (&raw mut place).cast()))?;
-        Ok(Copy { screen: self.screen, picture, pixels: place.data.cast(), pitch: place.row, size: [desc.width, desc.height] })
+        let (context, size) = (self.screen.context.0, read_back::look(self.picture.0).size);
+        let picture = read_back::for_picture(self.screen.device, self.picture.0)?;
+        Orders::new(context).copy(picture.0, self.picture.0);
+        let there = read_back::wait(context, picture.0)?;
+        Ok(Copy { screen: self.screen, picture, pixels: there.data, pitch: there.row, size })
     }
     /// `HDR10ToSDR`: turns the picture into one with usual colours, as wide and high as `size` if there is one
     unsafe fn leave_hdr(&mut self, size: Option<u32>) -> Option<()> {
@@ -281,9 +269,7 @@ impl<'a> Shot<'a> {
         let mut pixels = vec![0; to[0] as usize * to[1] as usize];
         hdr.convert(&mut pixels);
         drop(copy);
-        let desc = Texture2dDesc { width: to[0], height: to[1], mips: 1, slices: 1, format: RGBA8, samples: [1, 0], bind: FOR_SHADERS, ..Default::default() };
-        let data = Contents { data: pixels.as_ptr().cast(), row: to[0] * 4, slice: 0 };
-        let new = made(|to| self.screen.device.CreateTexture2D(&desc, (&raw const data).cast(), to));
+        let new = flat(self.screen.device, to, 1, RGBA8, Some(&pixels));
         self.picture = new.map_err(|e| self.say(format!("! HDR10 screenshot: can't create the SDR texture, hr=0x{e:08x}"))).ok()?;
         Some(())
     }
@@ -298,9 +284,9 @@ impl<'a> Shot<'a> {
         Some(saved)
     }
     /// Writes a DDS file of another size and format
-    unsafe fn write_as(&self, [width, height]: [u32; 2], mips: u32, format: u32, name: &CStr) {
-        let desc = Texture2dDesc { width, height, mips, slices: 1, format, samples: [1, 0], bind: FOR_SHADERS, ..Default::default() };
-        match made(|to| self.screen.device.CreateTexture2D(&desc, core::ptr::null(), to)) {
+    unsafe fn write_as(&self, size: [u32; 2], mips: u32, format: u32, name: &CStr) {
+        let [width, height] = size;
+        match flat(self.screen.device, size, mips, format, None) {
             Ok(new) => {
                 (self.host.remake)(self.screen.context.0, self.picture.0, core::ptr::null(), new.0);
                 if let Some(saved) = self.save(new.0, Kind::Dds) {

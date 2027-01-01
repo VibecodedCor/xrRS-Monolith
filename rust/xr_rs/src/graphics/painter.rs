@@ -12,8 +12,9 @@ use super::engine::engine;
 use super::library::{xr_rs_shader_effect, xr_rs_shader_get};
 use super::shaders::{xr_rs_shader_drop, Shader, Stage};
 use super::textures::{self, xr_rs_texture_drop, xr_rs_texture_get, Texture};
-use crate::gpu::dx11::binding::{self, xr_rs_layouts_delete, xr_rs_layouts_forget, xr_rs_layouts_new, Draw, Layouts};
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::making::release;
+use crate::gpu::api::binding::{self, xr_rs_layouts_delete, xr_rs_layouts_forget, xr_rs_layouts_new, Draw, Layouts};
+use crate::gpu::api::Object;
 use crate::math::random::Shared;
 use crate::math::{Matrix, Vec2, Vec4};
 use core::ffi::{c_char, c_void, CStr};
@@ -540,7 +541,7 @@ mod real {
         let shown = if from.is_null() { null_mut() } else { textures::xr_rs_texture_picture(host, &mut *from) };
         textures::xr_rs_texture_show(host, &mut *to, shown);
         if !shown.is_null() {
-            crate::gpu::dx11::objects::Any(shown).Release();
+            release(shown);
         }
     }
 }

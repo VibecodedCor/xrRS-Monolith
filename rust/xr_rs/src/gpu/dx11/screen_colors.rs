@@ -2,6 +2,7 @@
 //!
 //! X-Ray Engine source code by GSC Game World, for non-commercial use only.
 
+use super::objects::{GammaCurve, GammaRange};
 use crate::math::scalar::clamp;
 use crate::math::{crt, EPS};
 use std::sync::{Mutex, PoisonError};
@@ -22,23 +23,6 @@ impl Colors {
         let y = (c + 0.5) * crt::powf(x, power) + (b - 0.5) * 0.5 - c * 0.5 + 0.25;
         clamp(low + y * (high - low), low, high)
     }
-}
-
-/// `DXGI_GAMMA_CONTROL_CAPABILITIES`
-#[repr(C)]
-pub struct GammaRange {
-    pub scale_and_offset: i32,
-    pub high: f32,
-    pub low: f32,
-    pub count: u32,
-    pub points: [f32; 1025],
-}
-/// `DXGI_GAMMA_CONTROL`: red, green and blue
-#[repr(C)]
-pub struct GammaCurve {
-    pub scale: [f32; 3],
-    pub offset: [f32; 3],
-    pub curve: [[f32; 3]; 1025],
 }
 
 fn curve(colors: &Colors, range: &GammaRange) -> Box<GammaCurve> {

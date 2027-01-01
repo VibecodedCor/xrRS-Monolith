@@ -12,7 +12,9 @@
 
 use super::*;
 use crate::frame_numbers::FrameNumbers;
-use crate::gpu::dx11::binding::{BufferRecord, Numbers, NUMBERS};
+use crate::gpu::api::{lists, Any};
+use crate::gpu::api::making::release;
+use crate::gpu::api::binding::{BufferRecord, Numbers, NUMBERS};
 use crate::graphics::model_file::Wind;
 use crate::graphics::values::World;
 use crate::math::Vec3;
@@ -34,7 +36,7 @@ struct OwnBuffer {
 const _: () = assert!(core::mem::offset_of!(OwnBuffer, numbers) == NUMBERS);
 impl OwnBuffer {
     /// With the numbers that the other one has now. None if Direct3D refuses
-    unsafe fn like(other: *const u8, device: crate::gpu::dx11::objects::Device1) -> Option<Box<Self>> {
+    unsafe fn like(other: *const u8, device: crate::gpu::api::Device) -> Option<Box<Self>> {
         let size = (*other.add(NUMBERS).cast::<Numbers>()).size;
         let mut d3d = null_mut();
         let answer = buffers::xr_rs_buffers_make(device, Kind::Numbers, size, null(), &mut d3d);
@@ -54,7 +56,7 @@ impl Drop for OwnBuffer {
         // SAFETY: it is its own.
         unsafe {
             if !self.numbers.d3d.is_null() {
-                Any(self.numbers.d3d).Release();
+                release(self.numbers.d3d);
             }
         }
     }
@@ -158,11 +160,7 @@ impl Recorder {
         let mut r = match found {
             Some(r) => r,
             None => {
-                let mut context = null_mut();
-                if (*host.screen).device.CreateDeferredContext(0, &mut context) < 0 || context.is_null() {
-                    return None;
-                }
-                Self::new(context)
+                Self::new(lists::new((*host.screen).device)?)
             }
         };
         let to = &raw mut *r;
@@ -214,6 +212,8 @@ impl Recorder {
         core::ptr::copy_nonoverlapping(self.before.as_ptr(), &raw mut (*r.0).transforms, 1);
         (*r.0).transforms.forget();
         self.failed = false;
+        // Nothing is bound now. Those that Direct3D refused are asked for again, or they would stay empty without a word.
+        self.own.retain(|_, own| !own.numbers.d3d.is_null());
         // Nothing that an earlier list has sent is known to be there.
         for own in self.own.values_mut() {
             (own.numbers.changed, own.numbers.kept) = (true, false);
@@ -245,9 +245,7 @@ impl Recorder {
         draw();
         drop(leave);
 
-        let mut list: Object = null_mut();
-        let answer = (functions(self.context).FinishCommandList)(self.context, 0, (&raw mut list).cast());
-        let made = (answer >= 0 && !list.is_null()).then(|| Recording { list, counts: core::ptr::read(&(*r.0).counts) });
+        let made = lists::finish(self.context).map(|list| Recording { list, counts: core::ptr::read(&(*r.0).counts) });
         made.filter(|_| !self.failed)
     }
 
@@ -283,7 +281,7 @@ impl Drop for Recorder {
         unsafe {
             binding::forget_buffers(&raw mut self.backend.constants.0, nobody_frees);
             self.own.clear();
-            Any(self.context).Release();
+            release(self.context);
         }
     }
 }
@@ -296,8 +294,7 @@ impl Renderer {
     }
     /// Has the graphics card do what another thread has written down. Everything is bound afterwards as it was.
     pub(in crate::graphics) unsafe fn replay(self, r: &Recording) {
-        const AS_BEFORE: i32 = 1;
-        (functions(self.context()).ExecuteCommandList)(self.context(), r.list, AS_BEFORE);
+        lists::replay(self.context(), r.list);
         (*self.0).counts.add(&r.counts);
     }
 }
@@ -329,7 +326,7 @@ unsafe impl Send for Recording {}
 impl Drop for Recording {
     fn drop(&mut self) {
         // SAFETY: its own
-        unsafe { Any(self.list).Release() };
+        unsafe { release(self.list) };
     }
 }
 

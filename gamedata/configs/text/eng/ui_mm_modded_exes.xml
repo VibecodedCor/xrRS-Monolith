@@ -42,54 +42,6 @@
 	<string id="ui_mm_video_basic_ssfx_upscaler_sharp_desc">
 		<text>How much the enlarged picture is sharpened. 0 turns it off. Used only while upscaling is on.</text>
 	</string>
-	<string id="ui_mm_video_advanced_ray_tracing_about">
-		<text>Ray tracing (experimental). Needs a graphics card with DirectX Raytracing, and MSAA off. If the card can't do it, the switches go back to off.</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_shadows">
-		<text>Ray-traced sun shadows</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_shadows_desc">
-		<text>Finds the shadows of the sun with rays in place of shadow maps, so they stay sharp near an object and at any distance. Grass keeps its present shadows.</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_ambient">
-		<text>Ray-traced ambient light</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_ambient_desc">
-		<text>Finds with rays how much of the sky lights each place, and what walls and ground throw back. Rooms and corners get darker, places near sunlit walls brighter.</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_reflections">
-		<text>Ray-traced reflections</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_reflections_desc">
-		<text>Smooth and wet surfaces show what is around them, also what is not on the screen. Water and glass keep their present reflections.</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_quality">
-		<text>Ray tracing quality</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_quality_desc">
-		<text>How many rays look for ambient light. Low: one for every two pixels, medium: one for each pixel, high: two. More give less noise and cost more speed.</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_bounce">
-		<text>Bounced light</text>
-	</string>
-	<string id="ui_mm_video_advanced_r_rt_bounce_desc">
-		<text>How strong the light is that surfaces throw back, with ray-traced ambient light. 0 turns it off and is faster.</text>
-	</string>
-	<string id="ui_mm_lst_rt_off">
-		<text>Off</text>
-	</string>
-	<string id="ui_mm_lst_rt_on">
-		<text>On</text>
-	</string>
-	<string id="ui_mm_lst_rt_low">
-		<text>Low</text>
-	</string>
-	<string id="ui_mm_lst_rt_medium">
-		<text>Medium</text>
-	</string>
-	<string id="ui_mm_lst_rt_high">
-		<text>High</text>
-	</string>
 	<string id="ui_mm_lst_upscaler_off">
 		<text>Off</text>
 	</string>

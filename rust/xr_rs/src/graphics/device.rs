@@ -6,7 +6,7 @@
 use super::options::Options;
 use super::target;
 use super::upscaler::Upscaling;
-use crate::gpu::dx11::screen::{self, Screen};
+use crate::gpu::api::screen::{self, Screen};
 use crate::shader_bus_ffi::SharedBus;
 use core::ffi::c_char;
 use core::mem::MaybeUninit;
@@ -89,8 +89,8 @@ pub(crate) mod exports {
     use super::super::{debug_lines, kept_shaders, library, painter, picture_list, renderer, texture};
     use super::*;
     use crate::game_window::xr_rs_window_set_monitor;
-    use crate::gpu::dx11::drawing_states::xr_rs_states_anisotropy;
-    use crate::gpu::dx11::screen_colors::windows::xr_rs_screen_show_colors;
+    use crate::gpu::api::states::xr_rs_states_anisotropy;
+    use crate::gpu::api::screen::xr_rs_screen_show_colors;
     use crate::gpu::timeline;
     use crate::math::Matrix;
     use crate::windows_api::Handle;

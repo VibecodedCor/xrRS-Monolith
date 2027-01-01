@@ -2,7 +2,7 @@
 
 use super::pass::{self, To};
 use super::view::{self};
-use super::{act, grass, marks, rays, NO_MATRIX, card, finds, is, kept, lights, made, maps, numbers, options, parts, recording, target, things, Act as GameAct, Ask, Mine};
+use super::{act, grass, marks, NO_MATRIX, card, finds, is, kept, lights, made, maps, numbers, options, parts, recording, target, things, Act as GameAct, Ask, Mine};
 use super::models::PICTURE;
 use crate::graphics::backend::{State, Transform};
 use crate::graphics::frame::picture::{
@@ -18,7 +18,7 @@ use crate::graphics::scene::draw::Step;
 use crate::graphics::scene::xr_rs_scene_begin;
 use crate::graphics::settings::{flags::*, *};
 use crate::graphics::texture_budget as budget;
-use crate::gpu::dx11::drawing_states::xr_rs_states_anisotropy;
+use crate::gpu::api::states::xr_rs_states_anisotropy;
 use crate::math::{Matrix, Vec3};
 use crate::reactions::shown::xr_rs_shown_wait;
 use core::ffi::c_void;
@@ -55,24 +55,16 @@ extern "C-unwind" fn does(what: Act) {
             Act::MenuDistort => act(GameAct::MenuDistort),
             Act::LampsStart => xr_rs_frame_lamps_start(),
             Act::ForgetTextures => act(GameAct::ForgetTextures),
-            Act::Start => {
-                rays::begin();
-                pass::stage(pass::FRAME);
-            }
+            Act::Start => pass::stage(pass::FRAME),
             Act::BusScene => pass::stage(pass::SOLID),
             Act::BusMask => draw(Step::Mask),
 
             Act::SunBegin => maps::begin_sun(),
-            Act::Sun => {
-                rays::light(true);
-                maps::draw_sun();
-                rays::after_sun();
-            }
+            Act::Sun => maps::draw_sun(),
             Act::RainBegin => maps::begin_rain(),
             Act::Rain => maps::draw_rain(),
             Act::SmallShadows => pass::small_shadows(),
             Act::Accumulate => {
-                rays::light(false);
                 *p.phase = PICTURE;
                 lights::accumulate();
             }

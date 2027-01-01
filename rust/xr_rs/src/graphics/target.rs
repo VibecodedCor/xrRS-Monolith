@@ -5,10 +5,11 @@
 //! C++ reads these objects as `CRT` (`SH_RT.h`) and counts them up itself. Shaders find each as a texture with its name, which
 //! is a `CTexture`: that one is still made by C++. What Direct3D is asked for is in `gpu/dx11/card_pictures.rs`.
 
-use crate::gpu::dx11::card_memory::{self, xr_rs_card_memory_add, xr_rs_card_memory_remove};
-use crate::gpu::dx11::card_pictures::{self, xr_rs_card_target};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Any, Device1};
+use crate::gpu::api::making::release;
+use crate::gpu::api::memory::{self as card_memory, xr_rs_card_memory_add, xr_rs_card_memory_remove};
+use crate::gpu::api::pictures::{self as card_pictures, xr_rs_card_target};
+use crate::gpu::api::Object;
+use crate::gpu::api::Device;
 use core::ffi::{c_char, c_void, CStr};
 use core::ptr::null_mut;
 use std::collections::BTreeMap;
@@ -25,7 +26,7 @@ type Texture = *mut c_void;
 /// `XrRsTargetHost`: the graphics card, and what C++ does with the texture of a target
 #[repr(C)]
 pub struct Host {
-    pub(crate) device: Device1,
+    pub(crate) device: Device,
     /// It is there. If not, targets get their pictures with [`xr_rs_targets_after_reset`].
     pub(crate) ready: bool,
     /// Samples at the places that all graphics cards have in common
@@ -43,7 +44,7 @@ pub struct Host {
     pub(crate) refused: extern "C-unwind" fn(name: *const c_char, wish: &Wish, answer: i32),
 }
 impl Host {
-    pub fn device(&self) -> Device1 {
+    pub fn device(&self) -> Device {
         self.device
     }
 }
@@ -130,7 +131,7 @@ impl Target {
         xr_rs_card_memory_remove(card_memory::Kind::Targets, is.surface);
         for object in [is.colours, is.depth, is.surface, is.unordered] {
             if !object.is_null() {
-                Any(object).Release();
+                release(object);
             }
         }
     }

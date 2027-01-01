@@ -8,9 +8,10 @@ use super::resources::Contents;
 use super::shader_compile::{xr_rs_shader_entry, xr_rs_shader_reason, Macro};
 use super::shared::{same_or_new, ByContent, Held, Shared, Tables};
 use crate::file_system::game;
-use crate::gpu::dx11::binding::{blob, xr_rs_layouts_forget};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Answer, Any};
+use crate::gpu::api::making::release;
+use crate::gpu::api::binding::{blob, xr_rs_layouts_forget};
+use crate::gpu::api::Object;
+use crate::gpu::api::Answer;
 use core::ffi::{c_char, c_void, CStr};
 use std::ffi::CString;
 use std::ptr::null_mut;
@@ -20,7 +21,7 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 pub(super) const FOLDER: &[u8] = b"r3\\";
 pub(super) const ALL_SHADERS: &CStr = c"$game_shaders$";
 
-/// In the order of [`binding`](crate::gpu::dx11::binding)
+/// In the order of [`binding`](crate::gpu::api::binding)
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Stage {
@@ -66,7 +67,7 @@ impl Signature {
         }));
         let (signature, is_new) = same_or_new(&content, Signature { references: 1.into(), blob: blob_of_it });
         if !is_new {
-            Any(blob_of_it).Release();
+            release(blob_of_it);
         }
         signature
     }
@@ -86,7 +87,7 @@ impl Shared for Signature {
     }
     fn end(&mut self) {
         // SAFETY: it is this one's.
-        unsafe { Any(self.blob).Release() };
+        unsafe { release(self.blob) };
     }
 }
 impl ByContent for Signature {
@@ -133,7 +134,7 @@ impl Shared for Code {
     fn end(&mut self) {
         if !self.object.is_null() {
             // SAFETY: it is this one's.
-            unsafe { Any(self.object).Release() };
+            unsafe { release(self.object) };
         }
     }
 }
@@ -245,7 +246,7 @@ pub unsafe extern "C-unwind" fn xr_rs_code_create(to: *mut c_void, target: *cons
     // A try with another file may follow one that failed.
     let before = core::mem::replace(&mut to.object, made.object);
     if !before.is_null() {
-        Any(before).Release();
+        release(before);
     }
     to.reads = made.reads;
     to.reads_base = made.base.is_some();
@@ -265,7 +266,7 @@ pub unsafe extern "C-unwind" fn xr_rs_code_create(to: *mut c_void, target: *cons
 #[cfg(not(windows))]
 mod rigs {
     use super::super::constant_table::Constant;
-    use crate::gpu::dx11::binding::BufferRecord;
+    use crate::gpu::api::binding::BufferRecord;
     use super::super::shared::Seen;
     use super::*;
 

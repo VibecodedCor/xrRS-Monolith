@@ -26,7 +26,8 @@ use crate::graphics::hands as models;
 use crate::graphics::scene::{xr_rs_scene_add, Scene};
 use crate::hit::Blow;
 use crate::math::Vec3;
-use crate::items::explosive::Explosion;
+use crate::items::explosion;
+use crate::items::explosive::{self, Explosion};
 use crate::items::item::{self, Item};
 use crate::items::owner::{self, Owner};
 use crate::items::{missile, rocket};
@@ -137,7 +138,7 @@ unsafe fn orders(it: Object) -> &'static Ordered {
     Ordered::of(it).expect("somebody whom scripts can give orders to")
 }
 unsafe fn blast(it: Object) -> *mut Explosion {
-    it.part(Part::Explosive).expect("something that explodes").as_ptr().cast()
+    explosive::of(it).expect("something that explodes")
 }
 unsafe fn item_does(it: Object, what: item::Deed, with: *mut c_void) {
     Item::does(item(it), what, with);
@@ -364,6 +365,7 @@ unsafe fn goes(it: Object, level: Level) {
                 ordered::xr_rs_ordered_come(orders(it), false);
             }
             it.as_living().goes();
+            (*blast(it)).forget();
         }
     }
 }
@@ -379,6 +381,9 @@ unsafe fn has_frame(it: Object, level: Level) {
         }
         _ => {
             body::has_frame(it);
+            if level.explodes() {
+                explosion::frame(blast(it), it);
+            }
         }
     }
 }
@@ -448,6 +453,9 @@ unsafe fn happens(it: Object, level: Level, deed: Deed) {
     }
     if level == Level::Item {
         Item::event(item(it), deed.packet(), event);
+    }
+    if level.explodes() {
+        explosion::hears(blast(it), it, deed.packet(), event.into());
     }
 }
 
@@ -557,6 +565,7 @@ unsafe fn forgets(it: Object, level: Level, other: *mut c_void) {
             let other = other.expect("something goes");
             support::xr_rs_support_forget(support::of(it), other);
         }
+        Level::Car | Level::Helicopter => explosion::forget(blast(it), other.expect("something goes")),
         _ => {}
     }
 }

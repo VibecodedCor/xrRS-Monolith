@@ -446,12 +446,6 @@ settings! {
     ps_r2_mt_render_lights: i32 = 0 => c"r2_mt_render_lights" int(0, 1); // and in those of lamps, which was no faster
     ps_r__portal_traverse_stats: i32 = 0 => c"r__portal_traverse_stats" int(0, 1);
     ps_r__gpu_timeline: i32 = 0;
-    // Rays: see `renderer/rays.rs`
-    ps_r_rt_shadows: i32 = 0 => c"r_rt_shadows" int(0, 1); // of the sun
-    ps_r_rt_ambient: i32 = 0 => c"r_rt_ambient" int(0, 1); // light of the sky
-    ps_r_rt_reflections: i32 = 0 => c"r_rt_reflections" int(0, 2); // what mirrors show; 2 makes a mirror of everything without Screen Space Shaders, to look at it
-    ps_r_rt_quality: i32 = 1 => c"r_rt_quality" int(1, 3); // half a ray into the sky for each pixel, 1 or 2
-    ps_r_rt_bounce: f32 = 1.0 => c"r_rt_bounce" float(0.0, 2.0); // light that is thrown back
     r_rain_exp: f32 = 1.0 => c"r__rain_exp" float(0.1, 5.0);
     r_rain_k: f32 = 99.0 => c"r__rain_k" float(10.0, 300.0);
     psSkeletonUpdate: i32 = 32 => c"rs_skeleton_update" int(2, 128); // after so many frames the box around a skeleton is made anew

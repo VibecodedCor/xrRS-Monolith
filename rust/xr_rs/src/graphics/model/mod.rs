@@ -23,9 +23,10 @@ use super::shader_make::Element9;
 use super::shaders::Shader;
 use super::skeleton::body::Body;
 use super::skin_draw::Written;
-use crate::gpu::dx11::card_memory::{self, xr_rs_card_memory_remove};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Any, Device1};
+use crate::gpu::api::making::release;
+use crate::gpu::api::memory::{self as card_memory, xr_rs_card_memory_remove};
+use crate::gpu::api::Object;
+use crate::gpu::api::Device;
 use crate::math::{Box3, Sphere, Vec3};
 use core::cell::Cell;
 use core::ffi::{c_char, c_void, CStr};
@@ -235,10 +236,10 @@ impl Drop for Shared {
             unsafe {
                 match *thing {
                     Owned::Geometry(geometry) => (host().drop_geometry)(geometry),
-                    Owned::Buffer(buffer) => drop(Any(buffer).Release()),
+                    Owned::Buffer(buffer) => release(buffer),
                     Owned::Made(kind, buffer) => {
                         xr_rs_card_memory_remove(kind, buffer);
-                        Any(buffer).Release();
+                        release(buffer);
                     }
                 }
             }
@@ -268,7 +269,7 @@ pub struct Host {
     drop_geometry: unsafe extern "C" fn(geometry: *const u8),
     /// What `D3DFVF_` says a vertex has, with the element that ends it. Room for 65
     format: unsafe extern "C" fn(fvf: u32, to: *mut Element9),
-    device: unsafe extern "C" fn() -> Device1,
+    device: unsafe extern "C" fn() -> Device,
     /// The buffers of the level, or those of positions only
     level: unsafe extern "C" fn(positions: bool) -> *const LevelGeometry,
     /// Marks the first texture of a shader: 0 as hot, 1 as glowing
@@ -538,17 +539,6 @@ impl Visual {
         match self.shape() {
             Shape::Skin { part, .. } => Some(part),
             _ => None,
-        }
-    }
-    /// Of a part of a model with bones: the first index of all its detail, and how many
-    pub(super) unsafe fn finest_of_skin(&self) -> [u32; 2] {
-        match self.shape() {
-            Shape::Skin { levels: Some(levels), .. } => {
-                let (first, count) = levels.finest();
-                [first, count]
-            }
-            Shape::Skin { part, .. } => [0, part.index_count],
-            _ => [0; 2],
         }
     }
     /// The part that a bone moves

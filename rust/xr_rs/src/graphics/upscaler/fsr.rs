@@ -41,7 +41,7 @@ fn text(answer: Answer) -> &'static str {
 /// `FfxInterface`: sixteen functions, their memory and how much of it, the device
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Backend {
+pub struct Backend {
     functions: [*const c_void; 16],
     memory: *mut c_void,
     memory_size: usize,
@@ -66,7 +66,7 @@ struct Wish {
 /// `FfxResourceDescription`
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct Kind([u32; 8]);
+pub struct Kind([u32; 8]);
 
 /// `FfxResource`
 #[repr(C)]
@@ -269,11 +269,8 @@ pub(super) fn stop() {
 /// FidelityFX. A newer one needs a look at its headers: structures and the size of a context are written down here.
 #[cfg(windows)]
 pub(super) const LIBRARY: Sdk = {
+    use crate::gpu::api::upscaling;
     extern "C" {
-        fn ffxGetScratchMemorySizeDX11(contexts: usize) -> usize;
-        fn ffxGetDeviceDX11(device: *mut c_void) -> *mut c_void;
-        fn ffxGetInterfaceDX11(to: *mut Backend, device: *mut c_void, memory: *mut c_void, size: usize, contexts: u32) -> Answer;
-        fn GetFfxResourceDescriptionDX11(resource: *mut c_void) -> Kind;
         fn ffxFsr3ContextCreate(to: *mut c_void, wish: *mut Wish) -> Answer;
         fn ffxFsr3ContextDispatchUpscale(context: *mut c_void, order: *const Order) -> Answer;
         fn ffxFsr3ContextDestroy(context: *mut c_void) -> Answer;
@@ -281,10 +278,10 @@ pub(super) const LIBRARY: Sdk = {
     Sdk {
         context_size: 4 * 131_072 * 4,
         context_count: 4,
-        memory_size: ffxGetScratchMemorySizeDX11,
-        device: ffxGetDeviceDX11,
-        backend: ffxGetInterfaceDX11,
-        describe: GetFfxResourceDescriptionDX11,
+        memory_size: upscaling::fsr_memory_size,
+        device: upscaling::fsr_device,
+        backend: upscaling::fsr_backend,
+        describe: upscaling::fsr_describe,
         create: ffxFsr3ContextCreate,
         dispatch: ffxFsr3ContextDispatchUpscale,
         destroy: ffxFsr3ContextDestroy,

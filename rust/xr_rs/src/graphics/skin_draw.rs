@@ -8,7 +8,7 @@ use super::drawing::{Drawing, Sum};
 use super::model::{Shape, Visual};
 use super::skeleton::body::Body;
 use super::skin::Bones;
-use crate::gpu::dx11::buffers::{self, Stream};
+use crate::gpu::api::buffers::{self, Stream};
 use crate::math::matrix::WideRows;
 use crate::math::Matrix;
 

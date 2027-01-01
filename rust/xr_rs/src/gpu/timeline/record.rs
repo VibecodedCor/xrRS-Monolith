@@ -3,26 +3,12 @@
 
 use super::numbers::{Answers, CardCounts, Frame, Numbers, Scope, NO_SCOPE};
 use super::Look;
-use crate::gpu::dx11::context::{Functions, Object};
-use crate::gpu::dx11::objects::{Any, Device1, QueryDesc};
-use core::ffi::c_void;
+use crate::gpu::api::questions::{self, Question, Ticks};
+use crate::gpu::api::{making, Device, Object};
 use core::ptr::null_mut;
 
 /// So many frames may be under way. The answers for one that takes longer are not read.
 const RING: usize = 6;
-
-// D3D11_QUERY_
-pub const TIME: u32 = 2;
-pub const TICKS: u32 = 3;
-const COUNTS: u32 = 4;
-
-/// `D3D11_QUERY_DATA_TIMESTAMP_DISJOINT`: ticks a second, and whether times of this stretch are worth nothing
-#[repr(C)]
-#[derive(Default)]
-pub struct Ticks {
-    pub frequency: u64,
-    pub disjoint: i32,
-}
 
 /// The graphics card. Both must be the engine's.
 #[derive(Clone, Copy)]
@@ -31,35 +17,28 @@ pub struct Card {
     pub context: Object,
 }
 impl Card {
-    unsafe fn functions(&self) -> &Functions {
-        &**self.context.cast::<*const Functions>()
-    }
     /// Makes a question, unless there is one already
-    pub unsafe fn need(&self, kind: u32, question: &mut Object) -> bool {
-        !question.is_null() || Device1(self.device).CreateQuery(&QueryDesc { kind, misc: 0 }, question) >= 0
+    pub unsafe fn need(&self, kind: Question, question: &mut Object) -> bool {
+        !question.is_null() || questions::make(Device(self.device), kind, question)
     }
     pub unsafe fn begin(&self, question: Object) {
-        (self.functions().Begin)(self.context, question);
+        questions::begin(self.context, question);
     }
     pub unsafe fn end(&self, question: Object) {
-        (self.functions().End)(self.context, question);
+        questions::end(self.context, question);
     }
     pub unsafe fn flush(&self) {
-        (self.functions().Flush)(self.context);
-    }
-    unsafe fn get<T>(&self, question: Object, to: &mut T, flags: u32) -> i32 {
-        (self.functions().GetData)(self.context, question, (to as *mut T).cast::<c_void>(), size_of::<T>() as u32, flags)
+        questions::flush(self.context);
     }
     /// The answer, if it is there
     unsafe fn answer<T>(&self, question: Object, to: &mut T) -> bool {
-        const DO_NOT_FLUSH: u32 = 1; // D3D11_ASYNC_GETDATA_DONOTFLUSH
-        self.get(question, to, DO_NOT_FLUSH) == 0
+        questions::answer(self.context, question, to) == Ok(true)
     }
 }
 
 pub unsafe fn release(question: &mut Object) {
     if !question.is_null() {
-        Any(*question).Release();
+        making::release(*question);
         *question = null_mut();
     }
 }
@@ -132,7 +111,7 @@ impl Recorder {
             all.frames_dropped += 1;
             all.log_dropped += 1;
         }
-        if !slot.bracket.iter_mut().all(|q| card.need(TIME, q)) || !card.need(TICKS, &mut slot.ticks) {
+        if !slot.bracket.iter_mut().all(|q| card.need(Question::Time, q)) || !card.need(Question::Ticks, &mut slot.ticks) {
             return false;
         }
         let mut scopes = core::mem::take(&mut slot.frame.scopes);
@@ -209,7 +188,7 @@ impl Recorder {
         let index = slot.frame.scopes.len();
         while slot.stamps.len() < 2 * index + 2 {
             let mut question = null_mut();
-            if !card.need(TIME, &mut question) {
+            if !card.need(Question::Time, &mut question) {
                 all.scopes_dropped += 1;
                 return NO_SCOPE;
             }
@@ -221,7 +200,7 @@ impl Recorder {
         if self.stack.len() == 1 {
             let used = slot.counters_used as usize;
             let mut question = slot.counters.get(used).copied().unwrap_or(null_mut());
-            if card.need(COUNTS, &mut question) {
+            if card.need(Question::Counts, &mut question) {
                 if used == slot.counters.len() {
                     slot.counters.push(question);
                 }

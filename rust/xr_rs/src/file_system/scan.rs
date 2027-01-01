@@ -6,8 +6,12 @@
 //! * whether a file is an archive is decided by the last dot of the whole path, so a file
 //!   without a dot in a folder `x.db` counts as one;
 //! * the contents are taken in the order of their names as they are written on disk.
+//!
+//! Different from the C++: several threads read folders ahead ([`Ahead`]), because each one takes long under Mod
+//! Organizer. One thread still goes through them in the old order, so the list and the archives come out the same.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 use super::index::Index;
 use super::paths::{join, update};
@@ -26,7 +30,7 @@ pub struct Found {
     pub time: u32,
 }
 
-pub trait Disk {
+pub trait Disk: Sync {
     /// Everything that matches `pattern`, in any order. `None` if there is no such folder.
     fn list(&self, pattern: &[u8]) -> Option<Vec<Found>>;
     /// `ignore_path`: false for names with letters the code page does not have.
@@ -53,6 +57,9 @@ pub fn needs_scan(scanned: &Scanned, index: &Index, folder: &[u8], archives: u32
     }
 }
 
+/// So many threads at most read ahead. They mostly wait for the disk and Mod Organizer.
+const MOST_THREADS: usize = 8;
+
 pub struct Scan<'a, D, S> {
     pub disk: &'a D,
     pub sink: &'a mut S,
@@ -69,17 +76,33 @@ pub struct Scan<'a, D, S> {
 impl<D: Disk, S: Sink> Scan<'_, D, S> {
     /// `Recurse`. False if there is no such folder.
     pub fn folder(&mut self, path: &[u8]) -> bool {
-        let archives = self.archives;
-        let Some(mut found) = self.disk.list(&join(&[path, b"*.*"])) else { return false };
-        if found.iter().any(|f| f.name.eq_ignore_ascii_case(b".xrignore")) {
+        let Some(found) = contents(self.disk, self.check, path) else { return false };
+        let below = if self.recurse { folders_in(path, &found) } else { Vec::new() };
+        let ahead = Ahead::new(self.disk, self.check);
+        if below.is_empty() {
+            self.all(path, found, &ahead);
             return true;
         }
-        found.retain(|f| {
-            f.name != b"Thumbs.db" && f.name != b".svn" && !(self.check && !self.disk.exists(&[path, &f.name].concat()))
+        ahead.add(below);
+        let threads = std::thread::available_parallelism().map_or(4, usize::from).clamp(2, MOST_THREADS);
+        std::thread::scope(|scope| {
+            // also if this thread panics: the others would wait forever
+            let _end = End(&ahead);
+            for _ in 0..threads {
+                // without the thread the others do its part
+                let _ = std::thread::Builder::new().name("X-Ray folders".into()).spawn_scoped(scope, || ahead.work());
+            }
+            self.all(path, found, &ahead);
         });
-        found.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        true
+    }
+
+    /// The rest of `Recurse`, with what is in the folder. `None`: it is to be skipped.
+    fn all(&mut self, path: &[u8], found: Contents, ahead: &Ahead<D>) {
+        let archives = self.archives;
+        let Some(found) = found else { return };
         for f in &found {
-            self.one(path, f);
+            self.one(path, f, ahead);
         }
         if !path.is_empty() {
             self.sink.add(path, 0, 0);
@@ -89,29 +112,162 @@ impl<D: Disk, S: Sink> Scan<'_, D, S> {
                 scanned.insert(path.to_vec(), archives);
             }
         }
-        true
     }
 
     /// `ProcessOne`.
-    fn one(&mut self, folder: &[u8], f: &Found) {
+    fn one(&mut self, folder: &[u8], f: &Found, ahead: &Ahead<D>) {
         if f.attributes & HIDDEN != 0 {
             return;
         }
-        let path = update(folder, &f.name);
         if f.attributes & FOLDER != 0 {
-            if self.recurse && f.name != b"." && f.name != b".." {
-                let path = join(&[&path, b"\\"]);
+            if self.recurse && goes_into(f) {
+                let path = folder_in(folder, f);
                 self.sink.add(&path, f.size, f.time);
-                self.folder(&path);
+                if let Some(found) = ahead.take(&path) {
+                    self.all(&path, found, ahead);
+                }
             }
             return;
         }
+        let path = update(folder, &f.name);
         let ext = path.iter().rposition(|&b| b == b'.').map_or(&[][..], |dot| &path[dot..]);
         if ext.starts_with(b".db") || ext.starts_with(b".xdb") {
             self.archives = self.sink.archive(&path);
         } else {
             self.sink.add(&path, f.size, f.time);
         }
+    }
+}
+
+/// What is in a folder, in order. `None` if it has a `.xrignore`.
+type Contents = Option<Vec<Found>>;
+
+/// `None` if there is no such folder.
+fn contents(disk: &impl Disk, check: bool, path: &[u8]) -> Option<Contents> {
+    let mut found = disk.list(&join(&[path, b"*.*"]))?;
+    if found.iter().any(|f| f.name.eq_ignore_ascii_case(b".xrignore")) {
+        return Some(None);
+    }
+    found.retain(|f| {
+        f.name != b"Thumbs.db" && f.name != b".svn" && !(check && !disk.exists(&[path, &f.name].concat()))
+    });
+    found.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    Some(Some(found))
+}
+
+/// Whether a scan goes into this folder.
+fn goes_into(f: &Found) -> bool {
+    f.attributes & HIDDEN == 0 && f.attributes & FOLDER != 0 && f.name != b"." && f.name != b".."
+}
+
+fn folder_in(folder: &[u8], f: &Found) -> Vec<u8> {
+    join(&[&update(folder, &f.name), b"\\"])
+}
+
+fn folders_in(path: &[u8], found: &Contents) -> Vec<Vec<u8>> {
+    found.iter().flatten().filter(|f| goes_into(f)).map(|f| folder_in(path, f)).collect()
+}
+
+/// Folders that other threads read before the scan comes to them.
+struct Ahead<'a, D> {
+    disk: &'a D,
+    check: bool,
+    state: Mutex<Known>,
+    /// There is a folder to read, one was read, or it is the end.
+    news: Condvar,
+}
+
+#[derive(Default)]
+struct Known {
+    folders: HashMap<Vec<u8>, Progress>,
+    /// The next one last. Some of them may not wait any more.
+    next: Vec<Vec<u8>>,
+    end: bool,
+}
+
+enum Progress {
+    Waits,
+    IsRead,
+    Done(Option<Contents>),
+}
+
+impl<'a, D: Disk> Ahead<'a, D> {
+    fn new(disk: &'a D, check: bool) -> Self {
+        Ahead { disk, check, state: Mutex::default(), news: Condvar::new() }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Known> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wait<'g>(&self, known: MutexGuard<'g, Known>) -> MutexGuard<'g, Known> {
+        self.news.wait(known).unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Folders to read, in the order in which the scan needs them.
+    fn add(&self, folders: Vec<Vec<u8>>) {
+        let mut known = self.lock();
+        for folder in folders.into_iter().rev() {
+            known.folders.insert(folder.clone(), Progress::Waits);
+            known.next.push(folder);
+        }
+        drop(known);
+        self.news.notify_all();
+    }
+
+    /// Reads a folder, and has those in it read.
+    fn read(&self, folder: &[u8]) -> Option<Contents> {
+        let found = contents(self.disk, self.check, folder);
+        let below = found.as_ref().map_or_else(Vec::new, |found| folders_in(folder, found));
+        if !below.is_empty() {
+            self.add(below);
+        }
+        found
+    }
+
+    /// What one of the threads does.
+    fn work(&self) {
+        let mut known = self.lock();
+        while !known.end {
+            let Some(folder) = known.next.pop() else {
+                known = self.wait(known);
+                continue;
+            };
+            match known.folders.get_mut(&folder) {
+                Some(progress @ Progress::Waits) => *progress = Progress::IsRead,
+                _ => continue, // the scan was faster
+            }
+            drop(known);
+            let found = self.read(&folder);
+            known = self.lock();
+            known.folders.insert(folder, Progress::Done(found));
+            self.news.notify_all();
+        }
+    }
+
+    /// What is in a folder. Reads it here if no other thread has begun to.
+    fn take(&self, folder: &[u8]) -> Option<Contents> {
+        let mut known = self.lock();
+        while let Some(Progress::IsRead) = known.folders.get(folder) {
+            known = self.wait(known);
+        }
+        match known.folders.remove(folder) {
+            Some(Progress::Done(found)) => found,
+            _ => {
+                drop(known);
+                self.read(folder)
+            }
+        }
+    }
+}
+
+/// Lets the threads of an [`Ahead`] go.
+struct End<'a, 'b, D: Disk>(&'a Ahead<'b, D>);
+
+impl<D: Disk> Drop for End<'_, '_, D> {
+    fn drop(&mut self) {
+        self.0.lock().end = true;
+        self.0.news.notify_all();
     }
 }
 
@@ -337,5 +493,93 @@ mod tests {
         let (log, scanned) = scan(false, false);
         assert_eq!(log, ["archive g\\a.db0", "g\\a? 5 9", "g\\b 5 9", "G\\ 0 0"]);
         assert!(scanned.is_empty());
+    }
+
+    /// A tree of folders where each answer takes a while, a different one each time.
+    struct Slow(core::sync::atomic::AtomicU64, u64);
+
+    impl Disk for Slow {
+        fn list(&self, pattern: &[u8]) -> Option<Vec<Found>> {
+            let n = self.0.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_micros(n * 7919 % self.1));
+            let depth = pattern.iter().filter(|&&b| b == b'\\').count();
+            let of = |name: String, attributes| Found { name: name.into(), attributes, size: 4, time: 9 };
+            let mut found = vec![of(".".into(), FOLDER), of("..".into(), FOLDER), of("Secret".into(), FOLDER | HIDDEN)];
+            found.extend((0..3).rev().map(|i| of(format!("f{i}.ltx"), 0)));
+            if depth < 5 {
+                found.extend((0..4).rev().map(|i| of(format!("Dir{i}"), FOLDER)));
+            }
+            match pattern {
+                p if p.ends_with(b"dir1\\dir1\\*.*") => found.push(of(".xrignore".into(), 0)),
+                p if p.ends_with(b"dir2\\dir0\\*.*") => return None,
+                p if p.ends_with(b"dir3\\*.*") => found.push(of("more.db1".into(), 0)),
+                _ => {}
+            }
+            Some(found)
+        }
+        fn exists(&self, path: &[u8]) -> bool {
+            !path.ends_with(b"f1.ltx")
+        }
+    }
+
+    /// The scan as it was before other threads read ahead
+    fn one_by_one(disk: &impl Disk, log: &mut Log, scanned: &mut Scanned, path: &[u8]) -> bool {
+        let archives = log.1;
+        let Some(mut found) = disk.list(&join(&[path, b"*.*"])) else { return false };
+        if found.iter().any(|f| f.name.eq_ignore_ascii_case(b".xrignore")) {
+            return true;
+        }
+        found.retain(|f| disk.exists(&[path, &f.name].concat()));
+        found.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        for f in found.iter().filter(|f| f.attributes & HIDDEN == 0 && !f.name.starts_with(b".")) {
+            let at = update(path, &f.name);
+            if f.attributes & FOLDER != 0 {
+                let at = join(&[&at, b"\\"]);
+                log.add(&at, f.size, f.time);
+                one_by_one(disk, log, scanned, &at);
+            } else if at.ends_with(b".db1") {
+                log.archive(&at);
+            } else {
+                log.add(&at, f.size, f.time);
+            }
+        }
+        log.add(path, 0, 0);
+        scanned.insert(path.to_vec(), archives);
+        true
+    }
+
+    #[test]
+    fn reading_ahead_changes_nothing() {
+        let new = |most| Slow(Default::default(), most);
+        let (mut before, mut scanned_before) = (Log::default(), Scanned::new());
+        assert!(one_by_one(&new(1), &mut before, &mut scanned_before, b"g\\"));
+        assert!(before.0.len() > 1000 && before.1 > 10);
+        for most in [1, 1, 1, 50, 300] {
+            let (mut log, mut scanned, disk) = (Log::default(), Scanned::new(), new(most));
+            let mut scan =
+                Scan { disk: &disk, sink: &mut log, recurse: true, check: true, archives: 0, scanned: Some(&mut scanned) };
+            assert!(scan.folder(b"g\\"));
+            assert!(log.0 == before.0 && scanned == scanned_before);
+            // each folder is read once
+            assert_eq!(disk.0.into_inner(), before_reads());
+        }
+    }
+
+    fn before_reads() -> u64 {
+        let disk = Slow(Default::default(), 1);
+        one_by_one(&disk, &mut Log::default(), &mut Scanned::new(), b"g\\");
+        disk.0.into_inner()
+    }
+
+    /// `cargo test --release --lib scan::tests::how_fast -- --ignored --nocapture`
+    #[test]
+    #[ignore = "a measurement"]
+    fn how_fast() {
+        let (disk, started) = (Slow(Default::default(), 2000), std::time::Instant::now());
+        one_by_one(&disk, &mut Log::default(), &mut Scanned::new(), b"g\\");
+        let one = started.elapsed();
+        let (disk, started) = (Slow(Default::default(), 2000), std::time::Instant::now());
+        Scan { disk: &disk, sink: &mut Log::default(), recurse: true, check: true, archives: 0, scanned: None }.folder(b"g\\");
+        println!("{} folders: {one:?} one by one, {:?} with reading ahead", disk.0.into_inner(), started.elapsed());
     }
 }

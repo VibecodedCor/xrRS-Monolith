@@ -2,10 +2,10 @@
 //! shaders and the graphics card.
 
 use super::numbers::{Lamp, Vertex};
-use crate::gpu::dx11::card::{Card, Owned};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::binding::{self, Draw};
-use crate::gpu::dx11::buffers::{xr_rs_buffers_make, Kind};
+use crate::gpu::api::{Card, Owned};
+use crate::gpu::api::Object;
+use crate::gpu::api::binding::{self, Draw};
+use crate::gpu::api::buffers::{xr_rs_buffers_make, Kind};
 use crate::graphics::backend::{Renderer, Transform};
 use crate::graphics::blenders::effects::Effect;
 use crate::graphics::painter::{self, Format, Range, ShaderRef, Shape as Primitive, TextureRef, FLOAT3, POSITION, TEXCOORD};

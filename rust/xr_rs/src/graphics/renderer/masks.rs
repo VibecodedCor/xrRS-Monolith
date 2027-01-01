@@ -2,9 +2,9 @@
 //! [`bus_mask`](crate::graphics::bus_mask).
 
 use super::{card, made, parts, target, target_host, Mine};
-use crate::gpu::dx11::binding::{PIXEL, VERTEX};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::drawing_states::xr_rs_states_blend_new;
+use crate::gpu::api::binding::{PIXEL, VERTEX};
+use crate::gpu::api::Object;
+use crate::gpu::api::states::xr_rs_states_blend_new;
 use crate::graphics::backend::{State, Stencil};
 use crate::graphics::blenders::effects::Effect;
 use crate::graphics::bus_mask::{self, wanted, Corner, Depth, Facts, Paint, Target, Wants};
@@ -42,7 +42,7 @@ const SHADERS: [&CStr; 7] =
     [c"bus_mask", c"bus_mask_particle", c"bus_mask_particle_add", c"bus_mask_particle_alpha_add", c"bus_mask", c"bus_mask_cutout", c"bus_mask_blend"];
 
 /// Direct3D's
-type Blending11 = crate::gpu::dx11::drawing_states::State<crate::graphics::states::Blend>;
+type Blending11 = crate::gpu::api::states::Blending;
 
 /// A target of its own
 struct Picture(*mut target::Target);

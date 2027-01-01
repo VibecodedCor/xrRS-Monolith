@@ -393,7 +393,6 @@ fn fog_plane(full: &Matrix, near: f32, far: f32) -> Row {
 }
 fn fog(near: f32, far: f32) -> Row {
     let by = 1.0 / (far - near);
-    FOG.iter().zip([-near * by, by]).for_each(|(to, n)| to.store(n.to_bits(), Relaxed));
     [-near * by, near, far, by]
 }
 fn game_times(t: f32) -> Row {
@@ -420,17 +419,6 @@ fn bloom(w: &World) -> Row {
         [x, y, 0.0, sky]
     }
 }
-/// What the shaders were last told by `ssfx_jitter`: how far this picture is moved, in the unit from -1 to 1, up and to the right.
-/// Nothing if no shader asks for it, as those of the game: then nothing is moved.
-static MOVED: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
-pub(super) fn moved() -> [f32; 2] {
-    [0, 1].map(|i| f32::from_bits(MOVED[i].load(Relaxed)))
-}
-/// The same of `fog_params`: how much there is, and how much more with each metre
-static FOG: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
-pub(super) fn fog_now() -> [f32; 2] {
-    [0, 1].map(|i| f32::from_bits(FOG[i].load(Relaxed)))
-}
 /// How far the picture is moved, to make edges smooth over several pictures: this one and the one before.
 /// Screen Space Shaders 23 have two of the settings in place of the one before.
 fn jitter(w: &World) -> Row {
@@ -454,7 +442,6 @@ fn jitter(w: &World) -> Row {
     } else {
         [[0.0; 2]; 2]
     };
-    MOVED.iter().zip(now).for_each(|(to, n)| to.store(n.to_bits(), Relaxed));
     if w.options.ssfx_24 == 0 {
         return [now[0], now[1], on, sharp];
     }
@@ -462,7 +449,6 @@ fn jitter(w: &World) -> Row {
 }
 
 use Source::{Alpha, Detail, Model, Number, Placed, Tree};
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 const fn row(value: fn(&mut World) -> Row) -> Source {
     Source::Row(value)
 }

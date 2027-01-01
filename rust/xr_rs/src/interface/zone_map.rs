@@ -16,7 +16,7 @@ use super::pda_ffi::time_of_day;
 use super::shared::Rc;
 use super::xml::Node;
 use crate::engine_device::data;
-use crate::math::{Rect, Vec2};
+use crate::math::Vec2;
 use core::cell::Cell;
 use core::ffi::CStr;
 use std::ffi::CString;
@@ -115,7 +115,8 @@ impl Parts {
         frame.0.place(place.at);
         ring.0.set_height(place.around.y);
         ring.0.set_width(place.around.x);
-        ring.0.place(Rect::new(place.at.x, place.at.y, place.at.x + place.size.x, place.at.y + place.size.y).center());
+        // The layout may place the frame by its middle.
+        ring.0.place(frame.0.face().rect().center());
         let size = frame.0.size();
         center.place(Vec2::new(size.x / 2.0, size.y / 2.0));
 

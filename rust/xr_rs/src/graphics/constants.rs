@@ -6,7 +6,7 @@
 //! All other numbers that C++ gives to shaders go through here too.
 
 use super::backend::Transform;
-use crate::gpu::dx11::binding::{Numbers, NUMBERS};
+use crate::gpu::api::binding::{Numbers, NUMBERS};
 use crate::math::matrix::WideRows;
 use crate::math::Matrix;
 use core::arch::x86_64::*;

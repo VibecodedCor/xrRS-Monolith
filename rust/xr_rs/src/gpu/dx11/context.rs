@@ -9,8 +9,7 @@
 use super::record::Watched;
 use core::ffi::c_void;
 
-/// Some object of Direct3D, or null
-pub type Object = *mut c_void;
+pub use crate::gpu::objects::Object;
 
 /// What the kinds of arguments in the list are
 #[rustfmt::skip]

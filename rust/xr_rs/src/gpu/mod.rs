@@ -1,10 +1,17 @@
 //! The graphics card: all calls to it go through here in the end.
-//! Only `dx11` may know about Direct3D, `timeline`, which asks it for times, and `marks`, which names parts of a frame for tools.
+//! Everybody uses [`api`], and only what is beside it here may know Direct3D or Vulkan: `dx11`, `dx12` or `vulkan` all of it, the rest what every version has in common.
 //!
 //! X-Ray Engine source code by GSC Game World, for non-commercial use only.
 
-pub mod dx11;
-pub mod dx12;
+pub mod api;
+#[cfg(not(all(any(feature = "dx12", feature = "vulkan"), windows)))]
+mod dx11;
+#[cfg(all(feature = "dx12", windows))]
+mod dx12;
 pub mod marks;
+pub mod objects;
+pub mod reflection;
 pub mod renderdoc;
 pub mod timeline;
+#[cfg(all(feature = "vulkan", windows))]
+mod vulkan;

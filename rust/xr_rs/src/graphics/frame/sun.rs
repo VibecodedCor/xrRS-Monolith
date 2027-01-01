@@ -54,8 +54,7 @@ pub struct Sun<'a> {
     pub(in crate::graphics) wind_direction: f32,
     pub(in crate::graphics) wind_speed: f32,
     pub(in crate::graphics) time: f32,
-    /// Bits of the maps that throw no shadow, as rays have found it
-    pub(in crate::graphics) by_rays: u32,
+    pub(in crate::graphics) unused: u32,
 }
 const _: () = assert!(size_of::<Sun>() == 168);
 
@@ -117,7 +116,6 @@ pub(super) fn draw(host: &Host, p: &Painter, kept: &mut LightKept, maps: &[SunMa
             minmax: sun.minmax != 0,
             depth_test: sun.depth_test != 0,
             shafts: sun.beams != 0,
-            by_rays: sun.by_rays >> i & 1 != 0,
             wind_direction: sun.wind_direction,
             wind_speed: sun.wind_speed,
             time: sun.time,

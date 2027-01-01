@@ -3,7 +3,7 @@
 
 use super::grass;
 use super::pass::{self, To, SHAFTS_BOTH, SHAFTS_IN_AIR};
-use super::{rays, recording, card, finds, lights, made, more_target, numbers, options, parts, things, view, weather, Mine, Weather};
+use super::{recording, card, finds, lights, made, more_target, numbers, options, parts, things, view, weather, Mine, Weather};
 use super::models::SHADOWS;
 use crate::frustum::{P_BOTTOM, P_FAR, P_LEFT, P_RIGHT, P_TOP};
 use crate::graphics::{hom, sector};
@@ -50,7 +50,6 @@ pub(super) unsafe fn wait(which: Beside) -> bool {
     true
 }
 pub(super) unsafe fn wait_for_all() {
-    *EARLY.at() = Early { sun_was_beside: false, last_map: None };
     for which in [Beside::Sun, Beside::Rain] {
         wait(which);
     }
@@ -61,49 +60,6 @@ pub(super) unsafe fn wait_for_all() {
 /// The numbers about rooms, if they are wanted, count for all threads.
 pub(super) extern "C-unwind" fn may_work_beside() -> u32 {
     (ps_r__portal_traverse_stats.get() == 0).into()
-}
-
-/// What rays needed of the sun before it was its turn
-struct Early {
-    /// The other thread is done with its maps.
-    sun_was_beside: bool,
-    /// What there is to draw in the last map, if it was found
-    last_map: Option<u32>,
-}
-static EARLY: Mine<Early> = Mine::new(Early { sun_was_beside: false, last_map: None });
-const LAST_MAP: List = MAPS as List - 1;
-/// All that throws a shadow of the sun around the camera: the things of the last map. After [`begin_sun`], before [`draw_sun`]
-pub(super) unsafe fn things_for_rays() -> *mut Scene {
-    let was = (*EARLY.at()).sun_was_beside;
-    *EARLY.at() = Early { sun_was_beside: wait(Beside::Sun) || was, last_map: None };
-    let s = scene(LAST_MAP);
-    if (&(*maps()).sun)[LAST_MAP as usize].draw != 0 {
-        (*EARLY.at()).last_map = Some(find(LAST_MAP));
-    } else {
-        // Screen Space Shaders 24 keep the map, so nobody has looked where its things are.
-        finds(|| {
-            *parts().phase = SHADOWS;
-            let (outdoors, at) = (sector::outdoors(), volume(LAST_MAP));
-            if let Some(rooms) = sector::game().filter(|_| outdoors != sector::NONE) {
-                Scene::look(s, outdoors, hom::game(), rooms, &at.frustum, at.from, &at.xform);
-            }
-            Scene::find_things(s, core::ptr::null_mut());
-        });
-    }
-    s
-}
-/// The maps of the sun without shadows, as bits: rays have found them. Grass is not known to rays, so it stays in the first ones.
-unsafe fn maps_by_rays() -> u32 {
-    if !rays::has_sun() {
-        return 0;
-    }
-    let [with_grass, ..] = ps_ssfx_grass_shadows.get();
-    let grass = |i: List| grass_throws_shadows() && (i as f32) < with_grass;
-    (0..LAST_MAP).filter(|&i| !grass(i)).fold(1 << LAST_MAP, |all, i| all | 1 << i)
-}
-/// Such a map has nothing in it but grass.
-unsafe fn is_for_grass(list: List) -> bool {
-    list < LAST_MAP && rays::has_sun()
 }
 
 /// Of the last picture that had some
@@ -157,7 +113,7 @@ extern "C-unwind" fn begin_beside(which: Maps) {
         match which {
             Maps::Rain => begin(Beside::Rain, rain, core::ptr::null_mut()),
             _ => {
-                let wanted = core::array::from_fn(|i| (&(*maps()).sun)[i].draw != 0 && !is_for_grass(i as List));
+                let wanted = core::array::from_fn(|i| (&(*maps()).sun)[i].draw != 0);
                 let drawer = recording::Sun::begin(wanted).map_or(core::ptr::null_mut(), Box::into_raw);
                 begin(Beside::Sun, sun, drawer.cast());
             }
@@ -167,10 +123,7 @@ extern "C-unwind" fn begin_beside(which: Maps) {
 extern "C-unwind" fn wait_beside(which: Maps) -> u32 {
     unsafe {
         wait(match which {
-            Maps::Sun => {
-                let was = core::mem::take(&mut (*EARLY.at()).sun_was_beside);
-                return (wait(Beside::Sun) || was).into();
-            }
+            Maps::Sun => Beside::Sun,
             Maps::Rain => Beside::Rain,
             Maps::Lamps => {
                 recording::wait_for_lamps();
@@ -182,16 +135,6 @@ extern "C-unwind" fn wait_beside(which: Maps) -> u32 {
 }
 extern "C-unwind" fn find(list: List) -> u32 {
     unsafe {
-        if is_for_grass(list) {
-            Scene::take_beside(scene(list));
-            return if maps_by_rays() >> list & 1 != 0 { 0 } else { SOLID };
-        }
-        if list == LAST_MAP {
-            if let Some(found) = (*EARLY.at()).last_map.take() {
-                *parts().phase = SHADOWS;
-                return found;
-            }
-        }
         finds(|| {
             *parts().phase = SHADOWS;
             let s = scene(list);
@@ -214,9 +157,6 @@ extern "C-unwind" fn find(list: List) -> u32 {
 }
 extern "C-unwind" fn draw(list: List, priority: u32) {
     unsafe {
-        if is_for_grass(list) {
-            return Scene::forget_drawn(scene(list));
-        }
         things::draw_level(scene(list), priority != 0, false);
         things::draw_things(scene(list), priority != 0);
     }
@@ -334,7 +274,7 @@ unsafe fn sun<'a>() -> Option<Sun<'a>> {
         wind_direction: w.wind_direction,
         wind_speed: w.wind_speed,
         time: *parts().time_step,
-        by_rays: maps_by_rays(),
+        unused: 0,
     })
 }
 unsafe fn rain() -> Rain {

@@ -275,8 +275,6 @@ impl<'a> Scene<'a> {
         let c = self.c;
         if a.ssr != 0 && a.second == 0 {
             c.scope(Scope::phase_ssfx_ssr, || sss::ssr(c));
-        } else if a.second == 0 {
-            c.ask(Ask::Mirrors);
         }
         if a.water != 0 && a.second == 0 {
             c.scope(Scope::phase_ssfx_water, || self.water_mirrors(a));

@@ -6,7 +6,6 @@
 //! In a file, 1 to 4 bones move a vertex, the same number for all vertices of a part. `N` is this
 //! number here, see [`super::skin`].
 
-use super::rays::shapes::Corner;
 use super::skin::{blend2, blend3, blend4, bone, position, weight, Bones};
 use crate::math::color::rgba;
 use crate::math::scalar::i_floor;
@@ -80,23 +79,6 @@ pub(super) unsafe fn pack<const N: usize>(verts: *const u8, count: u32, to: *mut
             _ => {}
         }
     }
-}
-
-/// The vertices as rays want them, see `rays/shapes.rs`
-pub(super) unsafe fn corners<const N: usize>(verts: *const u8, count: u32) -> Vec<Corner> {
-    let one = |v| {
-        let p = position::<N>(v);
-        let (mut bones, mut weights) = ([bone::<N>(v, 0) as u8; 4], [0; 4]);
-        let mut left = 255;
-        for i in 0..N {
-            // The last one has what the others leave.
-            let part = if i + 1 == N { left } else { pack_weight(weight::<N>(v, i)).min(left) };
-            left -= part;
-            (bones[i], weights[i]) = (bone::<N>(v, i) as u8, part as u8);
-        }
-        Corner { at: [p.x, p.y, p.z], bones, weights }
-    };
-    vertices::<N>(verts, count).map(one).collect()
 }
 
 // ---- bones -------------------------------------------------------------------------------

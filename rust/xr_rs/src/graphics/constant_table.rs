@@ -9,11 +9,12 @@ use super::resources::Contents;
 use super::shader_make::{constant_kind, resource_kind};
 use super::shared::{same_or_new, unused, ByContent, Held, Seen, Shared, Tables};
 use super::values::{place_fits, Setup};
-use crate::gpu::dx11::binding::{BufferRecord, Numbers, NUMBERS};
-use crate::gpu::dx11::buffers::{xr_rs_buffers_make, Kind};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{Answer, Any, Device1};
-use crate::gpu::dx11::reflection::{Buffer, BufferDesc, ParameterDesc, Reflection, ResourceDesc, ShaderDesc, TypeDesc, VariableDesc};
+use crate::gpu::api::making::release;
+use crate::gpu::api::binding::{BufferRecord, Numbers, NUMBERS};
+use crate::gpu::api::buffers::{xr_rs_buffers_make, Kind};
+use crate::gpu::api::Object;
+use crate::gpu::api::{Answer, Device};
+use crate::gpu::api::shaders::{has_places_for, make, Buffer, BufferDesc, ParameterDesc, Reflection, ResourceDesc, ShaderDesc, TypeDesc, VariableDesc};
 use core::ffi::{c_char, c_void, CStr};
 use core::arch::x86_64::{__m128i, _mm_setzero_si128};
 use core::ptr::{null, null_mut};
@@ -390,13 +391,10 @@ unsafe fn place_first(shader: Reflection) -> bool {
     shader.GetOutputParameterDesc(0, &mut d) >= 0 && text(d.name) == b"TEXCOORD" && d.index == 0 && d.register == 0 && d.mask & 3 == 3 && d.read_write & 3 == 0
 }
 
-/// `D3D_SHADER_REQUIRES_64_UAVS`
-const MANY_TO_WRITE_TO: u64 = 8;
-
 /// Makes a shader of its machine code and finds out what it reads. `kind`: the first letter of what it was compiled for. `file`: for the log
 /// # Safety
 /// The device is a living one, and the code is what the compiler made for this kind of shader.
-pub(super) unsafe fn create(device: Device1, kind: u8, code: &[u8], file: &CStr, made: &mut Made) -> Answer {
+pub(super) unsafe fn create(device: Device, kind: u8, code: &[u8], file: &CStr, made: &mut Made) -> Answer {
     let engine = engine();
     let Made { object, reads, base: to_base, place_first: to_place_first } = made;
     let work = &mut Work { engine, reads };
@@ -418,23 +416,15 @@ pub(super) unsafe fn create(device: Device1, kind: u8, code: &[u8], file: &CStr,
     };
     let mut reflection = Reflection(null_mut());
     let answer;
-    // Direct3D 11.0 refuses a shader that writes to a buffer past the eighth
     if kind == b'c' {
         answer = (engine.reflect)(data, code.len(), &mut reflection);
-        if answer >= 0 && !reflection.is_none() && reflection.GetRequiresFlags() & MANY_TO_WRITE_TO != 0 {
+        if answer >= 0 && !reflection.is_none() && !has_places_for(reflection.GetRequiresFlags()) {
             log("! compute shader binds a UAV past u7 and is not created".into());
         } else {
-            made_or_fatal(work, device.CreateComputeShader(data, code.len(), null_mut(), object));
+            made_or_fatal(work, make(device, kind, code, object));
         }
     } else {
-        let (size, none, to) = (code.len(), null_mut(), &raw mut *object);
-        let created = match kind {
-            b'p' => device.CreatePixelShader(data, size, none, to),
-            b'v' => device.CreateVertexShader(data, size, none, to),
-            b'g' => device.CreateGeometryShader(data, size, none, to),
-            b'h' => device.CreateHullShader(data, size, none, to),
-            _ => device.CreateDomainShader(data, size, none, to),
-        };
+        let created = make(device, kind, code, object);
         if short.is_empty() {
             made_or_fatal(work, created);
         } else if created < 0 {
@@ -442,7 +432,7 @@ pub(super) unsafe fn create(device: Device1, kind: u8, code: &[u8], file: &CStr,
             log(format!("! {name} hr == 0x{created:08x}"));
             return FAIL;
         }
-        answer = (engine.reflect)(data, size, &mut reflection);
+        answer = (engine.reflect)(data, code.len(), &mut reflection);
     }
     if answer < 0 || reflection.is_none() {
         if short.is_empty() {
@@ -536,7 +526,7 @@ impl Shared for NumberBuffer {
     fn end(&mut self) {
         if !self.numbers.d3d.is_null() {
             // SAFETY: it is this one's.
-            unsafe { Any(self.numbers.d3d).Release() };
+            unsafe { release(self.numbers.d3d) };
         }
     }
 }

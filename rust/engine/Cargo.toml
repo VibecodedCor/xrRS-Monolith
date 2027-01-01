@@ -3,12 +3,32 @@ name = "engine"
 version = "0.1.0"
 edition = "2021"
 license-file = "../../License.txt"
-description = "The program of the X-Ray Monolith engine: AnomalyDX11.exe."
+description = "The program of the X-Ray Monolith engine: AnomalyDX11.exe, AnomalyDX12.exe or AnomalyVulkan.exe."
 publish = false
 
 [[bin]]
 name = "AnomalyDX11"
 path = "src/main.rs"
+required-features = ["dx11"]
+
+# cargo build --release --no-default-features --features dx12
+[[bin]]
+name = "AnomalyDX12"
+path = "src/dx12.rs"
+required-features = ["dx12"]
+
+# cargo build --release --no-default-features --features vulkan
+[[bin]]
+name = "AnomalyVulkan"
+path = "src/vulkan.rs"
+required-features = ["vulkan"]
+
+# One of them: what draws is chosen when it is built, and no program has what another one draws with.
+[features]
+default = ["dx11"]
+dx11 = []
+dx12 = ["xr_rs/dx12"]
+vulkan = ["xr_rs/vulkan"]
 
 [dependencies]
 xr_rs = { path = "../xr_rs" }

@@ -34,8 +34,8 @@ mod summary;
 mod ui;
 mod window;
 
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{id, Adapter3, Any, MemoryInfo};
+use crate::gpu::api::Object;
+use crate::gpu::objects::{id, Adapter3, Any, MemoryInfo};
 use core::ffi::{c_char, CStr};
 use numbers::Numbers;
 pub use numbers::NO_SCOPE;

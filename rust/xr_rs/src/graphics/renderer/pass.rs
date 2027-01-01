@@ -1,6 +1,6 @@
 //! What passes over the whole screen draw with: four corners each. Which passes there are is in [`passes`](crate::graphics::passes).
 
-use super::{act, NO_MATRIX, card, is, kept, lights, made, models, numbers, options, parts, picture, rays, show, target, things, weather, with_picture_of};
+use super::{act, NO_MATRIX, card, is, kept, lights, made, models, numbers, options, parts, picture, show, target, things, weather, with_picture_of};
 use super::{Act as GameAct, Ask as GameAsk, Mine};
 use crate::graphics::backend::{self, Transform};
 use crate::graphics::bus::game as bus;
@@ -149,7 +149,7 @@ extern "C-unwind" fn matrix(_: *mut c_void, name: *const c_char, m: &Matrix) {
     unsafe { card().matrix(named(name), m) }
 }
 extern "C-unwind" fn memory(_: *mut c_void, name: *const c_char, bytes: u32) -> *mut c_void {
-    unsafe { card().memory(named(name), crate::gpu::dx11::binding::PIXEL, bytes).cast() }
+    unsafe { card().memory(named(name), crate::gpu::api::binding::PIXEL, bytes).cast() }
 }
 extern "C-unwind" fn state(_: *mut c_void, what: State, to: u32) {
     let what = match what {
@@ -192,16 +192,12 @@ extern "C-unwind" fn scope(_: *mut c_void, name: Scope, part: extern "C-unwind" 
     unsafe { (parts().scope)(name, part, data) }
 }
 extern "C-unwind" fn ask(_: *mut c_void, what: Ask) -> u32 {
-    if let Ask::Mirrors = what {
-        return unsafe { rays::mirrors() }.into();
-    }
     let has = unsafe { Scene::has(parts().scene) };
     has & match what {
         Ask::Water => HAS_WATER,
         Ask::Distort => HAS_BENT,
         Ask::ScopeFix => HAS_LENSES,
         Ask::AfterUpscaling => HAS_AFTER_UPSCALING,
-        Ask::Mirrors => 0,
     }
 }
 

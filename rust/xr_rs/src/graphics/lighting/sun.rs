@@ -31,8 +31,6 @@ pub struct SunPart<'a> {
     pub depth_test: bool,
     /// The light is seen in the air.
     pub shafts: bool,
-    /// Rays have found the shadows: the map throws none.
-    pub by_rays: bool,
     pub wind_direction: f32,
     pub wind_speed: f32,
     /// Of this picture
@@ -80,11 +78,6 @@ pub fn draw(p: &Painter, kept: &mut Kept, sun: &SunPart) {
     }
 
     let SunNumbers { shadow, clouds, corners, across } = numbers::sun(p.now, sun, light.direction, &mut kept.clouds);
-    // With a depth of 0 all is in front of what is in the map. The rest of the numbers has other uses in shaders of mods.
-    let mut in_light = shadow;
-    if sun.by_rays {
-        (in_light.i.z, in_light.j.z, in_light.k.z, in_light.c.z) = (0.0, 0.0, 0.0, 0.0);
-    }
     let picture = into_picture(&p.world(&Matrix::IDENTITY));
     (p.host.set_box)(p.host.canvas.to, &corners, &FACES);
 
@@ -103,7 +96,7 @@ pub fn draw(p: &Painter, kept: &mut Kept, sun: &SunPart) {
             p.set_matrix(c"m_texgen", &picture);
             p.vector(c"Ldynamic_dir", &light.direction.with_w(0.0));
             p.vector(c"Ldynamic_color", &light.color.with_w(light.gloss));
-            p.set_matrix(c"m_shadow", &in_light);
+            p.set_matrix(c"m_shadow", &shadow);
             p.set_matrix(c"m_sunmask", &clouds);
             if p.now.sss_24 != 0 {
                 p.number(c"m_SMAP_res", sun.map_size as f32, 0.0, 0.0, 0.0);

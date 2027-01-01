@@ -337,16 +337,16 @@ struct BlobFunctions {
     size: unsafe extern "system" fn(Blob) -> usize,
 }
 /// Lets go of it at the end
-pub(super) struct Owned(pub(super) Blob);
+pub(crate) struct Owned(pub(crate) Blob);
 impl Owned {
-    pub(super) const NONE: Self = Self(Blob(null_mut()));
-    pub(super) fn is_some(&self) -> bool {
+    pub(crate) const NONE: Self = Self(Blob(null_mut()));
+    pub(crate) fn is_some(&self) -> bool {
         !self.0.0.is_null()
     }
     unsafe fn pointer(&self) -> *const u8 {
         ((**self.0.0).pointer)(self.0)
     }
-    pub(super) unsafe fn bytes(&self) -> &[u8] {
+    pub(crate) unsafe fn bytes(&self) -> &[u8] {
         let size = ((**self.0.0).size)(self.0);
         if size == 0 { &[] } else { slice::from_raw_parts(self.pointer(), size) }
     }

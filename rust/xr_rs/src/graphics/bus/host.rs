@@ -1,9 +1,13 @@
 //! What passes of mods need of the rest of the renderer and of the bus, and the graphics card.
 
-pub use crate::gpu::dx11::card::Owned;
-use crate::gpu::dx11::card::Card;
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{BufferDesc, Contents, SwapChain3, Texture2d, Texture2dDesc};
+pub use crate::gpu::api::Owned;
+use crate::gpu::api::Card;
+use crate::gpu::api::Object;
+use crate::gpu::api::making::shown_next;
+use crate::gpu::api::orders::Orders;
+use crate::gpu::api::read_back::{self, Look};
+pub use crate::gpu::api::read_back::Read;
+use crate::gpu::api::Chain;
 use crate::graphics::blenders::bus::Pass as Drawing;
 use crate::graphics::made_pictures::Vertex;
 use crate::math::half::from_half;
@@ -18,7 +22,7 @@ pub type Lane = *const c_void;
 #[repr(C)]
 pub struct Now {
     pub card: Card,
-    pub chain: SwapChain3,
+    pub chain: Chain,
     pub frame: u32,
     /// How many levels have been loaded
     pub epoch: u32,
@@ -372,74 +376,50 @@ impl Drop for Shader {
     }
 }
 
-/// `DXGI_ERROR_WAS_STILL_DRAWING`
-const STILL_DRAWING: i32 = 0x887A_000A_u32 as i32;
-/// What reading a copy gives
-pub enum Read {
-    NotYet,
-    Lost,
-    There(Contents),
-}
 const NULL: Object = core::ptr::null_mut();
 
 // All objects are alive: those of the engine are asked for right before, the others are owned here.
 impl Now {
+    fn orders(&self) -> Orders {
+        Orders::new(self.card.context)
+    }
     pub fn copy(&self, to: Object, from: Object) {
-        unsafe { (self.card.functions().CopyResource)(self.card.context, to, from) }
+        unsafe { self.orders().copy(to, from) }
     }
     /// Left, top, front, right, bottom, back
     pub fn copy_part(&self, to: Object, from: Object, part: &[u32; 6]) {
-        unsafe { (self.card.functions().CopySubresourceRegion)(self.card.context, to, 0, 0, 0, 0, from, 0, part) }
+        unsafe { self.orders().copy_part(to, from, part) }
     }
     pub fn make_mips(&self, view: Object) {
-        unsafe { (self.card.functions().GenerateMips)(self.card.context, view) }
+        unsafe { self.orders().make_mips(view) }
     }
     pub fn clear_written(&self, view: Object) {
-        unsafe { (self.card.functions().ClearUnorderedAccessViewUint)(self.card.context, view, &[0; 4]) }
+        unsafe { self.orders().clear_written(view) }
     }
     pub fn upload(&self, buffer: Object, rows: &[Vec4]) {
-        let part = [0, 0, 0, size_of_val(rows) as u32, 1, 1];
-        unsafe { (self.card.functions().UpdateSubresource)(self.card.context, buffer, 0, &part, rows.as_ptr().cast(), 0, 0) }
+        unsafe { self.orders().write_first(buffer, rows) }
     }
     /// Where a compute shader writes to
     pub fn set_written(&self, place: u32, view: Object) {
-        unsafe { (self.card.functions().CSSetUnorderedAccessViews)(self.card.context, place, 1, &view, core::ptr::null()) }
+        unsafe { self.orders().set_written(place, view) }
     }
     /// Left, top, width, height, and the range of depths. None at all if nothing was set
     pub fn viewport(&self) -> (u32, [f32; 6]) {
-        let (mut count, mut v) = (1u32, [0.0f32; 6]);
-        unsafe { (self.card.functions().RSGetViewports)(self.card.context, (&raw mut count).cast(), (&raw mut v).cast()) }
-        (count, v)
+        unsafe { self.orders().viewport() }
     }
     /// Memory to read from, if the graphics card is done with it
     pub fn map(&self, copy: Object) -> Read {
-        const READ: u32 = 1;
-        const DO_NOT_WAIT: u32 = 0x10_0000;
-        let mut to = Contents { data: core::ptr::null(), row: 0, slice: 0 };
-        match unsafe { (self.card.functions().Map)(self.card.context, copy, 0, READ, DO_NOT_WAIT, (&raw mut to).cast()) } {
-            STILL_DRAWING => Read::NotYet,
-            failed if failed < 0 => Read::Lost,
-            _ => Read::There(to),
-        }
+        unsafe { read_back::ask(self.card.context, copy) }
     }
     pub fn unmap(&self, copy: Object) {
-        unsafe { (self.card.functions().Unmap)(self.card.context, copy, 0) }
+        unsafe { read_back::end(self.card.context, copy) }
     }
-    pub fn describe(&self, picture: Object) -> Texture2dDesc {
-        let mut desc = Texture2dDesc::default();
-        unsafe { Texture2d(picture).GetDesc(&mut desc) };
-        desc
-    }
-    pub fn make_buffer(&self, desc: &BufferDesc) -> Option<Owned> {
-        Owned::make(|to| unsafe { self.card.device.CreateBuffer(desc, core::ptr::null(), to) })
-    }
-    pub fn make_texture(&self, desc: &Texture2dDesc) -> Option<Owned> {
-        Owned::make(|to| unsafe { self.card.device.CreateTexture2D(desc, core::ptr::null(), to) })
+    pub fn look(&self, picture: Object) -> Look {
+        unsafe { read_back::look(picture) }
     }
     /// The picture that is shown next
     pub fn screen_picture(&self) -> Option<Owned> {
-        use crate::gpu::dx11::objects::id::TEXTURE_2D;
-        Owned::make(|to| unsafe { self.chain.GetBuffer(0, &TEXTURE_2D, to) })
+        unsafe { shown_next(self.chain) }
     }
 }
 pub const NOTHING: Object = NULL;

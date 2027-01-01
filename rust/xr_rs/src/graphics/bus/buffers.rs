@@ -1,51 +1,9 @@
 //! Rows of numbers of mods as buffers for shaders. Ported from `bus_buffers_update` and what belongs to it.
 
-use super::host::{string, text, Alias, Host, Lane, LaneNow, Now, Owned, WHOLE};
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{BufferDesc, UnorderedViewDesc, ViewDesc};
+use super::host::{string, text, Alias, Host, Lane, LaneNow, Now, WHOLE};
+use crate::gpu::api::Object;
+use crate::gpu::api::rows::{self, Rows as Made};
 use std::ffi::{c_void, CStr, CString};
-
-/// Four numbers
-const ROW: u32 = 16;
-
-/// The buffer, how shaders see it, and how compute shaders write to it: as rows, and a buffer of whole numbers also one by one
-struct Made {
-    // In the order in which they go
-    written: Option<Owned>,
-    each: Option<Owned>,
-    view: Owned,
-    buffer: Owned,
-}
-impl Made {
-    fn new(now: &Now, form: &Form) -> Option<Self> {
-        const SHADER_RESOURCE: u32 = 8;
-        const UNORDERED_ACCESS: u32 = 128;
-        const DRAW_INDIRECT: u32 = 16;
-        const BUFFER: u32 = 1; // both of D3D11_SRV_DIMENSION and D3D11_UAV_DIMENSION
-        const RGBA32_FLOAT: u32 = 2;
-        const RGBA32_UINT: u32 = 3;
-        const R32_UINT: u32 = 42;
-
-        let is_whole = form.kind == WHOLE;
-        let format = if is_whole { RGBA32_UINT } else { RGBA32_FLOAT };
-        let device = now.card.device;
-        let buffer = now.make_buffer(&BufferDesc {
-            size: form.rows * ROW,
-            bind: SHADER_RESOURCE | if form.written { UNORDERED_ACCESS } else { 0 },
-            misc: if form.counts { DRAW_INDIRECT } else { 0 },
-            ..Default::default()
-        })?;
-        let desc = ViewDesc { format, dimension: BUFFER, place: [0, form.rows, 0, 0] };
-        let view = Owned::make(|to| unsafe { device.CreateShaderResourceView(buffer.0, &desc, to) })?;
-        let written_as = |format, count| {
-            let desc = UnorderedViewDesc { format, dimension: BUFFER, place: [0, count, 0] };
-            Owned::make(|to| unsafe { device.CreateUnorderedAccessView(buffer.0, &desc, to) })
-        };
-        let written = if form.written { Some(written_as(format, form.rows)?) } else { None };
-        let each = if form.written && is_whole { Some(written_as(R32_UINT, form.rows * 4)?) } else { None };
-        Some(Self { written, each, view, buffer })
-    }
-}
 
 /// What a buffer has to be made anew for
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -58,6 +16,9 @@ struct Form {
     counts: bool,
 }
 impl Form {
+    fn on_card(&self) -> rows::Form {
+        rows::Form { rows: self.rows, whole: self.kind == WHOLE, written: self.written, counts: self.counts }
+    }
     fn of(lane: &LaneNow) -> Self {
         Self { rows: lane.buffer_bound, kind: lane.buffer_kind, written: lane.buffer_gpu != 0, counts: lane.buffer_args != 0 }
     }
@@ -88,7 +49,7 @@ impl Buffer {
 
         let start: &[u8] = if self.form.kind == WHOLE { b"$user$busbufu_" } else { b"$user$busbuf_" };
         let alias = self.alias.insert(Alias::new(host, &string(&[start, self.id.to_bytes()])));
-        let Some(made) = Made::new(now, &self.form) else {
+        let Some(made) = Made::new(&now.card, &self.form.on_card()) else {
             host.log(&[b"! [SHADER-BUS] lane '", self.id.to_bytes(), b"' buffer of ", self.form.rows.to_string().as_bytes(), b" rows could not be created"]);
             return;
         };

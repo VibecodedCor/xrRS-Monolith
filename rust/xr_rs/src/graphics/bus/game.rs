@@ -6,7 +6,8 @@
 use super::host::{Engine, Lane, LaneNow, Now, PassSpec, Picture, Request, Status, TargetSpec, Text, OUTPUTS};
 use super::*;
 use crate::file_system::game::files;
-use crate::gpu::dx11::card::Card;
+use crate::gpu::api::making::release;
+use crate::gpu::api::Card;
 use crate::graphics::backend::{Renderer, State};
 use crate::graphics::blenders::bus::Pass as Drawing;
 use crate::graphics::engine::engine;
@@ -17,7 +18,6 @@ use crate::graphics::renderer;
 use crate::graphics::shaders::{xr_rs_shader_drop, Element, Pass, Shader};
 use crate::graphics::target::{self, Target, Wish};
 use crate::graphics::textures::{self, *};
-use crate::gpu::dx11::objects::Any;
 use crate::math::Vec4;
 use crate::shader_bus_ffi::{game as shared, *};
 use crate::shader_bus_lanes as lanes;
@@ -172,7 +172,7 @@ extern "C-unwind" fn look(texture: *mut c_void, frame: u32) -> Object {
     texture.used_in(frame); // no shader asks for it, so this keeps it loaded
     let surface = unsafe { xr_rs_texture_picture(textures(), texture) };
     if !surface.is_null() {
-        unsafe { Any(surface).Release() };
+        unsafe { release(surface) };
     }
     surface
 }

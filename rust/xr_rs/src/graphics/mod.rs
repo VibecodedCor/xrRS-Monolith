@@ -115,7 +115,6 @@ pub mod particle_model;
 pub mod passes;
 pub mod picture_list;
 pub mod picture_size;
-pub mod rays;
 pub(crate) mod renderer;
 pub mod resources;
 pub mod seen;

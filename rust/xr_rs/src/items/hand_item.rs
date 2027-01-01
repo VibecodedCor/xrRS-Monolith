@@ -307,7 +307,7 @@ impl Hand {
         it.own.section = from.ask_text(c"hud", true).unwrap_or_default().to_owned();
         it.state.read(&from);
         let bone = || from.ask_text(c"custom_ui_bone", false).unwrap_or(c"wpn_body").to_owned();
-        it.own.screen = from.ask_text(c"custom_ui_func", false).map(|make| (make.to_owned(), bone()));
+        it.own.screen = from.ask_name(c"custom_ui_func", false).map(|make| (make.to_owned(), bone()));
         self.add_sound(section, c"snd_bore", c"sndBore", true);
     }
 

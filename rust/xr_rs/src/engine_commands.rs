@@ -12,7 +12,7 @@ use crate::engine_settings::{self, flags::*, *};
 use crate::file_system::game::files;
 use crate::game_window::{xr_rs_window_confine, xr_rs_window_set_monitor};
 use crate::core_math::start::is_given;
-use crate::gpu::dx11::screen_colors::xr_rs_screen_set_colors;
+use crate::gpu::api::screen::xr_rs_screen_set_colors;
 use crate::gpu::renderdoc;
 use crate::num::{atoi, scan_size};
 use crate::text_and_console::console::{self, Tell};

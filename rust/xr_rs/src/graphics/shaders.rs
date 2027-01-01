@@ -12,8 +12,8 @@ use super::shader_code::{Code, Stage as Kind};
 use super::shared::{same_or_new, ByContent, Held, Shared, Tables};
 use super::states::{Blending, Setting};
 use super::textures::Texture;
-use crate::gpu::dx11::binding::KINDS;
-use crate::gpu::dx11::drawing_states::{xr_rs_states_shader_free, xr_rs_states_shader_new, ShaderStates};
+use crate::gpu::api::binding::KINDS;
+use crate::gpu::api::states::{xr_rs_states_shader_free, xr_rs_states_shader_new, ShaderStates};
 use std::mem::ManuallyDrop;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -178,11 +178,11 @@ impl Pass {
     pub(super) fn clips(&self) -> bool {
         self.clips != 0
     }
-    /// `kind`: one of [`binding`](crate::gpu::dx11::binding)
+    /// `kind`: one of [`binding`](crate::gpu::api::binding)
     /// It has a compute shader that Direct3D has taken.
     pub fn computes(&self) -> bool {
         // SAFETY: it holds its shaders.
-        unsafe { self.shader(crate::gpu::dx11::binding::COMPUTE).as_ref() }.is_some_and(|code| !code.object.is_null())
+        unsafe { self.shader(crate::gpu::api::binding::COMPUTE).as_ref() }.is_some_and(|code| !code.object.is_null())
     }
     pub fn shader(&self, kind: usize) -> *const Code {
         self.parts.codes[kind].at()

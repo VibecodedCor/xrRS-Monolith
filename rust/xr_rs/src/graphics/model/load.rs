@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::core_code::stream::{Chunk, Reader};
-use crate::gpu::dx11::buffers::{describe, Kind};
-use crate::gpu::dx11::card_memory::xr_rs_card_memory_add;
-use crate::gpu::dx11::objects::Contents;
+use crate::gpu::api::making::hold;
+use crate::gpu::api::buffers::{xr_rs_buffers_make, Kind};
+use crate::gpu::api::memory::xr_rs_card_memory_add;
 use crate::graphics::model_file::{self, find, numbered, open, u32s, Container};
 use crate::graphics::model_verts::SIZES;
 use crate::graphics::{model_pool, skin};
@@ -235,7 +235,7 @@ unsafe fn mesh_of_level(file: &File, level: &LevelGeometry, place: &Container, o
     let indices = file.need(level.indices(place.index_buffer));
     for buffer in [vertices, indices] {
         if !buffer.is_null() {
-            Any(buffer).AddRef();
+            hold(buffer);
             owned.push(Owned::Buffer(buffer));
         }
     }
@@ -247,8 +247,7 @@ unsafe fn mesh_of_level(file: &File, level: &LevelGeometry, place: &Container, o
 /// Sends it to the graphics card.
 unsafe fn make_buffer(kind: Kind, bytes: &[u8], owned: &mut Vec<Owned>) -> Object {
     let mut buffer = null_mut();
-    let contents = Contents { data: bytes.as_ptr().cast(), row: 0, slice: 0 };
-    let answer = (host().device)().CreateBuffer(&describe(kind, bytes.len() as u32), &contents, &mut buffer);
+    let answer = xr_rs_buffers_make((host().device)(), kind, bytes.len() as u32, bytes.as_ptr(), &mut buffer);
     assert!(answer >= 0, "The graphics card has no room for a model of {} bytes: {answer:x}", bytes.len());
     let counted = if kind == Kind::Vertices { card_memory::Kind::Vertices } else { card_memory::Kind::Indices };
     xr_rs_card_memory_add(counted, buffer);

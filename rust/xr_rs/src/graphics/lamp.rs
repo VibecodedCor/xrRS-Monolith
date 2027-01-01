@@ -27,7 +27,7 @@ use super::settings::{flags::R2FLAG_GI, *};
 use crate::cdb::LevelModel;
 use crate::frame_numbers::FrameNumbers;
 use crate::frustum::Frustum;
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::Object;
 use crate::math::color::Color;
 use crate::math::scalar::{deg2rad, max, similar};
 use crate::math::{Matrix, Sphere, Vec3, EPS, PI_DIV_2};

@@ -263,7 +263,7 @@ impl Arm {
 
     /// The picture that the config names, if it names one and nobody is placing the hands
     pub(super) fn show_named_picture(self, texture: Option<CString>) {
-        if let Some(texture) = texture.filter(|texture| **texture != *c"none" && !self.adjusts()) {
+        if let Some(texture) = texture.filter(|texture| names_picture(texture) && !self.adjusts()) {
             self.show_picture(&texture);
             self.gun().scope_texture = texture;
         }
@@ -419,7 +419,24 @@ impl Arm {
 
 }
 
+/// Does this `scope_texture` name a picture? A line without a text names nothing, like "none": the original reads it as no text at all.
+fn names_picture(texture: &CStr) -> bool {
+    !texture.is_empty() && texture != c"none"
+}
+
 /// What the player has in the hands, if that is a weapon at the eye, or null
 pub fn at_the_eye() -> *const InHands {
     super::doors::in_hands().filter(|gun| gun.numbers().zoom.on).map_or(null(), |gun| gun.state())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_without_a_text_names_no_picture() {
+        assert!(names_picture(c"wpn_crosshair_pso"));
+        assert!(!names_picture(c"none"));
+        assert!(!names_picture(c""));
+    }
 }

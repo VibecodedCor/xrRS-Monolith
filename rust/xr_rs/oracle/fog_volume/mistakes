@@ -13,9 +13,9 @@ graphics/fog/numbers.rs|light: half as bright|s/l.color.mul(near \* 2.0)/l.color
 graphics/fog/numbers.rs|picture: longest side in 32 bits|s/(3.0 \* 3f64.sqrt() \* f64::from(largest)) as u32/(5.0 * largest) as u32/
 graphics/fog/numbers.rs|picture: longest side|s/} else if height > width {/} else if height < width {/
 graphics/fog/numbers.rs|spline: rounded differently|s/1.0 - (w0 + w1), w0 + w1\]/w0 + w1, w0 + w1]/
-graphics/fog/volume.rs|fields: not empty at first|s/^            card.clear(target.0, &BLACK);$//
-graphics/fog/volume.rs|fields: fewer slices drawn into|s/VOLUME, 0, 0, depth\]/VOLUME, 0, 0, depth - 1]/
-graphics/fog/volume.rs|fields: not for shaders|s/= 8 | 32;/= 32;/
+gpu/dx11/making.rs|fields: not empty at first|s/^            card.clear(target.0, .*$//
+gpu/dx11/making.rs|fields: fewer slices drawn into|s/VOLUME, 0, 0, depth\]/VOLUME, 0, 0, depth - 1]/
+gpu/dx11/making.rs|fields: not for shaders|s/FOR_SHADERS | FOR_DRAWING/FOR_DRAWING/
 graphics/fog/volume.rs|profile: Fire only in this case|s/eq_ignore_ascii_case(b"Fire")/eq(b"Fire")/
 graphics/fog/volume.rs|profile: other light if none is given|s/unwrap_or(0.2)/unwrap_or(0.25)/
 graphics/fog/volume.rs|profile: other whirls if none are given|s/unwrap_or(0.06)/unwrap_or(0.05)/
@@ -59,7 +59,7 @@ graphics/fog/drawing.rs|cube: corners in another order|s/(i >> 2) as f32, (i >> 
 graphics/fog/drawing.rs|cube: one side wrong|s/0, 2, 4, 2, 6, 4,/0, 2, 4, 2, 4, 6,/
 graphics/fog/drawing.rs|screen: upside down|s/\[(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)\]/[(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]/
 graphics/fog/drawing.rs|noise: from 0 to 255|s/(host.chance() \* 256.0)/(host.chance() * 255.0)/
-graphics/fog/drawing.rs|spline: format|s/const HALVES: u32 = 10/const HALVES: u32 = 2/
+gpu/dx11/making.rs|spline: format|s/const HALVES: u32 = 10/const HALVES: u32 = 2/
 graphics/fog/drawing.rs|pictures: rays of one number|s/c"$user$rayDataTexSmall", size, FOUR/c"$user$rayDataTexSmall", size, ONE/
 graphics/fog/drawing.rs|pictures: fog of the size of the screen|s/c"$user$rayCastTex", size/c"$user$rayCastTex", screen/
 graphics/fog/drawing.rs|pictures: names not free|s/^        self.pictures = None;.*$//

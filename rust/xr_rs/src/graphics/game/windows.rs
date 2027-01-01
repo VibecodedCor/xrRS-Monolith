@@ -1,11 +1,12 @@
-//! The windows of Dear ImGui over the picture: when what [`editor_windows`](crate::graphics::editor_windows) draws is made, and goes.
+//! The windows of Dear ImGui over the picture: when what [`editor_windows`](crate::gpu::api::editor_windows) draws is made, and goes.
 
 use super::screen::{forget_bound, screen, Foreign};
 use crate::dear_imgui as ui;
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::editor_windows::{xr_rs_windows_draw, xr_rs_windows_forget, xr_rs_windows_free, xr_rs_windows_make, xr_rs_windows_new};
+use crate::gpu::api::Object;
 use crate::gpu::marks::wide;
 use crate::gpu::timeline::{xr_rs_timeline_scope_begin, xr_rs_timeline_scope_end, NO_SCOPE};
-use crate::graphics::editor_windows::{xr_rs_windows_draw, xr_rs_windows_forget, xr_rs_windows_free, xr_rs_windows_make, xr_rs_windows_new, Host};
+use crate::graphics::editor_windows::Host;
 use crate::graphics::settings::ps_r__gpu_timeline;
 
 use crate::graphics::editor_windows::Blob;

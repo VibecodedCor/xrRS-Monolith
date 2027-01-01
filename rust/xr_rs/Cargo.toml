@@ -13,6 +13,17 @@ crate-type = ["staticlib", "rlib"]
 [features]
 # Physical objects that a rig makes up: oracle/physics_world. The engine is built without it.
 rigs = []
+# Draws with Direct3D 12 (src/gpu/dx12) instead of 11: AnomalyDX12.exe. On Windows only
+dx12 = ["dep:windows"]
+# Draws with Vulkan (src/gpu/vulkan): AnomalyVulkan.exe. On Windows only; `windows` is for its compiler and files of pictures
+vulkan = ["dep:ash", "dep:windows"]
+
+[target.'cfg(windows)'.dependencies]
+ash = { version = "0.38", optional = true, default-features = false, features = ["debug", "loaded", "std"] }
+windows = { version = "0.101", optional = true, features = [
+    "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_System_Threading",
+] }
 
 [profile.release]
 # Not "abort": C++ exceptions thrown by callbacks must get through (`extern "C-unwind"`). A Rust panic

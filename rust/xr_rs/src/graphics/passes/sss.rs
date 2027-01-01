@@ -21,7 +21,6 @@ pub fn ssr(c: &Canvas) {
     let random = || -1.0 + c.random(0x8000) as f32 / 32767.0 * 2.0;
     let y = random();
     c.movement().number(c"cam_pos", random(), y, 0.0, 0.0).vector(c"ssr_setup", &v.ssr).finish();
-    c.ask(Ask::Mirrors);
     c.copy(SssSsr, Sss);
 
     c.over_part(SssTemp, depth, far, Shader::SssSsr, 1);

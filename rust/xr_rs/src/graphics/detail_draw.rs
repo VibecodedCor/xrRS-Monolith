@@ -13,15 +13,15 @@ use super::settings::{
     ps_r__Detail_l_aniso, ps_ssfx_grass_shadows, ps_ssfx_terrain_grass_align, psDeviceFlags2, r2_detail_instancing_buffer_size,
 };
 use crate::core_code::stream::Reader;
-use crate::gpu::dx11::binding::{self, Draw};
-use crate::gpu::dx11::buffers::{map_anew, xr_rs_buffers_make, Kind};
-use crate::gpu::dx11::card::Owned;
-use crate::gpu::dx11::context::{Functions, Object};
-use crate::gpu::dx11::objects::{Answer, BufferDesc, Device1, ViewDesc};
+use crate::gpu::api::binding::{self, Draw};
+use crate::gpu::api::rows::Things;
+use crate::gpu::api::buffers::{map_anew, unmap, xr_rs_buffers_make, Kind};
+use crate::gpu::api::Owned;
+use crate::gpu::api::{Answer, Device, Object};
 use crate::math::random::Shared;
 use crate::math::{Matrix, Vec4};
 use core::ffi::{c_char, CStr};
-use core::ptr::{null, null_mut};
+use core::ptr::null_mut;
 use core::cell::{Ref, RefCell};
 use core::sync::atomic::{
     AtomicPtr,
@@ -32,18 +32,10 @@ use core::sync::atomic::{
 struct Buffer {
     /// Blades it has room for
     room: u32,
-    view: Owned,
-    buffer: Owned,
+    blades: Things,
 }
-unsafe fn make(device: Device1, room: u32) -> Option<Buffer> {
-    // D3D11_USAGE_DYNAMIC, _BIND_SHADER_RESOURCE, _CPU_ACCESS_WRITE and _RESOURCE_MISC_BUFFER_STRUCTURED
-    let stride = size_of::<Instance>() as u32;
-    let desc = BufferDesc { size: room * stride, usage: 2, bind: 8, cpu_access: 0x1_0000, misc: 0x40, stride };
-    let buffer = Owned::make(|to| device.CreateBuffer(&desc, null(), to))?;
-    // D3D11_SRV_DIMENSION_BUFFER, from the first one on
-    let desc = ViewDesc { format: 0, dimension: 1, place: [0, room, 0, 0] };
-    let view = Owned::make(|to| device.CreateShaderResourceView(buffer.0, &desc, to))?;
-    Some(Buffer { room, view, buffer })
+unsafe fn make(device: Device, room: u32) -> Option<Buffer> {
+    Some(Buffer { room, blades: Things::new(device, room, size_of::<Instance>() as u32)? })
 }
 
 /// So many blades fit into each
@@ -134,7 +126,7 @@ struct Mesh {
 impl Mesh {
     /// # Safety
     /// `device` is the one of the engine, and `T` only numbers.
-    unsafe fn new<T>(device: Device1, vertices: &[T], indices: &[u16]) -> Option<Mesh> {
+    unsafe fn new<T>(device: Device, vertices: &[T], indices: &[u16]) -> Option<Mesh> {
         let buffer = |kind, data: *const u8, bytes| Owned::make(|to| xr_rs_buffers_make(device, kind, bytes as u32, data, &mut *to));
         let vertices = buffer(Kind::Vertices, vertices.as_ptr().cast(), size_of_val(vertices))?;
         Some(Mesh { vertices, indices: buffer(Kind::Indices, indices.as_ptr().cast(), size_of_val(indices))? })
@@ -155,7 +147,7 @@ struct Plant {
     in_array: RefCell<Option<InArray>>,
 }
 impl Plant {
-    unsafe fn read(device: Device1, file: &[u8]) -> Result<Plant, Failure> {
+    unsafe fn read(device: Device, file: &[u8]) -> Result<Plant, Failure> {
         let (model, [shader, texture]) = Model::read(file, CACHE).ok_or(c"a model of grass is broken")?;
         let shader = ShaderRef::make(shader, texture);
         let mesh = Mesh::new::<Corner>(device, &model.corners, &model.indices).ok_or(NO_MEMORY)?;
@@ -167,7 +159,7 @@ impl Plant {
         Known { bounds: m.bounds, radius, min_scale: m.scales[0], max_scale: m.scales[1], stiff: (m.flags & DO_NO_WAVING != 0) as u32 }
     }
     /// The model once for each blade. `fit`: so many at most. `None` if there is no memory for it
-    unsafe fn in_array(&self, device: Device1, fit: u32, step: u32) -> Option<Ref<'_, InArray>> {
+    unsafe fn in_array(&self, device: Device, fit: u32, step: u32) -> Option<Ref<'_, InArray>> {
         let blades = fit.min(0x1_0000 / (self.model.vertices.len() as u32).max(1)).max(1); // indices have 16 bits
         if !self.in_array.borrow().as_ref().is_some_and(|a| a.blades == blades && a.step == step) {
             let vertices: Vec<Numbered> = self.model.numbered(blades, step).collect();
@@ -183,7 +175,7 @@ const NO_MEMORY: Failure = c"the graphics card has no memory for grass";
 
 /// `XrRsMeadow`: the grass of a level
 pub struct Meadow {
-    device: Device1,
+    device: Device,
     grass: Grass,
     plants: Vec<Plant>,
     buffers: Vec<Buffer>,
@@ -191,7 +183,7 @@ pub struct Meadow {
 /// `XrRsMeadowFile`
 #[repr(C)]
 pub struct File {
-    pub(super) device: Device1,
+    pub(super) device: Device,
     pub(super) random: &'static Shared,
     /// `level.details`
     pub(super) data: *const u8,
@@ -369,18 +361,17 @@ unsafe fn draw_blades(buffers: &[Buffer], grass: &Grass, plant: &Plant, d: &Draw
     let Some(largest) = buffers.iter().find(|b| b.room >= wanted).or(buffers.last()).filter(|_| most != 0) else { return };
     let buffer = buffers.iter().find(|b| b.room >= most.min(largest.room)).unwrap_or(largest);
     let to = drawer();
-    (to.blades)(buffer.view.0);
+    (to.blades)(buffer.blades.view.0);
     (to.mesh)(&WHOLE, plant.mesh.vertices.0, plant.mesh.indices.0);
     let mut at = 0;
     // Without blades nothing is mapped.
     while first(grass, &d.what, wave, kind, &mut at) {
-        let memory = match map_anew(d.context, buffer.buffer.0) {
+        let memory = match map_anew(d.context, buffer.blades.buffer.0) {
             Ok(memory) => memory,
             Err(answer) => return (d.failed)(answer), // the rest of the kind is left out
         };
         let count = fill(grass, &d.what, wave, kind, &mut at, memory.cast(), buffer.room);
-        let functions = &**d.context.cast::<*const Functions>();
-        (functions.Unmap)(d.context, buffer.buffer.0, 0);
+        unmap(d.context, buffer.blades.buffer.0);
         (to.draw)(plant.model.vertices.len() as u32, plant.model.indices.len() as u32 / 3, count);
         note(plant.model.vertices.len() as u32 * count, d);
         if count < buffer.room {

@@ -198,17 +198,6 @@ unsafe fn load_fog(host: &Host) -> Result<(), Error> {
     Ok(())
 }
 
-/// What `each` says of the shaders of the level, in the order of their numbers
-pub(super) unsafe fn shaders_now<T>(each: impl Fn(Option<&Shader>) -> T) -> Vec<T> {
-    level().shaders.iter().map(|s| each(s.at().as_ref())).collect()
-}
-/// The names of the pictures of the same shaders, without an ending. Empty: it has none
-pub(super) fn pictures_of(file: &[u8]) -> Vec<Vec<u8>> {
-    let names = Reader::new(file).and_then(|mut file| shader_names(&mut file));
-    let first = |textures: &CString| textures.as_bytes().split(|&c| c == b',').next().unwrap_or_default().to_vec();
-    names.ok().flatten().unwrap_or_default().iter().map(|n| n.as_ref().map_or(Vec::new(), |[_, textures]| first(textures))).collect()
-}
-
 // ---- C interface, only for rigs: xr_rs_drawn_level.h of oracle/common/last_layers.sh ----
 
 /// `file`: `level`, which stays open meanwhile

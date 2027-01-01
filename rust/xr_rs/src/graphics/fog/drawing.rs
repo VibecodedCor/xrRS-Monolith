@@ -4,9 +4,9 @@
 use super::host::{Host, Mesh, Now, Picture, Shader, Texture};
 use super::numbers::{bounds, light, picture_size, spline};
 use super::volume::{Volume, BLACK};
-use crate::gpu::dx11::card::{Card, Owned};
-use crate::gpu::dx11::card_pictures::{xr_rs_card_picture, Kind};
-use crate::gpu::dx11::objects::{Contents, Texture1dDesc};
+use crate::gpu::api::{Card, Owned};
+use crate::gpu::api::pictures::{xr_rs_card_picture, Kind};
+use crate::gpu::api::making;
 use crate::graphics::blenders::effects::Effect;
 use crate::math::half::to_half;
 use crate::math::{Matrix, Vec3, Vec4};
@@ -41,10 +41,10 @@ struct Fixed {
     _texture: Texture,
 }
 impl Fixed {
-    fn new(host: &'static Host, card: &Card, name: &core::ffi::CStr, make: impl FnOnce(&Card, *mut crate::gpu::dx11::context::Object) -> i32) -> Option<Self> {
+    fn new(host: &'static Host, card: &Card, name: &core::ffi::CStr, make: impl FnOnce(&Card, *mut crate::gpu::api::Object) -> i32) -> Option<Self> {
         let picture = Owned::make(|to| make(card, to))?;
         // Safe: it is a picture of this device.
-        let view = Owned::make(|to| unsafe { card.device.CreateShaderResourceView(picture.0, core::ptr::null(), to) })?;
+        let view = unsafe { making::seen(card.device, picture.0) }?;
         let texture = Texture::new(host, name);
         texture.show(&picture, &view);
         Some(Self { _texture: texture })
@@ -194,22 +194,18 @@ impl Eye {
 }
 
 /// `CreateJitterTexture`: one byte a pixel, so that the steps along the rays are not seen
-fn make_noise(host: &Host, card: &Card, to: *mut crate::gpu::dx11::context::Object) -> i32 {
+fn make_noise(host: &Host, card: &Card, to: *mut crate::gpu::api::Object) -> i32 {
     const SIDE: u32 = 256;
     let data: Vec<u8> = (0..SIDE * SIDE).map(|_| (host.chance() * 256.0) as i32 as u8).collect();
     // Safe: there is a byte for each pixel, and `to` is a place for one object.
     unsafe { xr_rs_card_picture(card.device, Kind::SmokeNoise, SIDE, SIDE, data.as_ptr(), &mut *to, None) }
 }
 /// `CreateHHGGTexture`
-fn make_spline(card: &Card, to: *mut crate::gpu::dx11::context::Object) -> i32 {
+fn make_spline(card: &Card, to: *mut crate::gpu::api::Object) -> i32 {
     const SAMPLES: usize = 16;
-    const HALVES: u32 = 10;
-    const FOR_SHADERS: u32 = 8;
     let mut numbers = [[0.0; 4]; SAMPLES];
     spline(&mut numbers);
     let halves = numbers.map(|row: [f32; 4]| row.map(to_half));
-    let desc = Texture1dDesc { width: SAMPLES as u32, mips: 1, slices: 1, format: HALVES, bind: FOR_SHADERS, ..Default::default() };
-    let data = Contents { data: halves.as_ptr().cast(), row: size_of_val(&halves) as u32, slice: 0 };
     // Safe: the numbers are there until it is made.
-    unsafe { card.device.CreateTexture1D(&desc, &data, to) }
+    unsafe { making::row_of_halves(card.device, &halves, to) }
 }

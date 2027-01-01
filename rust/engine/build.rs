@@ -13,15 +13,21 @@ const FOLDERS: [&str; 3] = [
     "src/3rd party/streamline-sdk-v2.11.1/lib/x64",
 ];
 
-const LIBRARIES: [&str; 24] = [
+const LIBRARIES: [&str; 21] = [
     // built from their sources
     "imgui", "lua51", "lua_extensions", "OpenAL32",
     // ready-made
-    "sl.interposer", "ffx_backend_dx11_x64", "ffx_fsr3_x64", "ffx_fsr3upscaler_x64", "ffx_opticalflow_x64", "ffx_frameinterpolation_x64",
-    "discord_game_sdk", "d3dx11",
+    "sl.interposer", "ffx_fsr3_x64", "ffx_fsr3upscaler_x64", "ffx_opticalflow_x64", "ffx_frameinterpolation_x64",
+    "discord_game_sdk",
     // Windows
-    "d3d11", "dxgi", "D3DCompiler", "dinput8", "dxguid", "winmm", "vfw32", "cfgmgr32", "shell32", "ole32", "dbghelp", "advapi32",
+    "dxgi", "D3DCompiler", "dinput8", "dxguid", "winmm", "vfw32", "cfgmgr32", "shell32", "ole32", "dbghelp", "advapi32",
 ];
+
+/// Only for AnomalyDX11.exe. What AnomalyDX12.exe wants of Direct3D 12 the crate `windows` names by itself, and AnomalyVulkan.exe
+/// loads Vulkan when it starts.
+const DX11: [&str; 3] = ["ffx_backend_dx11_x64", "d3dx11", "d3d11"];
+/// AnomalyDX12.exe and AnomalyVulkan.exe have no DLSS yet. Its library would stand between the game and DXGI, so it is loaded only if it is ever called.
+const NO_DLSS: [&str; 2] = ["delayimp.lib", "/DELAYLOAD:sl.interposer.dll"];
 
 const OPTIONS: [&str; 7] = [
     "/SUBSYSTEM:WINDOWS",
@@ -47,8 +53,16 @@ fn main() {
     for folder in FOLDERS {
         println!("cargo:rustc-link-search=native={}", root.join(folder).display());
     }
-    for library in LIBRARIES {
+    let [dx11, dx12, vulkan] = ["DX11", "DX12", "VULKAN"].map(|it| env::var_os(format!("CARGO_FEATURE_{it}")).is_some());
+    assert!(
+        u32::from(dx11) + u32::from(dx12) + u32::from(vulkan) == 1,
+        "one of AnomalyDX11.exe, AnomalyDX12.exe and AnomalyVulkan.exe: for the others, --no-default-features --features dx12 or vulkan"
+    );
+    for library in LIBRARIES.iter().chain(if dx11 { &DX11[..] } else { &[] }) {
         println!("cargo:rustc-link-arg-bins={library}.lib");
+    }
+    if !dx11 {
+        NO_DLSS.iter().for_each(|it| println!("cargo:rustc-link-arg-bins={it}"));
     }
     for option in OPTIONS {
         println!("cargo:rustc-link-arg-bins={option}");

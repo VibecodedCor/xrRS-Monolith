@@ -5,8 +5,8 @@ use super::backend::Renderer;
 use super::resources::Contents;
 use super::shader_make::{xr_rs_shader_vertices, Element11, Element9};
 use super::shared::{same_or_new, ByContent, Held, Shared, Tables};
-use crate::gpu::dx11::binding::{xr_rs_layouts_delete, xr_rs_layouts_new, Layouts};
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::binding::{xr_rs_layouts_delete, xr_rs_layouts_new, Layouts};
+use crate::gpu::api::Object;
 use std::ptr::null_mut;
 use std::sync::atomic::AtomicU32;
 

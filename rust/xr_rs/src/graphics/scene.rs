@@ -691,14 +691,6 @@ impl Scene {
         }
     }
 
-    /// The solid things that were found, with their parts and places, for rays. The same one may come more than once.
-    pub(super) unsafe fn each_thing(s: *mut Scene, mut each: impl FnMut(*mut c_void, VisualPtr, *const Matrix)) {
-        // The first pass of each of the two queues
-        let found: Vec<_> = [0, 2].iter().flat_map(|&i| &(*(*s).own).things.frame.queues[i]).map(|p| (p.item.object, p.item.visual, p.item.matrix)).collect();
-        for (object, visual, place) in found {
-            each(object, visual, place.cast());
-        }
-    }
     pub(super) unsafe fn sees(s: *mut Scene, sector: u32) -> bool {
         (*(*s).own).views.sees(sector)
     }

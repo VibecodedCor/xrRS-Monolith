@@ -127,7 +127,7 @@ unsafe extern "C" fn format(fvf: u32, to: *mut Element9) {
     };
     to.copy_from_nonoverlapping(all.as_ptr(), all.len());
 }
-unsafe extern "C" fn device() -> Device1 {
+unsafe extern "C" fn device() -> Device {
     engine().device()
 }
 unsafe extern "C" fn level(positions: bool) -> *const LevelGeometry {

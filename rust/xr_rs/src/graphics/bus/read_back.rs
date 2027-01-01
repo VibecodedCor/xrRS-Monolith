@@ -3,8 +3,8 @@
 use super::buffers::Buffers;
 use super::host::{text, Host, Lane, Now, Owned, Read, Request};
 use super::targets::Targets;
-use crate::gpu::dx11::context::Object;
-use crate::gpu::dx11::objects::{BufferDesc, Contents, Texture2dDesc};
+use crate::gpu::api::Object;
+use crate::gpu::api::read_back::{for_bytes, for_pixels, Memory};
 use crate::graphics::bus_passes::{block, Block, BlockInput};
 use crate::graphics::made_pictures::{read_back, reduce};
 use crate::math::Vec4;
@@ -30,9 +30,6 @@ const EVERY_ONE: u32 = 0;
 const IN_FLIGHT: usize = 3;
 /// Of a copy of rows, `DXGI_FORMAT_UNKNOWN`
 const ROWS: u32 = 0;
-/// `D3D11_USAGE_STAGING` and `D3D11_CPU_ACCESS_READ`
-const STAGING: u32 = 3;
-const TO_READ: u32 = 0x2_0000;
 
 /// A copy that the graphics card makes, and what it was asked for
 #[derive(Default)]
@@ -115,7 +112,7 @@ impl Ring {
 }
 
 /// Four numbers for each pixel or row
-unsafe fn decode(host: &Host, format: u32, from: &Contents, size: [u32; 2], to: &mut Vec<Vec4>) {
+unsafe fn decode(host: &Host, format: u32, from: &Memory, size: [u32; 2], to: &mut Vec<Vec4>) {
     const RG16_FLOAT: u32 = 34;
     const R16_FLOAT: u32 = 54;
     let [w, h] = size.map(|s| s as usize);
@@ -125,7 +122,7 @@ unsafe fn decode(host: &Host, format: u32, from: &Contents, size: [u32; 2], to: 
         return;
     }
     for (y, row) in to.chunks_exact_mut(w.max(1)).enumerate() {
-        let from = from.data.cast::<u8>().add(y * from.row as usize);
+        let from = from.data.add(y * from.row as usize);
         let count = match format {
             R16_FLOAT => 1,
             RG16_FLOAT => 2,
@@ -194,15 +191,15 @@ impl ReadBacks {
     }
 
     unsafe fn copy_pixels(&mut self, host: &Host, now: &Now, lane: Lane, r: &Request, picture: Object) {
-        let desc = now.describe(picture);
+        let desc = now.look(picture);
         let Block { readable, left, top, w, h } =
-            block(&BlockInput { format: desc.format, samples: desc.samples[0], width: desc.width, height: desc.height, x: r.middle[0], y: r.middle[1], w: r.size[0], h: r.size[1] });
+            block(&BlockInput { format: desc.format, samples: desc.samples, width: desc.size[0], height: desc.size[1], x: r.middle[0], y: r.middle[1], w: r.size[0], h: r.size[1] });
         let ring = self.ring(lane);
         if readable == 0 {
             let format = desc.format.to_string();
             return ring.refuse(host, now, &[text(r.id).to_bytes(), b"' readback refused, the source is multisampled or in format ", format.as_bytes()]);
         }
-        let make = || now.make_texture(&Texture2dDesc { width: w, height: h, mips: 1, slices: 1, format: desc.format, samples: [1, 0], usage: STAGING, cpu_access: TO_READ, ..Default::default() });
+        let make = || unsafe { for_pixels(now.card.device, [w, h], desc.format) };
         ring.order(now, r, desc.format, [w, h], make, |to| now.copy_part(to, picture, &[left, top, 0, left + w, top + h, 1]));
     }
 
@@ -213,7 +210,7 @@ impl ReadBacks {
         if is_whole && r.reduce != EVERY_ONE {
             return ring.refuse(host, now, &[text(r.id).to_bytes(), b"' readback refused, a reduce of uint rows"]);
         }
-        let make = || now.make_buffer(&BufferDesc { size: count * 16, usage: STAGING, cpu_access: TO_READ, ..Default::default() });
+        let make = || unsafe { for_bytes(now.card.device, count * 16) };
         ring.order(now, r, ROWS, [count, 1], make, |to| now.copy_part(to, buffer, &[r.first * 16, 0, 0, (r.first + count) * 16, 1, 1]));
     }
 

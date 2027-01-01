@@ -6,9 +6,9 @@
 use super::drawing::{Level, Levels};
 use super::shader_make::Element9;
 use crate::core_code::stream::{Error, Reader};
-use crate::gpu::dx11::buffers::{describe, Kind};
-use crate::gpu::dx11::context::{Functions, Object};
-use crate::gpu::dx11::objects::{Contents, Device1};
+use crate::gpu::api::buffers::{xr_rs_buffers_make, Kind};
+use crate::gpu::api::{Device, Object};
+use crate::gpu::api::making::release;
 use core::ptr::null_mut;
 
 /// Chunks of the file, `fsL_`
@@ -142,19 +142,18 @@ impl Drop for Geometry {
     fn drop(&mut self) {
         for &buffer in self.vertices.iter().chain(&self.indices).filter(|b| !b.is_null()) {
             // SAFETY: they are made in `load`. Models count their own.
-            unsafe { ((**buffer.cast::<*const Functions>()).Release)(buffer) };
+            unsafe { release(buffer) };
         }
     }
 }
 
 impl Geometry {
     /// Reads one of the files. None if it is damaged.
-    pub fn load(file: &[u8], device: Device1, say: impl Fn(String)) -> Option<Box<Self>> {
+    pub fn load(file: &[u8], device: Device, say: impl Fn(String)) -> Option<Box<Self>> {
         let make = |kind, bytes: &[u8]| {
-            let contents = Contents { data: bytes.as_ptr().cast(), row: 0, slice: 0 };
             let mut buffer = null_mut();
             // SAFETY: the device is there while a level is loaded, and it copies the bytes.
-            unsafe { device.CreateBuffer(&describe(kind, bytes.len() as u32), &contents, &mut buffer) };
+            unsafe { xr_rs_buffers_make(device, kind, bytes.len() as u32, bytes.as_ptr(), &mut buffer) };
             buffer
         };
         let mut all = Box::new(Self::new());
@@ -171,7 +170,7 @@ mod rigs {
 
     /// Null if it is damaged
     #[no_mangle]
-    unsafe extern "C" fn xr_rs_rig_geometry_load(file: *const u8, size: usize, device: Device1, say: unsafe extern "C" fn(*const c_char)) -> *mut Geometry {
+    unsafe extern "C" fn xr_rs_rig_geometry_load(file: *const u8, size: usize, device: Device, say: unsafe extern "C" fn(*const c_char)) -> *mut Geometry {
         let say = |line: String| unsafe { say(CStr::from_bytes_with_nul(format!("{line}\0").as_bytes()).unwrap().as_ptr()) };
         Geometry::load(core::slice::from_raw_parts(file, size), device, say).map_or(null_mut(), Box::into_raw)
     }

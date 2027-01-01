@@ -8,7 +8,7 @@ use super::super::drawing::{Drawing, Packet};
 use super::super::model::kind;
 use super::super::shaders::TextureList;
 use super::Scene;
-use crate::gpu::dx11::binding;
+use crate::gpu::api::binding;
 use core::mem::take;
 use core::ops::Range;
 

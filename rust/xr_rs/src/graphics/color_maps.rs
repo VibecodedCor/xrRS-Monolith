@@ -6,7 +6,7 @@
 use super::engine::engine;
 use super::shared::Held;
 use super::textures::{acquire, xr_rs_texture_get, xr_rs_texture_picture, xr_rs_texture_show, Texture};
-use crate::gpu::dx11::card::Owned;
+use crate::gpu::api::Owned;
 use core::ffi::{c_char, CStr};
 use std::collections::HashMap;
 use std::ffi::CString;

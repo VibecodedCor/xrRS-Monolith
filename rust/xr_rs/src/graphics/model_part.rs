@@ -3,7 +3,7 @@
 //!
 //! X-Ray had this in `CSkeletonX::_Load` and `_DuplicateIndices`, and in `src/xrCPU_Pipe`.
 
-use super::model_verts::{by_links, corners, move_verts, pack, used_bones, Moved, SIZES};
+use super::model_verts::{by_links, move_verts, pack, used_bones, Moved, SIZES};
 use super::skin::Bones;
 use core::ptr::null;
 use std::collections::hash_map::{Entry, HashMap};
@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 /// Which way a part is drawn. As the enum in `CSkeletonX`; the ways of 1 to 4 bones for a vertex follow [`ONE_BONE`].
 const ON_CPU: u32 = 0;
-pub(super) const ONE_BONE: u32 = 1;
+const ONE_BONE: u32 = 1;
 
 /// What a part is made of. Never changes.
 pub struct Part {
@@ -183,17 +183,6 @@ impl Part {
         let _ = by_links!(self.links, move_verts)(self.verts, count.min(self.vert_count), bones, to);
     }
 
-    /// Some of its triangles, with vertices as rays want them. None at all if there are more bones than a byte can count.
-    pub(super) fn for_rays(&self, [first, count]: [u32; 2]) -> super::rays::shapes::Mesh {
-        let (first, bones) = (first as usize, self.bones.iter().copied().max().map_or(0, |b| u32::from(b) + 1));
-        let indices = self.indices().get(first..first + count as usize / 3 * 3).unwrap_or(&[]);
-        if bones > 256 || indices.iter().any(|&i| u32::from(i) >= self.vert_count) {
-            return Default::default();
-        }
-        // SAFETY: the part has as many vertices as it says.
-        let corners = unsafe { by_links!(self.links, corners)(self.verts, self.vert_count) };
-        super::rays::shapes::Mesh { corners, indices: indices.to_vec(), bones }
-    }
     pub fn indices(&self) -> &[u16] {
         if self.index_count == 0 {
             return &[];

@@ -2,7 +2,7 @@
 //! another one has. Ported from `bus_textures_update` in `dxRenderDeviceRender.cpp`.
 
 use super::host::{string, text, Alias, Host, Now, Shown, NOTHING};
-use crate::gpu::dx11::context::Object;
+use crate::gpu::api::Object;
 
 #[derive(Default)]
 pub struct Slots {

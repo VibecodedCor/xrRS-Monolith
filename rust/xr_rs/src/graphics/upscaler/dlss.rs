@@ -307,7 +307,7 @@ pub(super) unsafe fn start(host: &Host) {
         engine: 0,
         engine_version: null(),
         project: null(),
-        api: 0, // Direct3D 11
+        api: crate::gpu::api::upscaling::STREAMLINE,
     };
     match (sdk.init)(&wish, sdk.version) {
         0 => say(format!("- NV Streamline : SDK {}.{}.{} Initialized", sdk.version >> 48, sdk.version >> 32 & 0xFFFF, sdk.version >> 16 & 0xFFFF)),
