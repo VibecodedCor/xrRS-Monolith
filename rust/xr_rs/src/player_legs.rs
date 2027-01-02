@@ -121,6 +121,10 @@ impl Legs {
     pub(crate) fn place(&self) -> Matrix {
         self.at.get()
     }
+    /// The same for who reads it later. It is there as long as these legs.
+    pub(crate) fn kept_place(&self) -> *const Matrix {
+        self.at.as_ptr()
+    }
 
     /// The model to draw, or null
     pub(crate) fn model(&self, for_shadow: bool) -> Model {
@@ -193,6 +197,13 @@ impl Legs {
     /// # Safety
     /// What `now` points to is there.
     unsafe fn update(&self, now: &Now, config: &Config, stage: &Stage) -> bool {
+        // While a picture is drawn nothing is made or dropped: scripts run on another thread then, and new legs are told to them.
+        if now.for_shadow {
+            if self.are_there() {
+                self.stands(now);
+            }
+            return self.are_there();
+        }
         let outfit = (!now.outfit.is_null()).then(|| unsafe { CStr::from_ptr(now.outfit) });
         if g_legs_enabled.get() == 0 || showActorBody.get() != 0 || !now.walks || !self.dress(outfit, config) {
             self.drop_models(stage);
@@ -202,13 +213,16 @@ impl Legs {
             return false;
         }
         let (seen, shadow) = (self.seen.get(), self.shadow.get());
-        if !now.for_shadow && ![now.model, seen, shadow].contains(&null_mut()) {
+        if ![now.model, seen, shadow].contains(&null_mut()) {
             unsafe { (stage.pose)(now.model, seen, shadow, legs_spine_offset_y.get()) };
         }
+        self.stands(now);
+        true
+    }
+    fn stands(&self, now: &Now) {
         let ahead = self.kept.borrow().ahead.unwrap_or_else(|| legs_fwd_offset.get());
         let at_camera = legs_attach_to_camera.get() != 0 && !now.recorded;
         self.at.set(Matrix { c: place(&now.body, now.camera, at_camera, ahead), ..now.body });
-        true
     }
 }
 

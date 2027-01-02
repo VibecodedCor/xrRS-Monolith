@@ -556,8 +556,8 @@ impl Player {
         if model.is_null() || self.movement().goes(CLIMB) {
             return;
         }
-        let place = legs.place();
-        xr_rs_scene_add(graph, models::look(model), &place);
+        // Where it is kept, not a copy: it is read when everything is drawn.
+        xr_rs_scene_add(graph, models::look(model), legs.kept_place());
     }
 
     /// `AllowActorShadow`
