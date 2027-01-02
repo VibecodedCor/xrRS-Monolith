@@ -80,7 +80,12 @@ pub struct Bullet {
     pub density_mode: u8,
     pub density: f32,
     pub density_begin: Vec3,
+    /// The number that says whether it misses the actor, or [`NOT_DRAWN`]
+    pub luck: f32,
 }
+
+/// The luck of a bullet that has not come near the actor yet
+pub const NOT_DRAWN: f32 = -1.0;
 
 /// The numbers of the config, section `bullet_manager`
 #[derive(Clone, Copy, Debug, Default)]
@@ -428,7 +433,12 @@ fn wanted(g: &mut impl Game, w: &World, b: &mut Bullet, ray: &RayDefs, o: Object
         let odds = g.odds(o, b);
         let far = if odds.has_weapon != 0 { min(1.0, (b.fly_dist + range) / w.settings.aim_distance) } else { 1.0 };
         let chance = far * odds.chance + (1.0 - far) * 1.0;
-        let luck = g.random().rand_f_range(0.0, 1.0);
+        // One number for the whole flight. C++ draws a new one in every step that meets the actor's bounds, so a bullet that
+        // had missed got another chance, and more of them at a high frame rate.
+        if b.luck == NOT_DRAWN {
+            b.luck = g.random().rand_f_range(0.0, 1.0);
+        }
+        let luck = b.luck;
         // Not `<=`: NaN hits, as in C++.
         #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if !(luck > chance * odds.skill) && g.form_ray(o, ray) {
@@ -736,5 +746,67 @@ mod tests {
         let point = Vec3::new(1.0, 4.0, 3.0);
         assert_eq!(place_on_bone(&object, Some(&bone), point), Vec3::new(0.0, 1.0, 0.0));
         assert_eq!(place_on_bone(&object, None, point), Vec3::new(0.0, 2.0, 0.0));
+    }
+
+    /// The actor stands in the way of every ray, and every ray meets the body.
+    struct Range(Random);
+    impl Game for Range {
+        fn ray_query(&mut self, _: &RayDefs, _: &mut dyn FnMut(&mut Self, Meeting) -> bool) -> (bool, Option<f32>) {
+            unreachable!()
+        }
+        fn id(&mut self, _: Object) -> u16 {
+            7
+        }
+        fn person(&mut self, _: Object) -> Person {
+            Person { kind: ACTOR, bounds: Sphere { p: Vec3::ZERO, r: 1.0 }, place: Matrix::translate(Vec3::new(5.0, 0.0, 0.0)) }
+        }
+        fn odds(&mut self, _: Object, _: &Bullet) -> Odds {
+            Odds { skill: 1.0, chance: 0.5, has_weapon: 0 }
+        }
+        fn form_ray(&mut self, _: Object, _: &RayDefs) -> bool {
+            true
+        }
+        fn whine(&mut self, _: &mut Bullet, _: Vec3) {}
+        fn random(&mut self) -> &mut Random {
+            &mut self.0
+        }
+        fn c_rand(&mut self) -> i32 {
+            0
+        }
+        fn material(&mut self, _: u16) -> Material {
+            unreachable!()
+        }
+        fn bone_material(&mut self, _: Object, _: i32) -> Option<u16> {
+            unreachable!()
+        }
+        fn surface(&mut self, _: Object, _: i32, _: Vec3, _: Vec3, _: f32) -> Surface {
+            unreachable!()
+        }
+        fn bone_center(&mut self, _: Object, _: i32) -> Center {
+            unreachable!()
+        }
+        fn hit_begins(&mut self, _: &mut Bullet, _: Vec3, _: &Found, _: u16) {}
+        fn hit_ends(&mut self, _: &Impact) {}
+        fn moved(&mut self, _: &Bullet) {}
+        fn gone(&mut self, _: &mut Bullet, _: u16) {}
+    }
+
+    /// A bullet that misses the actor misses in every later step too, and half of all bullets hit at a chance of one half.
+    #[test]
+    fn a_bullet_is_lucky_once() {
+        // SAFETY: numbers, and null for the text.
+        let new = || Bullet { dir: Vec3::new(1.0, 0.0, 0.0), luck: NOT_DRAWN, parent: 1, ..unsafe { core::mem::zeroed() } };
+        let level = Level { min: Vec3::ZERO, max: Vec3::ZERO, verts: core::ptr::null(), tris: core::ptr::null() };
+        let w = World { settings: Settings { aim_distance: 1.0, ..Settings::default() }, level };
+        let ray = RayDefs { start: Vec3::ZERO, dir: Vec3::new(1.0, 0.0, 0.0), range: 10.0, flags: 0, target: 0 };
+        let (mut g, mut hits) = (Range(Random::new(1)), 0);
+        let actor = core::ptr::dangling_mut::<u64>().cast();
+        for _ in 0..2000 {
+            let mut b = new();
+            let first = wanted(&mut g, &w, &mut b, &ray, actor);
+            assert!((0..6).all(|_| wanted(&mut g, &w, &mut b, &ray, actor) == first));
+            hits += i32::from(first);
+        }
+        assert!((900..1100).contains(&hits), "{hits}");
     }
 }

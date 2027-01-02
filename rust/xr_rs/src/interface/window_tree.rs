@@ -96,6 +96,8 @@ pub struct Node {
     children: Array<Face>,
     /// Children that were detached and have to be deleted after the update.
     dying: Array<Face>,
+    /// The window that has this one in its `dying`.
+    dies_with: Face,
     /// A convex shape on the screen that the cursor has to be in too.
     hit_area: Array<Vec2>,
     /// Where the last mouse action was, inside this window.
@@ -119,6 +121,7 @@ impl Node {
             target: Face::NONE,
             children: Array::new(),
             dying: Array::new(),
+            dies_with: Face::NONE,
             hit_area: Array::new(),
             place: Vec2::ZERO,
             clip: Rect::default(),
@@ -432,6 +435,7 @@ impl Face {
         if self.is_child(child) {
             return Attached::Already;
         }
+        child.lives_on();
         let moved = child.set_parent(self);
         (*self.node()).children.change(|all| all.push(child));
         (*child.node()).in_lists += 1;
@@ -449,13 +453,22 @@ impl Face {
         (*self.node()).children.change(|all| all.remove(place));
         (*child.node()).in_lists -= 1;
         let moved = child.set_parent(Face::NONE);
-        if (*child.node()).auto_delete && !(*self.node()).dying.get().contains(&child) {
+        // One that is in another list too belongs to that window now.
+        if (*child.node()).auto_delete && (*child.node()).in_lists == 0 && (*child.node()).dies_with.is_none() {
             (*self.node()).dying.change(|all| all.push(child));
+            (*child.node()).dies_with = self;
         }
         if moved {
             Attached::Yes
         } else {
             Attached::ButKeepsParent
+        }
+    }
+    /// The window it was detached from does not delete it any more. C++ forgot that, and deleted windows that had a new parent.
+    pub unsafe fn lives_on(self) {
+        let old = core::mem::replace(&mut (*self.node()).dies_with, Face::NONE);
+        if !old.is_none() {
+            (*old.node()).dying.change(|all| all.retain(|&w| w != self));
         }
     }
     /// Two children change places.
@@ -474,7 +487,8 @@ impl Face {
     }
     /// Deletes the children that were detached.
     pub unsafe fn delete_detached(self, calls: &Calls) {
-        for child in (*self.node()).dying.take() {
+        while let Some(child) = (*self.node()).dying.change(|all| (!all.is_empty()).then(|| all.remove(0))) {
+            (*child.node()).dies_with = Face::NONE;
             (calls.delete)(child);
         }
     }
@@ -732,4 +746,50 @@ pub enum Attached {
 /// `w` and all windows that have the mouse exist.
 pub unsafe fn release_mouse(w: Face, inside: bool) {
     taken().retain(|&t| if inside { !is_inside(t.0, w.0, |w| Face(w).parent().0) } else { t != w });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window without a body: the table of its functions, then the node.
+    #[repr(C)]
+    struct Bare(usize, Node);
+
+    fn bare(all: &mut [Bare]) -> Vec<Face> {
+        // SAFETY: only the nodes are used, as long as they live.
+        all.iter_mut().map(|w| unsafe { Face::at((w as *mut Bare).cast()) }).collect()
+    }
+    unsafe fn dying(w: Face) -> Vec<Face> {
+        (*w.node()).dying.get().to_vec()
+    }
+
+    #[test]
+    fn a_window_with_a_new_parent_is_not_deleted() {
+        let mut all = [(); 3].map(|()| Bare(0, Node::new()));
+        let w = bare(&mut all);
+        let (old, new, child) = (w[0], w[1], w[2]);
+        // SAFETY: as above.
+        unsafe {
+            child.set_owned(true);
+            old.attach(child);
+            old.detach(child);
+            assert_eq!(dying(old), [child], "nobody has it");
+            new.attach(child);
+            assert!(dying(old).is_empty() && new.children() == [child]);
+
+            // Attached to the other one before it was taken out of the first
+            old.attach(child);
+            new.detach(child);
+            assert!(dying(new).is_empty() && old.children() == [child]);
+
+            old.detach(child);
+            old.attach(child);
+            assert!(dying(old).is_empty(), "back where it was");
+            old.detach(child);
+            assert_eq!(dying(old), [child]);
+            child.lives_on();
+            assert!(dying(old).is_empty(), "it was deleted by somebody else");
+        }
+    }
 }

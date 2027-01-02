@@ -206,7 +206,7 @@ impl Memory {
 }
 
 const BODY_AT: usize = core::mem::offset_of!(Memory, body);
-const _: () = assert!(core::mem::offset_of!(Memory, node) == 8 && BODY_AT == 160);
+const _: () = assert!(core::mem::offset_of!(Memory, node) == 8 && BODY_AT == 168);
 
 /// How a kind is derived from another
 fn parent(kind: Kind) -> Option<Kind> {
@@ -1053,6 +1053,7 @@ unsafe fn end(w: Face) {
     if w.has_after_effects() {
         main_menu::draw_above(w, false);
     }
+    w.lives_on();
     w.delete_detached(&TREE);
     drop(Box::from_raw(it));
 }
