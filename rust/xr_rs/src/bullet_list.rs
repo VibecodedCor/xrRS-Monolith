@@ -4,7 +4,7 @@
 //! call to the game.
 
 use crate::area::{Found, Object};
-use crate::bullet::{flags, Bullet, Force, Level, Person, Settings, World};
+use crate::bullet::{flags, Bullet, Force, Level, Person, Settings, World, NOT_DRAWN};
 use crate::game_sound::{item, item_count};
 use crate::gear::blasts::{Drawn, Trail};
 use crate::items::magazine::Numbers;
@@ -107,6 +107,7 @@ pub fn fire(shot: &Shot, numbers: &Numbers) -> Bullet {
         density_mode: 0,
         density: 0.0,
         density_begin: Vec3::ZERO,
+        luck: NOT_DRAWN,
     }
 }
 
