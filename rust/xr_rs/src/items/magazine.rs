@@ -197,6 +197,17 @@ impl<S: Supplies> Loader<'_, S> {
         }
     }
 
+    /// Scripts may say any number: one that is no kind of this weapon becomes the first, as when a weapon comes into the game.
+    fn kind_there_is(&mut self) -> u8 {
+        let kind = self.ammo().head.kind;
+        if kind == 0 || self.ask.has_kind(kind) {
+            return kind;
+        }
+        crate::configs::log(format!("! a weapon has no ammo of kind {kind}: it gets that of kind 0").as_bytes());
+        self.ammo().head.kind = 0;
+        0
+    }
+
     /// One of the kind that is loaded now
     fn usual(&mut self) -> Cartridge {
         let kind = self.ammo().head.kind;
@@ -351,7 +362,7 @@ impl<S: Supplies> Loader<'_, S> {
         if !self.has(1) || self.ammo().head.loaded >= self.ammo().head.size {
             return None;
         }
-        let kind = self.ammo().head.kind;
+        let kind = self.kind_there_is();
         let found = self.ask.find_box(kind.into());
         self.ammo().head.found = found;
         let one = self.usual();
@@ -373,7 +384,7 @@ impl<S: Supplies> Loader<'_, S> {
         self.ammo().head.loaded = count as i32;
         let count = count as usize;
         if count > self.ammo().rounds.len() {
-            let kind = self.ammo().head.kind;
+            let kind = self.kind_there_is();
             let one = self.ask.load(kind);
             self.ammo().rounds.resize(count, one);
         } else {
@@ -592,6 +603,20 @@ mod tests {
         let a = unsafe { &*o.ammo };
         assert_eq!(a.head.loaded as usize, a.rounds.len());
         a.rounds.iter().map(|one| one.kind).collect()
+    }
+
+    #[test]
+    fn a_kind_that_is_none() {
+        let mut ammo = Ammo::new(cartridge(0, 1.0));
+        ammo.head.size = 8;
+        ammo.head.loaded = 0;
+        let mut o = Owner { ammo: &mut ammo, boxes: Vec::new(), unlimited: true, told: Vec::new() };
+        ammo.head.kind = 7;
+        assert_eq!(o.work(|l| l.add(1)), Some(0));
+        assert_eq!((ammo.head.kind, ammo.head.loaded, ammo.rounds.len()), (0, 1, 1));
+        ammo.head.kind = 3;
+        o.work(|l| l.set_count(5));
+        assert_eq!((ammo.head.kind, ammo.rounds.len(), ammo.rounds[4].section), (0, 5, name(0)));
     }
 
     #[test]
